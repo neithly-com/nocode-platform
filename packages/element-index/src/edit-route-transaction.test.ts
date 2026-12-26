@@ -417,8 +417,10 @@ export class ClientsController {
     );
     const at = either.indexOf("this.workflows.run");
     const done = editWorkflow(PATH, either, { kind: "move", at, place: { first: "run" } });
-    if ("refused" in done) return expect(done.refused).toBeTruthy();
-    expect(applyChanges(either, done.changes)).toContain("const result = body.name ?");
+    expect(done).toHaveProperty("changes");
+    expect(applyChanges(either, (done as { changes: never[] }).changes)).toContain(
+      "const result = body.name ?",
+    );
   });
 
   it("keeps a part of a return that no gesture asks for as it is", () => {
