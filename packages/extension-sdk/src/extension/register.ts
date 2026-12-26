@@ -1,5 +1,6 @@
 // The one file that reads `../index`: `Register` is declared there, since a module can only be added to
 // where it declares, not where it exports again.
+import type { Emit } from "../event/emit";
 import type { Register } from "../index";
 import type { SettingDefinition, Settings, SettingsOf } from "../settings/setting";
 import type { ExtensionContext } from "./context";
@@ -21,16 +22,19 @@ export type HandlerContext = {
   settings: SettingsFrom<Register>;
   /** The database of the application. */
   db: DatabaseFrom<Register>;
+  /** Sends an event of the extension: `await emit(paymentReceived, { orderId, amount })`. */
+  emit: Emit;
 };
 
 /**
- * The settings and the database of a call, typed as the author's folder says: the settings come
+ * The settings, the database and the `emit` of a call, typed as the author's folder says: the settings come
  * from the list the tool writes, the database from the application, which lends it as `db`.
  */
 export function givenBy(context: ExtensionContext): HandlerContext;
-export function givenBy({ settings, services }: ExtensionContext): {
+export function givenBy({ settings, services, emit }: ExtensionContext): {
   settings: Settings;
   db: unknown;
+  emit: Emit;
 } {
-  return { settings, db: services["db"] };
+  return { settings, db: services["db"], emit };
 }

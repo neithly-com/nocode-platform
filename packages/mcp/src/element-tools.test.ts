@@ -614,6 +614,36 @@ export class OrdersController {
     expect(textOf(unknown)).toContain("order.paid");
   });
 
+  it("create a workflow on an event of an extension just added, drafts included (ADR 0097)", async () => {
+    const { client, puts } = await connect({
+      "packages/acme--stripe/src/paid.event.ts": `import { event } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default event("Paid", { orderId: z.string() });
+`,
+      "apps/api/src/extensions.ts": `import { engineEvent } from "@repo/extension-sdk/workflow";
+import acmeStripe0 from "@repo/acme--stripe/src/paid.event";
+
+export const stripePaidEvent = engineEvent("acme--stripe.paid", acmeStripe0);
+`,
+    });
+    const result = await client.callTool({
+      name: "create_workflow",
+      arguments: {
+        ...base,
+        folder: "apps/api/src/orders",
+        name: "Thank customer",
+        trigger: { type: "event", event: "acme--stripe.paid" },
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const { content } = puts[0]!.drafts.find((item) =>
+      item.path.endsWith("thank-customer.workflow.ts"),
+    )!;
+    expect(content).toContain('import { stripePaidEvent } from "#src/extensions";');
+    expect(content).toContain("event: stripePaidEvent.name");
+  });
+
   const registry = {
     "packages/workflow/src/registry.ts": "export interface Trigger {\n  schedule?: string;\n}\n",
   };

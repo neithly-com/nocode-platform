@@ -1,3 +1,4 @@
+import type { Emit } from "../event/emit";
 import type { Settings } from "../settings/setting";
 
 /** A user, as an auth provider recognises one. */
@@ -19,6 +20,8 @@ export type ExtensionContext = {
   settings: Settings;
   /** What the application lends its extensions, such as `db`. */
   services: Record<string, unknown>;
+  /** Sends an event of the extension to the workflows of the application (ADR 0097). */
+  emit: Emit;
   /**
    * What another extension lends (`api.services@1`), by its folder key (`neithly-com--profiles`).
    * Only an extension this one declares in `requires` or `integrates` (and that is installed) is

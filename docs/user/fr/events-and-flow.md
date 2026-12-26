@@ -9,6 +9,9 @@ l'attend. Les filtres ne gardent que les événements qui ne lancent rien, que r
 
 ![La liste des événements](../images/fr/events-list.webp)
 
+Une extension peut aussi envoyer des événements, qui portent son nom : `acme--stripe.payment-received`.
+Dans l'éditeur, un workflow de l'application qui a l'extension démarre dessus, ou les attend, comme les siens.
+
 ## Le flux
 
 **Flux** dessine comment les workflows d'un environnement s'enchaînent. **Graphe** les dispose de gauche à droite : ce qui lance chaque workflow (une route, un horaire, un événement extérieur), le workflow, les événements qu'il émet, et les workflows qu'ils lancent. Un trait en pointillés va d'un événement à un workflow qui l'attend.
