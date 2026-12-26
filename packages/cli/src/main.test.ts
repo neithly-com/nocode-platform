@@ -509,6 +509,8 @@ describe("neithly-studio extension", () => {
       { op: "node", file: "src/hash-password.node.ts", category: "basic-auth" },
       { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
       { op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" },
+      { op: "route", method: "POST", path: "/webhook", file: "src/webhook.route.ts" },
+      { op: "event", file: "src/payment-received.event.ts", label: "Payment received" },
     ]);
     expect(operations[0].paths).not.toContain("neithly.d.ts");
     expect((await read("extension.json")).settings.secret).toMatchObject({

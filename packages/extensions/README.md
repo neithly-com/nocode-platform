@@ -36,6 +36,10 @@ extension (ADR 0036):
   when the project has an older one.
   An extension that has nodes is also an object of typed functions in that list,
   `BasicAuth.hashPassword({ … })` (ADR 0068); `node-names.ts` makes their names.
+  Each event it sends is a constant in it, `stripePaymentReceivedEvent` (ADR 0097), which needs the
+  engine in the application. `event-files.ts` compares an event with that of the project: an update that
+  breaks its shape is refused, and one that drops it keeps its file in `kept/` of the package while
+  `eventUsers`, given by the API, names a file that uses it, or does not know.
   `planRemove` is the reverse, but for the tables: kept in `packages/db/src/kept/<key>/` unless
   asked, so that the next migration drops nothing.
   `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps,
@@ -51,7 +55,7 @@ extension (ADR 0036):
 - `@repo/extensions/build`: the plans of a module (`buildPlans`), one per combination of its
   boolean and choice settings, from what its `extension.ts` gives and its files: copied all but its
   manifest, plans, docs and assets (its `LICENSE` is copied), and what `exclude` or a false `include` condition leaves out;
-  each `*.table.ts`, `*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.hook.ts` read for what its operation needs.
+  each `*.table.ts`, `*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.hook.ts`, `*.event.ts` read for what its operation needs.
 - `@repo/extensions/check`: the first level of `neithly-studio extension check` (`checkExtension`): the
   manifest, what presents it (description, license, README, a 256 × 256 icon, a 1280 × 320
   banner), and for a module its plans against those `buildPlans` gives and its permissions.

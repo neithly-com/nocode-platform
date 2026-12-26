@@ -1,3 +1,4 @@
+import { EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan } from "./plan";
@@ -10,7 +11,13 @@ import type { Plan } from "./plan";
  */
 export function permissionProblems(plan: Plan, extension: Extension, path: string): string[] {
   const { permissions = {}, engines } = extension as {
-    permissions?: { tables?: string[]; routes?: string[]; env?: string[]; hooks?: string[] };
+    permissions?: {
+      tables?: string[];
+      routes?: string[];
+      env?: string[];
+      hooks?: string[];
+      events?: string[];
+    };
     engines?: Parameters<typeof toolEngine>[0];
   };
   const problems: string[] = [];
@@ -24,16 +31,20 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
             ? (["env", operation.name] as const)
             : operation.op === "hook"
               ? (["hooks", operation.at] as const)
-              : [undefined, undefined];
+              : operation.op === "event"
+                ? (["events", eventName(operation.file)] as const)
+                : [undefined, undefined];
     if (list && !(permissions[list] ?? []).includes(name)) {
       problems.push(`extension.json: permissions.${list} does not name ${name}, which ${path} has`);
     }
     // An older tool has no such point: it must not offer the extension.
-    const since = operation.op === "hook" ? hookPoint(operation.at)?.since : undefined;
+    const point =
+      operation.op === "hook" ? operation.at : operation.op === "event" ? EVENTS_POINT : undefined;
+    const since = point === undefined ? undefined : hookPoint(point)?.since;
     const engine = toolEngine(engines);
     if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
       problems.push(
-        `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${name}`,
+        `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${point}`,
       );
     }
   }
