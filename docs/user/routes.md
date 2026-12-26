@@ -44,6 +44,8 @@ A **Transaction** block keeps all its writes, or none. Add it with **+**, or rig
 | Another transaction, a workflow | Not offered                                             |
 | Dragging a block in or out      | Refused: the block would keep the wrong connection      |
 
+A block that is the value of a `return` is first put in a variable, which the route then returns, when a gesture needs it apart. Wrapping a workflow run in a transaction is refused, as it is not undone with it: put it after the transaction.
+
 ## Documentation
 
 The **Documentation** tab of a route holds its summary, description, inputs and responses, with a preview of what Swagger shows. They are written in the code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
