@@ -2,6 +2,7 @@ import { EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan } from "./plan";
+import { ANSWERS_POINT } from "./services";
 
 /**
  * What a plan does that its manifest did not announce (E7), one line each. The permissions are
@@ -17,6 +18,8 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
       env?: string[];
       hooks?: string[];
       events?: string[];
+      asks?: string[];
+      answers?: string[];
     };
     engines?: Parameters<typeof toolEngine>[0];
   };
@@ -33,13 +36,21 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
               ? (["hooks", operation.at] as const)
               : operation.op === "event"
                 ? (["events", eventName(operation.file)] as const)
-                : [undefined, undefined];
+                : operation.op === "ask" || operation.op === "answer"
+                  ? ([`${operation.op}s`, operation.service] as const)
+                  : [undefined, undefined];
     if (list && !(permissions[list] ?? []).includes(name)) {
       problems.push(`extension.json: permissions.${list} does not name ${name}, which ${path} has`);
     }
     // An older tool has no such point: it must not offer the extension.
     const point =
-      operation.op === "hook" ? operation.at : operation.op === "event" ? EVENTS_POINT : undefined;
+      operation.op === "hook"
+        ? operation.at
+        : operation.op === "event"
+          ? EVENTS_POINT
+          : operation.op === "ask" || operation.op === "answer"
+            ? ANSWERS_POINT
+            : undefined;
     const since = point === undefined ? undefined : hookPoint(point)?.since;
     const engine = toolEngine(engines);
     if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {

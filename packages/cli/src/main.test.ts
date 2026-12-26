@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -465,6 +466,56 @@ describe("neithly-studio extension", () => {
       }
     },
   );
+
+  it("names what is gone since the version before in git, until the changelog explains it", async () => {
+    const folder = join(root, "shop");
+    const read = (path: string) => readFile(join(folder, path), "utf8");
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: folder });
+    const save = () => {
+      git("add", "-A");
+      git("-c", "user.name=a", "-c", "user.email=a@b.c", "commit", "-qm", "a version");
+    };
+    const check = async () => {
+      const io = output();
+      const code = await run(["extension", "check", folder], {}, io);
+      return { code, text: io.text };
+    };
+    const args = ["extension", "init", folder, "--id", "bob/shop", "--model", "sign-in"];
+    expect(await run(args, {}, output())).toBe(0);
+    git("init", "-q");
+    save();
+
+    const manifest = JSON.parse(await read("extension.json"));
+    manifest.permissions.tables = ["shop_accounts"];
+    await writeFile(
+      join(folder, "extension.json"),
+      JSON.stringify({ ...manifest, version: "2.0.0" }),
+    );
+    const file = "src/users.table.ts";
+    await writeFile(join(folder, file), (await read(file)).replace('"users"', '"accounts"'));
+    expect(await run(["extension", "build", folder], {}, output())).toBe(0);
+    // Committed or not, the version compared with is the other one.
+    for (const commit of [() => undefined, save]) {
+      commit();
+      const { code, text } = await check();
+      expect(code).toBe(1);
+      expect(text).toBe(
+        "✗ CHANGELOG.md: the table shop_users of 0.1.0 is gone, say under ## 2.0.0 whether it is renamed, with `shop_users` written as code\n",
+      );
+    }
+    await writeFile(
+      join(folder, "CHANGELOG.md"),
+      "## 2.0.0 - 2026-12-26\n\n- The table `users` is now `accounts`: rename it.\n",
+    );
+    expect(await check()).toMatchObject({ code: 0 });
+
+    // A part of the history only, as a CI clones it: said, not taken for a first version.
+    save();
+    execFileSync("git", ["clone", "-q", "--depth=1", `file://${folder}`, join(root, "part")]);
+    const io = output();
+    expect(await run(["extension", "check", join(root, "part")], {}, io)).toBe(0);
+    expect(io.text).toContain("The git history is shallow");
+  });
 
   it("names a module whose name holds that of the model", async () => {
     const folder = join(root, "pro");

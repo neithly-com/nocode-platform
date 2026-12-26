@@ -7,6 +7,8 @@ import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
 import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
 
+import { isShallow, previousVersion } from "#src/previous-version";
+
 /**
  * `neithly-studio extension build | check` (ADR 0051): what an author of an extension runs in its
  * folder. `build` writes the plans of a module from its `extension.ts` and the suffixes of its
@@ -150,7 +152,7 @@ async function syncSettings(
   return true;
 }
 
-/** The first level of the check: the problems, none when it passes. */
+/** The first level of the check: the problems, none when it passes, and what it could not do. */
 export async function checkExtensionFolder(folder: string) {
   const { files, images } = await readExtension(folder);
   let manifest: unknown;
@@ -160,5 +162,14 @@ export async function checkExtensionFolder(folder: string) {
   } catch {
     manifest = undefined;
   }
-  return checkExtension({ manifest, definition: definitionIn(files), files, images });
+  const { version } = (manifest ?? {}) as { version?: unknown };
+  const previous = await previousVersion(folder, version);
+  const notes =
+    previous === undefined && (await isShallow(folder))
+      ? [
+          "The git history is shallow, with no version before this one: the names gone since were not compared.",
+        ]
+      : [];
+  const definition = definitionIn(files);
+  return { problems: checkExtension({ manifest, definition, files, images, previous }), notes };
 }

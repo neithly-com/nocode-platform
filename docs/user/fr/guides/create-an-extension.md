@@ -58,6 +58,19 @@ pnpm neithly-studio extension check <folder>
 
 `check` dit ce qui manque avant de publier. Poussez-la ensuite sur un dépôt GitHub public et importez-la dans l'outil.
 
+### Quand une version retire ou renomme quelque chose
+
+L'outil ne renomme rien dans les projets des autres. Avant une mise à jour, il liste les tables, les colonnes, les variables et les réglages que la nouvelle version n'a plus, à côté de ce que votre journal des versions en dit. Écrivez donc un `CHANGELOG.md` (ou le fichier que nomme `docs.changelog`), un titre par version, et nommez chacun d'eux comme du code :
+
+```md
+## 2.0.0 - 2026-12-26
+
+- The table `users` is now `accounts`: rename it, the rows are kept.
+- `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.
+```
+
+`check` compare votre extension à sa version précédente, dans l'historique de git, et refuse un nom disparu que votre journal n'explique pas. Il lui faut tout l'historique : `check` le dit quand un clone partiel ne contient pas la version précédente.
+
 ## Ensuite
 
 - [Le SDK d'extension](../reference/extensions.md)

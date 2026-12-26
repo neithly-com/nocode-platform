@@ -63,6 +63,38 @@ describe("the first level of checking an extension", () => {
     expect(checkExtension({ manifest, definition, files: withPlans(), images })).toEqual([]);
   });
 
+  it("asks the changelog to explain each name gone since the version before (#1970)", () => {
+    const files = withPlans();
+    const table = (columns: string) =>
+      `export const visits = snakeCase.table("hello_visits", {\n${columns}});\n`;
+    const older = JSON.parse(files["plans/shout=false.json"]!);
+    older.operations.push({ op: "env", name: "HELLO_GREETING", default: "Hi" });
+    const previous = {
+      version: "0.9.0",
+      files: {
+        ...files,
+        "plans/shout=false.json": JSON.stringify(older),
+        "src/visits.table.ts": table("  seenAt: text(),\n"),
+      },
+    };
+    const run = (changelog?: string, path = "CHANGELOG.md") =>
+      checkExtension({
+        manifest: { ...manifest, docs: { changelog: path } },
+        definition,
+        files: changelog === undefined ? files : { ...files, [path]: changelog },
+        images,
+        previous,
+      });
+    expect(run()).toEqual([
+      expect.stringContaining("the column hello_visits.seen_at of 0.9.0 is gone"),
+      expect.stringContaining("the variable HELLO_GREETING of 0.9.0 is gone"),
+    ]);
+    // Under another version, it is not read by who updates to this one alone.
+    expect(run("## 0.9.0\n\n- `seen_at` and HELLO_GREETING go soon.\n")).toHaveLength(2);
+    const notes = "## 1.0.0\n\n- `seenAt` and HELLO_GREETING are removed.\n";
+    expect(run(notes, "docs/CHANGES.md")).toEqual([]);
+  });
+
   it("refuses relations that contradict each other (ADR 0091)", () => {
     const run = (relations: Record<string, unknown>) =>
       checkExtension({

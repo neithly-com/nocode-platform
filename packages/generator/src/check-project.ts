@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Documents } from "@repo/definition";
-import { type Change, planInstall, planRemove } from "@repo/extensions/apply";
+import { type Change, planInstall, planRemove, planServices } from "@repo/extensions/apply";
 import { buildPlans } from "@repo/extensions/build";
 import { extensionSchema } from "@repo/extensions/extension";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
@@ -425,6 +425,13 @@ const TICKETS = {
   paths: ["src/ticket-sold.event.ts", "src/sell.route.ts"],
 };
 
+/** It asks for two services (ADR 0104): files, which it keeps itself, and e-mails. */
+const LETTERS = {
+  folder: "witness-services",
+  id: "nocode/letters",
+  paths: ["src/send-letter.route.ts", "src/kept.answer.ts"],
+};
+
 /** The files of a witness extension, by their path in it. */
 const witnessFile = (folder: string) => (path: string) =>
   readFileSync(join(FIXTURES, folder, path.replace(/^src\//, "")), "utf8");
@@ -549,6 +556,19 @@ async function check(keep: boolean) {
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),
     join(PROJECT, "apps/api/src/witness-events.test.ts"),
+  );
+  // One that asks for services, and the file the project is given to answer one itself.
+  written.push(...addExtension(PROJECT, LETTERS).written);
+  const chosen = planServices({
+    services: { email: "project" },
+    allows: { "nocode--letters": ["email", "files"] },
+    projectFile: fileOf(PROJECT),
+    sdkFiles: runtimeFiles(join(PLATFORM, "packages/extension-sdk")),
+  });
+  written.push(...write(PROJECT, chosen));
+  cpSync(
+    join(FIXTURES, LETTERS.folder, "witness-services.test.ts"),
+    join(PROJECT, "apps/api/src/witness-services.test.ts"),
   );
   moveToOwnPorts();
 

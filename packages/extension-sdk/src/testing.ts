@@ -13,6 +13,8 @@ import type {
 import { userOf } from "./provider/sign-in";
 import { RateLimiter } from "./route/rate-limit";
 import { routesToMount, runRoute } from "./route/run-route";
+import { answersOf } from "./service/answers";
+import { type ServiceAnswer, testAnswers } from "./service/service";
 
 /**
  * What the tests of an extension use (ADR 0051): a route or a provider called as an application
@@ -43,6 +45,8 @@ export type TestContext = {
   limiter?: RateLimiter;
   /** Filled with the events sent, in order: `const emitted: Emitted[] = []`. */
   emitted?: Emitted[];
+  /** Who answers the services in the test: `[email.answer({ send: … })]`, nobody without it. */
+  answers?: readonly ServiceAnswer[];
 };
 
 /** An event a test has seen sent: the one its file exports, and its content as its schema gives it. */
@@ -57,6 +61,25 @@ function servicesOf({ services, emitted }: Pick<TestContext, "services" | "emitt
   };
   return Object.defineProperty({ ...services }, RECEIVER, { value: receive });
 }
+
+/** Runs `call` with the answers of a test, and no other. */
+function answered<T>({ answers = [], ...context }: Pick<TestContext, Lent>, call: () => T): T {
+  const extension = { slug: "test", settings: context.settings ?? {}, answers };
+  const services = servicesOf(context);
+  return testAnswers.run(
+    answersOf([extension], () => services, context.env ?? {}),
+    call,
+  );
+}
+
+/**
+ * Runs `call` with `answers` to the services, for what is called by itself in a test, as the `run` of
+ * a node: `await withAnswers([email.answer({ send })], () => sendReceipt.run(input, context))`.
+ */
+export const withAnswers = <T>(answers: readonly ServiceAnswer[], call: () => T): T =>
+  answered({ answers }, call);
+
+type Lent = "settings" | "env" | "services" | "emitted" | "answers";
 
 /** A provider that says `user` is who calls, whatever the request. */
 const signedIn = (user: AuthUser): ExtensionProvider => ({
@@ -84,21 +107,23 @@ export function callRoute(
   if (!mounted) {
     return Promise.resolve({ status: 404, body: { message: "Disabled by its settings" } });
   }
-  return runRoute(
-    mounted,
-    {
-      method: route.method,
-      path: mounted.path,
-      headers: request.headers ?? {},
-      ip: request.ip ?? "127.0.0.1",
-      body: request.body,
-      query: request.query ?? {},
-      params: request.params ?? {},
-    },
-    [extension],
-    servicesOf(context),
-    context.limiter ?? new RateLimiter(),
-    env,
+  return answered(context, () =>
+    runRoute(
+      mounted,
+      {
+        method: route.method,
+        path: mounted.path,
+        headers: request.headers ?? {},
+        ip: request.ip ?? "127.0.0.1",
+        body: request.body,
+        query: request.query ?? {},
+        params: request.params ?? {},
+      },
+      [extension],
+      servicesOf(context),
+      context.limiter ?? new RateLimiter(),
+      env,
+    ),
   );
 }
 
@@ -106,26 +131,28 @@ export function callRoute(
 export function callHook(
   hook: ExtensionHook,
   request: { method?: string; path: string } & Pick<TestRequest, "headers" | "ip">,
-  context: Pick<TestContext, "settings" | "env" | "services" | "emitted"> = {},
+  context: Pick<TestContext, Lent> = {},
 ): Promise<RouteResult | undefined> {
   const env = context.env ?? {};
-  return answerBefore(
-    {
-      method: request.method ?? "GET",
-      path: request.path,
-      headers: request.headers ?? {},
-      ip: request.ip ?? "127.0.0.1",
-    },
-    [
+  return answered(context, () =>
+    answerBefore(
       {
-        slug: "test",
-        settings: context.settings ?? {},
-        env: Object.keys(env),
-        hooks: [hook],
+        method: request.method ?? "GET",
+        path: request.path,
+        headers: request.headers ?? {},
+        ip: request.ip ?? "127.0.0.1",
       },
-    ],
-    servicesOf(context),
-    env,
+      [
+        {
+          slug: "test",
+          settings: context.settings ?? {},
+          env: Object.keys(env),
+          hooks: [hook],
+        },
+      ],
+      servicesOf(context),
+      env,
+    ),
   );
 }
 
@@ -133,7 +160,7 @@ export function callHook(
 export function authenticate(
   provider: ExtensionProvider,
   headers: Record<string, string | undefined>,
-  context: Pick<TestContext, "settings" | "env" | "services" | "emitted"> = {},
+  context: Pick<TestContext, Lent> = {},
 ): Promise<AuthUser | null> {
   const env = context.env ?? {};
   const extension = {
@@ -142,11 +169,13 @@ export function authenticate(
     env: Object.keys(env),
     providers: [provider],
   };
-  return userOf(
-    { method: "GET", path: "/", headers, ip: "127.0.0.1" },
-    [extension],
-    servicesOf(context),
-    env,
+  return answered(context, () =>
+    userOf(
+      { method: "GET", path: "/", headers, ip: "127.0.0.1" },
+      [extension],
+      servicesOf(context),
+      env,
+    ),
   );
 }
 

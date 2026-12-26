@@ -58,7 +58,7 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 ![The window that adds a module to a project](images/en/extensions-add-module.webp)
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. The window goes by steps, each there only when it has something to ask. **Where to add it**: a warning comes first for an extension that is not official (its code runs in your application, with your data and secrets: add it only if you trust its author, and read its code through the link). Then pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Settings**, when the module has some. **Tables**, when the module brings some: name the table and give each column the name it will have in the database, with its type beside it (with several tables, each is a section folded by a chevron, the first open); only the names in the database change, so the extension keeps working, and an update keeps yours. **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
+2. The window goes by steps, each there only when it has something to ask. **Where to add it**: a warning comes first for an extension that is not official (its code runs in your application, with your data and secrets: add it only if you trust its author, and read its code through the link). Then pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Names that disappear**, when an update loses some (see [below](extensions.md#names-an-update-no-longer-has)). **Settings**, when the module has some. **Tables**, when the module brings some: name the table and give each column the name it will have in the database, with its type beside it (with several tables, each is a section folded by a chevron, the first open); only the names in the database change, so the extension keeps working, and an update keeps yours. **Services**, when the module asks for some (see [below](extensions.md#services-an-extension-asks-for)). **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
 3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change. If a file it writes was saved in the meantime, from another tab for instance, nothing is written: start again.
 
 Before writing, the last step shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
@@ -76,6 +76,31 @@ Before writing, the last step shows the files, tables, routes and variables. **P
 The code goes to `packages/`. Once merged, its tables and routes wear a tag with its name.
 
 The nodes a module brings are called from the code of a workflow as typed functions, by the name of the module: `BasicAuth.hashPassword({ password })`, with `import { BasicAuth } from "#src/extensions"`. The tool writes that file and `packages/extension-sdk` again on each change of an extension: do not edit them. Steps that still call `runExtensionNode(…)`, the older form, are turned into these functions in the same branch when the tool can tell they mean the same; the others keep working as they are.
+
+## Names an update no longer has
+
+A new version may remove or rename a table, a column, a variable or a setting. The update then has the step **Names that disappear**:
+
+- **What the tool finds**: each name of your project that the new version no longer has, and what is lost if you do nothing. A name you gave yourself stays, so it is not listed.
+- **Notes from the author**: their changelog for each version between yours and the new one. The newest is open; a closed one that speaks of a listed name says which. When they wrote nothing, a link leads to their repository.
+
+The tool renames nothing for you. For a table or a column that was renamed, choose **Rename of…** when the tool writes the migration: the rows are kept. For a variable, copy its value under the new name in each environment.
+
+## Services an extension asks for
+
+An extension can ask the project to send an e-mail, keep a file, notify a person or question an AI model. It never knows who does it: the project chooses once, for all its extensions, and agrees to each of them.
+
+| Where                                         | What you do there                                                                                                                                                                       |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The **Services** step, when you add or update | Each service has a switch, on at the start: confirming the window is your agreement. One the new version asks for the first time comes first, marked **New**. One you refused stays off |
+| **Settings** of the extension's page          | The same switches for one extension, with its applications and its settings, written as drafts of the branch once what they change is shown                                             |
+| **Project settings**, then **Services**       | Every service asked for on a branch: who answers, and which extensions may use it. Each choice is written as a draft at once                                                            |
+
+- **Who answers** is an extension of the branch that can (one that sends e-mails, for instance), **Code of the project**, or **No one**. With the code of the project, the tool adds a file to fill in, such as `apps/api/src/email.answer.ts`, once.
+- A service you refuse, or that no one answers, does not stop the add: each call fails with a message that points to the setting. An extension answers only in the applications it was added to.
+- An extension added in another way than the window, by an assistant for instance, waits for your agreement.
+- Removing the extension that answers a service names those that use it.
+- When the branch has an older version than the tool, only the services change in **Settings**: update the extension on the branch to change the rest. To take it out of a single application, remove it, then add it to the others.
 
 ## Extensions that need or exclude each other
 
@@ -96,11 +121,11 @@ An extension can say what it needs, what it does not go with, and what it adapts
 
 ## Change or remove a module
 
-| You want to…                  | How                                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Update or change the settings | Open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle. The update reads the version installed from GitHub: when GitHub does not give it, the update is refused and nothing is written. Commit all the files of a new version together: the lock file alone is refused. |
-| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says                                                                                                                                                                                                                      |
-| **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name                                                                                                                                                                                                          |
+| You want to…                  | How                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Update or change the settings | Settings alone: the **Settings** tab of its page. An update: open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle. The update reads the version installed from GitHub: when GitHub does not give it, the update is refused and nothing is written. Commit all the files of a new version together: the lock file alone is refused. |
+| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says                                                                                                                                                                                                                                                                                   |
+| **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name                                                                                                                                                                                                                                                                       |
 
 - The settings of a module are the same in the whole project. When you add it to a second application with another choice, the box says what changes in the first one.
 - An update raises an npm package that only the module uses. A package your code uses too keeps your version. If the module needs another major version, adding or updating it is refused: change the version in your project first.

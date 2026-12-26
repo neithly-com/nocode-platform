@@ -93,10 +93,14 @@ export default route.get(
 - `errors` lists the statuses it throws, for the OpenAPI document.
 - An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
+- The enums, the indexes and the named `unique` of a table file take the same prefix: `pgEnum("status", …)` is `basic_auth_status`. With `defineTable`, write it yourself: `check` asks for it.
+- The project exports each table under a name of its own, `export default` included: `users` of Basic Auth is `basicAuthUsers` in `@repo/db`. Your code keeps importing `users` from its file. Write a `pgEnum` in a `*.table.ts` file and export it, or the migration does not make it.
+- When the project has a table of that name already, the window says so before it writes anything: give the table of the extension another name there.
 - A node without `category` is listed under the name of the extension.
 - `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.
 - A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
+- `access` is `public`, `key` or `user`, never a role: you cannot know the roles of a project. Whoever installs the extension can ask for one, route by route.
 
 ## Events
 
@@ -144,6 +148,71 @@ The code of the project imports it from the list of its extensions:
 import { stripePaymentReceivedEvent } from "#src/extensions";
 ```
 
+## Services of the project
+
+An extension asks the project to send an e-mail or to keep a file, without knowing who does it. Whoever installs it chooses, once for every extension: another extension, or their own code.
+
+> An extension that asks for a service, or answers one, needs `"engines": { "neithly-studio": ">=2026.12.28" }`, and names it in `permissions.asks` or `permissions.answers`.
+
+| Service  | What it does                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| `email`  | `send({ to, subject, text, html? })`                                                            |
+| `files`  | `save(path, content)`, `read(path)`, `link(path, { expires })` for `7d` at most, `remove(path)` |
+| `notify` | `send({ to, text })`, by SMS or push: `to` is the id of a person                                |
+| `ai`     | `ask(question, { context, output })`: a text, or the fields of `output`                         |
+
+```ts
+// src/receipt.route.ts
+import { email, files, route } from "@neithly-com/sdk";
+import { z } from "zod";
+
+import { pdfOf } from "./pdf";
+
+export default route.post(
+  "/orders/:id/receipt",
+  { access: "key", body: { to: z.email() } },
+  async ({ params, body }) => {
+    await files.save(`receipts/${params.id}.pdf`, await pdfOf(params.id));
+    const link = await files.link(`receipts/${params.id}.pdf`, { expires: "7d" });
+    await email.send({ to: body.to, subject: "Your receipt", text: link });
+    return { sent: true };
+  },
+);
+```
+
+- When nobody answers, the extension installs with a warning, and each call throws a 503 whose code is `service_missing`. `email.available` tells it beforehand, for an extension that can do without.
+- When who answers fails, their error reaches your code. A call that returns has succeeded.
+- The project agrees to each service your extension asks for, as it is added and when an update asks for one more. Until then a call throws a 503 whose code is `service_not_allowed`, and `available` is false.
+- An extension sees its own files only: two of them may save `logo.png`. In the project, `files` becomes `projectFiles.of("acme--stripe")`: the tool writes it, you never do.
+- `files.read` throws a 404, `file_missing`, for a file that is not there. A path has no `..`.
+- The sender of an e-mail, and the model `ai` asks, are the choice of the project.
+
+A `*.answer.ts` file answers a service, with all its functions:
+
+```ts
+// src/smtp.answer.ts
+import { email } from "@neithly-com/sdk";
+
+import { transport } from "./transport";
+
+export default email.answer({
+  async send({ to, subject, text, html }, { settings }) {
+    await transport(settings).sendMail({ from: settings.from, to, subject, text, html });
+  },
+});
+```
+
+| `answer` of | Functions, and what each is given                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `email`     | `send({ to, subject, text, html })`                                                                                               |
+| `files`     | `save({ path, content })`, `read({ path })` gives bytes or `null`, `link({ path, seconds })` gives an address, `remove({ path })` |
+| `notify`    | `send({ to, text })`                                                                                                              |
+| `ai`        | `ask({ question, context, output })`: `output` is a JSON Schema the reply has to match, or nothing for a text                     |
+
+- Each function is given `settings`, `db` and `emit` after its input.
+- Throw when it could not be done: never return as if it had.
+- In a project, the same writing goes in `src/email.answer.ts` of the application, which imports from `@repo/extension-sdk`.
+
 ## Providers, services and the person who calls
 
 `signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
@@ -189,5 +258,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `authenticate(provider, headers, context)` | A provider: who is calling          |
 | `callHook(hook, request, context)`         | A hook at `api.request@1`           |
 | `testExtension(extension, options)`        | The routes of a whole extension     |
+
+`callRoute` and the others take `answers` in their context, such as `[email.answer({ send })]`: nobody answers in a test without it.
 
 The README of the package, `packages/extension-sdk/README.md`, has the examples.

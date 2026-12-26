@@ -18,7 +18,6 @@ import { useTranslation } from "react-i18next";
 import {
   addProjectExtension,
   previewProjectExtension,
-  useGetRepository,
   useListMarketplace,
   useListProjectExtensions,
 } from "#src/api/generated/api";
@@ -29,7 +28,6 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
-import { BranchSelect } from "#src/components/branch-select";
 import { TYPE_NAMES } from "#src/components/column-type";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
@@ -48,6 +46,34 @@ import {
   isBrokenExtension,
   useServerMessages,
 } from "#src/components/extensions/server-messages";
+import {
+  type AskedService,
+  NO_CHOICE,
+  type ServiceChoice,
+  type ServiceChoices,
+  servicesSent,
+  ServicesStep,
+} from "#src/components/extensions/services/services-step";
+import {
+  DraftBranchField,
+  NoDraftBranch,
+  useDraftBranch,
+} from "#src/components/extensions/settings/draft-branch";
+import {
+  type Applications,
+  ApplicationsField,
+  defaultsOf,
+  Group,
+  type Settings,
+  SettingsFields,
+} from "#src/components/extensions/settings/plan-fields";
+import {
+  canWritePlan,
+  PlanConflicts,
+  PlanProblems,
+  PlanWarnings,
+} from "#src/components/extensions/settings/plan-notices";
+import { GoneNamesStep } from "#src/components/extensions/updates/gone-names";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
@@ -55,22 +81,16 @@ import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Summary } from "#src/components/ui/disclosure";
-import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
-import { MultiCombobox } from "#src/components/ui/multi-combobox";
-import { Select } from "#src/components/ui/select";
 import { Steps } from "#src/components/ui/steps";
-import { Switch } from "#src/components/ui/switch";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { wordsOf } from "#src/lib/data/type-words";
-import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { extensionLink, projectEditorLink } from "#src/lib/links";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
-type Settings = Record<string, boolean | string>;
 /** What the person renamed of the tables, by the name the module gives them. */
 type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
 
@@ -88,10 +108,6 @@ const HOOK_POINT_TEXTS = {
 
 const textsOf = (at: string) =>
   at in HOOK_POINT_TEXTS ? HOOK_POINT_TEXTS[at as keyof typeof HOOK_POINT_TEXTS] : undefined;
-
-/** The settings of a module at their defaults: what the plan is before the person picks. */
-const defaultsOf = (extension: ExtensionItem): Settings =>
-  Object.fromEntries(extension.planSettings.map((setting) => [setting.name, setting.default]));
 
 /**
  * "Add to…" a module (ADR 0051): the applications of the project, those of a kind it is not made
@@ -140,12 +156,10 @@ export function AddModuleDialog({
       )}
     >
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
-      {(added || pane?.kind !== "remove") && (
-        <Dialog.Title className="text-base font-semibold">
-          {pane === undefined
-            ? t("add.title", { name: extension.name, project: project.name })
-            : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
-        </Dialog.Title>
+      {(added || pane?.kind === "routes") && (
+        <Title>
+          {t(`${pane?.kind ?? "add"}.title`, { name: extension.name, project: project.name })}
+        </Title>
       )}
       {added ? (
         <>
@@ -215,14 +229,16 @@ type FormProps = {
   project: Project;
   busy: boolean;
   failure: string | undefined;
-  onAdd: (body: {
-    branch: string;
-    apps: string[];
-    settings: Settings;
-    tables?: Renames;
-    use?: Record<string, string>;
-    allowDeclared?: boolean;
-  }) => Promise<void>;
+  onAdd: (
+    body: {
+      branch: string;
+      apps: string[];
+      settings: Settings;
+      tables?: Renames;
+      use?: Record<string, string>;
+      allowDeclared?: boolean;
+    } & ServiceChoices,
+  ) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
 };
@@ -231,104 +247,89 @@ type Pane =
   | { kind: "remove"; branch: string }
   | { kind: "routes"; branch: string; installed: ProjectExtensionsExtensionsItem };
 
+const Title = ({ children }: { children: ReactNode }) => (
+  <Dialog.Title className="text-base font-semibold">{children}</Dialog.Title>
+);
+
 /**
  * The form, once the applications of the project and the modules of its default branch are read:
  * a module already there starts from its applications and settings, and is updated.
  */
 function AddForm(props: FormProps) {
+  const { extension, project } = props;
   const { t } = useTranslation(["extensions", "common"]);
-  const id = useId();
-  const read = useApplicationsRead(props.project.id);
-  const repository = useGetRepository(props.project.id);
+  const read = useApplicationsRead(project.id);
+  const { repository, names, branch, field } = useDraftBranch(project);
   // Said not maintained: the notice comes first, above the branch (the way to its replacement is by the buttons).
   const marketplace = useListMarketplace({ query: { retry: false } });
-  const said = listingOf(props.extension, marketplace.data)?.item;
+  const said = listingOf(extension, marketplace.data)?.item;
   const notice =
     said !== undefined && isUnmaintained(said) ? (
-      <MaintenanceNotice item={said} project={props.project.slug} action={false} />
+      <MaintenanceNotice item={said} project={project.slug} action={false} />
     ) : null;
-  const workspace = repository.data?.workspace ?? null;
-  const [chosen, setChosen] = useState<string>();
-  const names = workspace?.branches.map((known) => known.name) ?? [];
-  // The branch the editor opens on (Local's), where the work of the person is: the module goes
-  // there, not on the default branch, which holds none of it (test of 2026-12-21, R17).
-  const start = workspace === null ? undefined : startBranchOf(props.project, workspace);
-  // A protected branch receives no extension, no update and no setting (the API refuses it): it
-  // stays in the list, greyed, as in the other places that ask for a branch.
-  const locked = new Set(
-    props.project.environments
-      .filter((environment) => environment.protected && environment.branch !== null)
-      .map((environment) => environment.branch),
-  );
-  const open = names.filter((name) => !locked.has(name));
-  const branch =
-    chosen !== undefined && open.includes(chosen)
-      ? chosen
-      : start !== undefined && !locked.has(start)
-        ? start
-        : open[0];
   const there = useListProjectExtensions(
-    props.project.id,
+    project.id,
     { branch: branch ?? "" },
     { query: { enabled: branch !== undefined, retry: false } },
   );
+  const installed = there.data?.extensions.find((each) => each.slug === extension.id);
+  const title = (
+    <Title>
+      {installed === undefined || installed.version === extension.version
+        ? t("add.title", { name: extension.name, project: project.name })
+        : t("add.updateTitle", {
+            name: extension.name,
+            from: installed.version,
+            to: extension.version,
+          })}
+    </Title>
+  );
   if (read.data === undefined || (repository.data === undefined && !repository.isError)) {
     return (
-      <p className="text-sm text-muted-foreground">
-        {read.isError || repository.isError ? t("add.unread") : t("add.reading")}
-      </p>
+      <>
+        {title}
+        <p className="text-sm text-muted-foreground">
+          {read.isError || repository.isError ? t("add.unread") : t("add.reading")}
+        </p>
+      </>
     );
   }
-  if (workspace === null || branch === undefined) {
+  if (branch === undefined) {
     return (
-      <p className="text-sm text-muted-foreground">
-        {workspace !== null && names.length > 0 ? t("add.allProtected") : t("add.noRepository")}
-      </p>
+      <>
+        {title}
+        <NoDraftBranch repository={repository} names={names} />
+      </>
     );
   }
-  const field = (
-    <Field>
-      <FieldLabel htmlFor={`${id}-branch`}>{t("add.branch")}</FieldLabel>
-      <BranchSelect
-        id={`${id}-branch`}
-        value={branch}
-        names={names}
-        project={props.project}
-        defaultBranch={workspace.defaultBranch}
-        disabled={props.busy}
-        isDisabled={(candidate) => locked.has(candidate)}
-        aria-describedby={`${id}-branch-hint`}
-        onValueChange={setChosen}
-      />
-      <FieldDescription id={`${id}-branch-hint`}>
-        {t("add.branchHint", { branch })}
-      </FieldDescription>
-    </Field>
-  );
+  const branchField = <DraftBranchField branch={branch} field={field} disabled={props.busy} />;
   if (there.data === undefined && !there.isError) {
     return (
       <>
+        {title}
         {notice}
-        {field}
+        {branchField}
         <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
       </>
     );
   }
   // A lock file that cannot be read is no reason to refuse: the preview says what it finds.
-  const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
   return (
-    <Choices
-      // What is installed, and so the starting choices, are those of the branch.
-      key={branch}
-      {...props}
-      notice={notice}
-      branchField={field}
-      branch={branch}
-      read={read.data}
-      installed={installed}
-      initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
-      initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
-    />
+    <>
+      {title}
+      <Choices
+        // What is installed, and so the starting choices, are those of the branch.
+        key={branch}
+        {...props}
+        notice={notice}
+        branchField={branchField}
+        branch={branch}
+        read={read.data}
+        installed={installed}
+        initialApps={installed?.apps ?? onlyFitting(read.data, extension)}
+        initialSettings={{ ...defaultsOf(extension), ...installed?.settings }}
+      />
+    </>
   );
 }
 
@@ -336,10 +337,7 @@ function AddForm(props: FormProps) {
  * A first add to a project with a single application the module fits: nothing else to choose, so it
  * starts checked. With several, or none that fits, nothing is checked.
  */
-function onlyFitting(
-  read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>,
-  extension: FormProps["extension"],
-): string[] {
+function onlyFitting(read: Applications, extension: FormProps["extension"]): string[] {
   if (read.applications.length !== 1) return [];
   const [only] = read.applications;
   const kind = only ? read.kinds[only.id] : undefined;
@@ -368,11 +366,11 @@ function Choices({
   branch: string;
   /** It is on the branch already: it can be removed, its routes changed. */
   installed: ProjectExtensionsExtensionsItem | undefined;
-  read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>;
+  read: Applications;
   initialApps: string[];
   initialSettings: Settings;
 }) {
-  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const { t } = useTranslation(["extensions", "common"]);
   const scroller = useRef<HTMLDivElement>(null);
   const overflowing = useOverflowing(scroller);
   const [apps, setApps] = useState<string[]>(initialApps);
@@ -381,6 +379,9 @@ function Choices({
   // What the person gave to a capability that needs a choice, and an incompatibility passed (ADR 0091).
   const [use, setUse] = useState<Record<string, string>>({});
   const [allowDeclared, setAllowDeclared] = useState(false);
+  // The services asked for as the last preview said them, and what the person chose of them.
+  const [asks, setAsks] = useState<AskedService[]>([]);
+  const [choice, setChoice] = useState<ServiceChoice>(NO_CHOICE);
   // An update the person gives up when it drags others along (mockup 5): nothing is written.
   const [stay, setStay] = useState(false);
   // Only a first add takes names: an update keeps the ones the project's files have.
@@ -392,6 +393,7 @@ function Choices({
     ...(tables === undefined ? {} : { tables }),
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
+    ...servicesSent(asks, choice),
   };
   // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
   const body = useDeferredValue(asked);
@@ -404,14 +406,12 @@ function Choices({
     // The names being typed stay on the screen while the preview follows them.
     placeholderData: keepPreviousData,
   });
-  const french = i18n.language.startsWith("fr");
   // Said not maintained: the notice and the way to its replacement come first; adding stays possible.
   const marketplace = useListMarketplace({ query: { retry: false } });
   const said = listingOf(extension, marketplace.data)?.item;
   const unmaintained = isUnmaintained(said);
   const replacement = said?.replacement ?? null;
 
-  const kinds = read.kinds;
   const shown = preview.data;
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the last
   // list the plan gave is kept.
@@ -419,16 +419,21 @@ function Choices({
   if (shown !== undefined && shown.renamable.length > 0 && shown.renamable !== known) {
     setKnown(shown.renamable);
   }
+  // Absent from an API older than this console, as the desktop's may be.
+  if (shown?.services !== undefined && shown.services !== asks) setAsks(shown.services);
   // A step is there only when it has something to ask: the settings, the tables, when the module has some to name
   // (a first add; an update keeps the names its files have).
   const steps = [
     { id: "where", label: t("add.steps.where") },
+    // Absent from an API older than this console, as the services.
+    ...(shown?.updates?.length ? [{ id: "gone", label: t("updates.title") }] : []),
     ...(extension.planSettings.length > 0
       ? [{ id: "settings", label: t("add.steps.settings") }]
       : []),
     ...(installed === undefined && known.length > 0
       ? [{ id: "tables", label: t("add.steps.tables") }]
       : []),
+    ...(asks.length > 0 ? [{ id: "services", label: t("services.title") }] : []),
     { id: "brings", label: t("add.steps.brings") },
   ];
   // A small extension with nothing else to ask is one window, with no steps: the branch, the
@@ -437,21 +442,16 @@ function Choices({
     shown !== undefined && steps.length === 2 && brought(bringsOf(shown, t)) <= ALL_OPEN_UP_TO;
   if (single) steps.splice(1, 1);
 
-  const [at, setAt] = useState(0);
-  const index = Math.min(at, steps.length - 1);
+  // By its name: a setting changed may bring a step before the one shown.
+  const [at, setAt] = useState("where");
+  const found = steps.findIndex(({ id }) => id === at);
+  const index = found === -1 ? steps.length - 1 : found;
   const here = steps[index]!.id;
   const last = index === steps.length - 1;
   const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined);
   const ready =
     // With no application, the preview shown is that of the last one picked.
-    apps.length > 0 &&
-    shown !== undefined &&
-    shown.problems.length === 0 &&
-    shown.choices.length === 0 &&
-    // Staying on the version only matters while there is something to drag along to stay from.
-    !(stay && shown.set.some((step) => step.follows.length > 0)) &&
-    shown.set.every((step) => step.importFrom === null) &&
-    !preview.isFetching;
+    apps.length > 0 && shown !== undefined && canWritePlan(shown, stay) && !preview.isFetching;
 
   const bringsPane =
     shown === undefined ? null : (
@@ -481,7 +481,7 @@ function Choices({
       onSubmit={(event) => {
         event.preventDefault();
         if (!last) {
-          if (canContinue) setAt(index + 1);
+          if (canContinue) setAt(steps[index + 1]!.id);
           return;
         }
         if (ready) void onAdd(asked);
@@ -505,30 +505,13 @@ function Choices({
           <>
             <CommunityNotice extension={extension} />
             {branchField}
-            <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
-              {read.applications.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
-              ) : (
-                <MultiCombobox
-                  aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
-                  placeholder={t("add.pickApps")}
-                  disabled={busy}
-                  options={read.applications.map((application) => {
-                    const kind = kinds[application.id];
-                    const fits = kind !== undefined && extension.targets.includes(kind);
-                    return {
-                      value: application.slug,
-                      label: application.name,
-                      description: `apps/${application.slug}`,
-                      disabled: !fits,
-                      ...(fits ? {} : { hint: t("add.otherKind", { kind: kind ?? "?" }) }),
-                    };
-                  })}
-                  value={apps}
-                  onValueChange={setApps}
-                />
-              )}
-            </Group>
+            <ApplicationsField
+              extension={extension}
+              read={read}
+              value={apps}
+              onChange={setApps}
+              disabled={busy}
+            />
 
             {/* What cannot be read of the plan is said where the applications are picked. */}
             {apps.length > 0 && shown === undefined && (
@@ -552,62 +535,33 @@ function Choices({
           </>
         )}
 
+        {here === "gone" && <GoneNamesStep updates={shown?.updates ?? []} />}
+
         {here === "settings" && (
-          <>
-            {extension.planSettings.length > 0 && (
-              <>
-                <ul className="flex flex-col gap-2">
-                  {extension.planSettings.map((setting) => {
-                    const label =
-                      setting.label === null
-                        ? setting.name
-                        : french
-                          ? setting.label.fr
-                          : setting.label.en;
-                    const value = settings[setting.name];
-                    const change = (next: boolean | string) =>
-                      setSettings((now) => ({ ...now, [setting.name]: next }));
-                    return (
-                      <li key={setting.name}>
-                        {setting.options.length === 0 ? (
-                          <label className="flex items-center justify-between gap-3 text-sm">
-                            {label}
-                            <Switch
-                              checked={value === true}
-                              disabled={busy}
-                              onCheckedChange={(checked) => change(checked)}
-                            />
-                          </label>
-                        ) : (
-                          <label className="flex items-center justify-between gap-3 text-sm">
-                            {label}
-                            <Select
-                              value={String(value)}
-                              disabled={busy}
-                              onChange={(event) => change(event.target.value)}
-                            >
-                              {setting.options.map((option) => (
-                                <option key={option} value={option}>
-                                  {option}
-                                </option>
-                              ))}
-                            </Select>
-                          </label>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-          </>
+          <SettingsFields
+            extension={extension}
+            value={settings}
+            onChange={setSettings}
+            disabled={busy}
+          />
         )}
 
         {here === "tables" && (
           <>
             <TableNames tables={known} renames={renames} onRename={setRenames} />
-            {shown !== undefined && <Problems preview={shown} extensionName={extension.name} />}
+            {shown !== undefined && <PlanProblems preview={shown} extensionName={extension.name} />}
           </>
+        )}
+
+        {here === "services" && (
+          <ServicesStep
+            extension={extension}
+            installed={installed?.version}
+            asks={asks}
+            choice={choice}
+            onChoice={setChoice}
+            disabled={busy}
+          />
         )}
 
         {(here === "brings" || single) &&
@@ -650,7 +604,12 @@ function Choices({
             {t("common:actions.cancel")}
           </Dialog.Close>
         ) : (
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => setAt(index - 1)}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => setAt(steps[index - 1]!.id)}
+          >
             {t("add.back")}
           </Button>
         )}
@@ -694,25 +653,6 @@ function Choices({
         )}
       </div>
     </form>
-  );
-}
-
-/** What stops the plan, said where it can be corrected: under the tables as well as in the last step. */
-function Problems({
-  preview,
-  extensionName,
-}: {
-  preview: ExtensionPreview;
-  extensionName: string;
-}) {
-  const { say } = useServerMessages();
-  if (preview.problems.length === 0) return null;
-  return (
-    <ul role="alert" className="flex flex-col gap-1 text-sm text-destructive">
-      {preview.problems.map((problem) => (
-        <li key={problem}>{say(preview.said, problem, extensionName)}</li>
-      ))}
-    </ul>
   );
 }
 
@@ -830,9 +770,8 @@ function Preview({
   version: string;
 }) {
   const { t } = useTranslation("extensions");
-  const { say } = useServerMessages();
   if (preview.problems.length > 0) {
-    return <Problems preview={preview} extensionName={extensionName} />;
+    return <PlanProblems preview={preview} extensionName={extensionName} />;
   }
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -843,29 +782,9 @@ function Preview({
             : t("add.update", { from: preview.installed, to: version, branch })}
         </p>
       )}
-      {preview.conflicts.length > 0 && (
-        <div
-          role="alert"
-          className="flex flex-col gap-1 rounded-lg border border-destructive/40 p-2.5"
-        >
-          <p className="text-destructive">
-            {t("add.conflicts", { count: preview.conflicts.length })}
-          </p>
-          <ul className="font-mono text-xs">
-            {preview.conflicts.map((path) => (
-              <li key={path}>{path}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <PlanConflicts preview={preview} />
       <BringsList kinds={bringsOf(preview, t)} />
-      {preview.warnings.length > 0 && (
-        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-          {preview.warnings.map((warning) => (
-            <li key={warning}>{say(preview.said, warning, extensionName)}</li>
-          ))}
-        </ul>
-      )}
+      <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>
   );
 }
@@ -993,16 +912,4 @@ function TableForm({
 function typeWords(type: string) {
   const named = TYPE_NAMES[type];
   return named === undefined ? type : wordsOf(named);
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
 }

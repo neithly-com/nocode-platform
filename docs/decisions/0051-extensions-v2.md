@@ -87,7 +87,11 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   (`ExtensionsModule.forRoot`); `packages/db/src/extensions.ts` for the tables; the runtime of
   the routes copied into `packages/extension-sdk` (`@repo/extension-sdk`) on first need.
 - Table names and environment variables carry the prefix of the extension (`basic_auth_users`,
-  `BASIC_AUTH_SECRET`).
+  `BASIC_AUTH_SECRET`), and so do its enums and its indexes, which every table of the schema shares.
+- `packages/db/src/extensions.ts` names each export of a table file (#1969), `users as basicAuthUsers`:
+  with `export *`, two extensions with `users` stopped the migrations, and a default export was left
+  out. The names are read in the files, not kept in the lock. An extension already in a project keeps
+  the names its enums and indexes have in the database.
 
 ### Installing, updating, removing
 
@@ -158,6 +162,12 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   or `build` says it cannot read them. Level 1 compares the plans written with those `build`
   writes, and every table, route and variable of a plan with the permissions. Levels 2 and 3, and
   the move of the app kinds' `contract.py` to level 2, come later.
+- A name a version no longer has (a table, a column, a variable, a setting) is never renamed by the
+  tool (#1970): nothing in the code tells a rename from a removal, and a field that says it
+  (`renamedFrom`) was refused by the owner. The add of an update lists those names as the project
+  has them, beside the changelog of the versions gone through; the person renames when the migration
+  is written. `check` compares with the version before in git and refuses a name the changelog does
+  not explain.
 
 ### Security
 
