@@ -81,7 +81,8 @@ export default route.get(
 ```
 
 - The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`.
-- `throw error(status, message, { code })` answers `{ message, code }`. Without `code`, it is that of the status: `not_found`.
+- `throw error(status, message, { code })` answers `{ statusCode, error, message, code }`, the form of the errors of the project plus a `code` that stays when the message changes. Without `code`, it is that of the status: `not_found`. The refusals of the tool have one too: `invalid_input` (400, with `issues`), `sign_in_required`, `api_key_required` (401), `role_required` (403), `too_many_requests` (429).
+- The routes of an extension follow the project: under its global prefix (`/api/orders` where the project serves everything under `/api`), behind the guards and the interceptors it gave to all its routes, and listed at their real address in the document of the API. A guard of the project reads who a route lets in on its handler: `Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler())` (from `@repo/extension-sdk/nestjs`) gives `{ extension, method, path, access }`. A guard or an interceptor scoped to the request (`Scope.REQUEST`) stops the application from starting when an extension has routes. The pipes and the filters of the project do not apply to them.
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.

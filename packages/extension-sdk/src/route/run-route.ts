@@ -11,7 +11,7 @@ import type {
   RouteInput,
   RouteResult,
 } from "./define-route";
-import { RouteError } from "./error";
+import { errorBody, RouteError } from "./error";
 import type { RateLimiter } from "./rate-limit";
 
 /**
@@ -64,7 +64,10 @@ function isKey(given: string | undefined, key: string | undefined) {
   return matches;
 }
 
-const refused = (status: number, message: string): RouteResult => ({ status, body: { message } });
+const refused = (status: number, message: string, code: string): RouteResult => ({
+  status,
+  body: errorBody(status, message, code),
+});
 
 /** Answers a request to a mounted route. */
 export async function runRoute(
@@ -83,7 +86,7 @@ export async function runRoute(
   if (rateLimit && !limiter.allow(`${at} ${request.ip ?? ""}`, rateLimit)) {
     return {
       status: 429,
-      body: { message: "Too many requests: try again later" },
+      body: errorBody(429, "Too many requests: try again later", "too_many_requests"),
       headers: { "retry-after": String(rateLimit.seconds) },
     };
   }
@@ -91,16 +94,18 @@ export async function runRoute(
   let user: AuthUser | null = null;
   if (access === "key") {
     if (!isKey(request.headers["x-api-key"], environment.API_KEY)) {
-      return refused(401, "This route needs the key of the API in x-api-key");
+      return refused(401, "This route needs the key of the API in x-api-key", "api_key_required");
     }
   } else if (access !== "public") {
     const signedIn = await signedInOf(request, all, services, environment);
-    if (!signedIn) return refused(401, "This route needs a user who is signed in");
+    if (!signedIn)
+      return refused(401, "This route needs a user who is signed in", "sign_in_required");
     const person = await checked(signedIn, check);
-    if ("refused" in person) return refused(person.refused.status, person.refused.message);
+    if ("refused" in person)
+      return refused(person.refused.status, person.refused.message, "account_refused");
     user = person.user;
     if (typeof access === "object" && !(user.roles ?? []).includes(access.role)) {
-      return refused(403, `This route needs the role ${access.role}`);
+      return refused(403, `This route needs the role ${access.role}`, "role_required");
     }
   }
 
@@ -119,7 +124,10 @@ export async function runRoute(
     }
   }
   if (issues.length > 0)
-    return { status: 400, body: { message: "The request is not valid", issues } };
+    return {
+      status: 400,
+      body: errorBody(400, "The request is not valid", "invalid_input", { issues }),
+    };
 
   const context: RouteContext<RouteInput> = {
     ...contextOf(extension, services, environment),
