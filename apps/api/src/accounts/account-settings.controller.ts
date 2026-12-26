@@ -1,52 +1,33 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Patch,
-  Put,
-  Req,
-  Res,
-  SerializeOptions,
-} from "@nestjs/common";
-import {
-  ApiConflictResponse,
-  ApiForbiddenResponse,
-  ApiNoContentResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiTooManyRequestsResponse,
-} from "@nestjs/swagger";
+import { Body, Controller, Inject, Param, Req, Res } from "@nestjs/common";
 import {
   accountSchema,
+  type Avatar,
   avatarParams,
+  type AvatarParams,
   avatarSchema,
+  type ChangeEmail,
   changeEmailSchema,
+  type ChangePassword,
   changePasswordSchema,
+  type DeleteAccount,
   deleteAccountSchema,
+  type Profile,
   profileSchema,
   securityLogSchema,
   sessionInfoParams,
+  type SessionInfoParams,
   sessionsSchema,
 } from "@repo/schemas";
-import type { z } from "zod";
 
 import { AccountSettingsService } from "#src/accounts/account-settings.service";
 import { AvatarsService } from "#src/accounts/avatars.service";
 import { SecurityLog } from "#src/accounts/security-log";
 import { agentOf, clearedSessionCookie, sessionTokenOf } from "#src/accounts/session-cookie";
-import {
-  ForReaders,
-  NoKeys,
-  type SignedInRequest,
-  signedInAccount,
-} from "#src/accounts/signed-in.guard";
+import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
+import { Route } from "#src/routes/route";
 
 /** A person reads their own log whole, as before: the newest hundred. */
 const OWN_LOG_PAGE = 100;
@@ -63,28 +44,27 @@ export class AccountSettingsController {
     @Inject(SecurityLog) private readonly log: SecurityLog,
   ) {}
 
-  @Patch("account")
-  @ForReaders()
-  @NoKeys()
-  @SerializeOptions({ schema: accountSchema })
-  @ApiOkResponse({ standardSchema: accountSchema })
+  @Route.patch("account", {
+    access: "reader",
+    noKeys: true,
+    returns: { schema: accountSchema },
+  })
   updateProfile(
-    @Body({ schema: profileSchema }) { name }: z.output<typeof profileSchema>,
+    @Body({ schema: profileSchema }) { name }: Profile,
     @Req() request: SignedInRequest,
   ) {
     return this.settings.rename(signedInAccount(request), name, agentOf(request));
   }
 
   /** The other sessions are closed: someone else who had the account is out. */
-  @Put("account/password")
-  @ForReaders()
-  @NoKeys()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "The password is changed, the other sessions closed" })
-  @ApiForbiddenResponse({ description: "The current password is wrong" })
-  @ApiTooManyRequestsResponse({ description: "Too many wrong current passwords" })
+  @Route.put("account/password", {
+    access: "reader",
+    noKeys: true,
+    returns: { none: "The password is changed, the other sessions closed" },
+    errors: { 403: "The current password is wrong", 429: "Too many wrong current passwords" },
+  })
   async changePassword(
-    @Body({ schema: changePasswordSchema }) body: z.output<typeof changePasswordSchema>,
+    @Body({ schema: changePasswordSchema }) body: ChangePassword,
     @Req() request: SignedInRequest,
   ) {
     await this.settings.changePassword(
@@ -95,24 +75,24 @@ export class AccountSettingsController {
     );
   }
 
-  @Put("account/email")
-  @ForReaders()
-  @NoKeys()
-  @SerializeOptions({ schema: accountSchema })
-  @ApiOkResponse({ standardSchema: accountSchema })
-  @ApiConflictResponse({ description: "An account has this email address already" })
+  @Route.put("account/email", {
+    access: "reader",
+    noKeys: true,
+    returns: { schema: accountSchema },
+    errors: { 409: "An account has this email address already" },
+  })
   changeEmail(
-    @Body({ schema: changeEmailSchema }) body: z.output<typeof changeEmailSchema>,
+    @Body({ schema: changeEmailSchema }) body: ChangeEmail,
     @Req() request: SignedInRequest,
   ) {
     return this.settings.changeEmail(signedInAccount(request), body, agentOf(request));
   }
 
-  @Get("account/sessions")
-  @ForReaders()
-  @NoKeys()
-  @SerializeOptions({ schema: sessionsSchema })
-  @ApiOkResponse({ standardSchema: sessionsSchema.meta({ id: "OpenSessions" }) })
+  @Route.get("account/sessions", {
+    access: "reader",
+    noKeys: true,
+    returns: { schema: sessionsSchema, id: "OpenSessions" },
+  })
   async listOpenSessions(@Req() request: SignedInRequest) {
     return {
       sessions: await this.settings.sessions(signedInAccount(request), sessionTokenOf(request)),
@@ -120,11 +100,11 @@ export class AccountSettingsController {
   }
 
   /** Signs out every device, this one too. */
-  @Delete("account/sessions")
-  @ForReaders()
-  @NoKeys()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "Every session is closed" })
+  @Route.delete("account/sessions", {
+    access: "reader",
+    noKeys: true,
+    returns: { none: "Every session is closed" },
+  })
   async closeAllSessions(
     @Req() request: SignedInRequest,
     @Res({ passthrough: true }) response: ServerResponse,
@@ -133,14 +113,14 @@ export class AccountSettingsController {
     response.setHeader("Set-Cookie", clearedSessionCookie(request));
   }
 
-  @Delete("account/sessions/:sessionId")
-  @ForReaders()
-  @NoKeys()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "The session is closed" })
-  @ApiNotFoundResponse({ description: "The account has no such session" })
+  @Route.delete("account/sessions/:sessionId", {
+    access: "reader",
+    noKeys: true,
+    returns: { none: "The session is closed" },
+    errors: { 404: "The account has no such session" },
+  })
   async closeOpenSession(
-    @Param({ schema: sessionInfoParams }) { sessionId }: z.output<typeof sessionInfoParams>,
+    @Param({ schema: sessionInfoParams }) { sessionId }: SessionInfoParams,
     @Req() request: SignedInRequest,
   ) {
     if (
@@ -150,22 +130,22 @@ export class AccountSettingsController {
     }
   }
 
-  @Get("account/security-log")
-  @ForReaders()
-  @SerializeOptions({ schema: securityLogSchema })
-  @ApiOkResponse({ standardSchema: securityLogSchema.meta({ id: "SecurityLog" }) })
+  @Route.get("account/security-log", {
+    access: "reader",
+    returns: { schema: securityLogSchema, id: "SecurityLog" },
+  })
   async readOwnSecurityLog(@Req() request: SignedInRequest) {
     return this.log.read(signedInAccount(request).id, {}, OWN_LOG_PAGE);
   }
 
-  @Delete("account")
-  @ForReaders()
-  @NoKeys()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "The account is deleted, with its sessions and keys" })
-  @ApiConflictResponse({ description: "It is the last admin" })
+  @Route.delete("account", {
+    access: "reader",
+    noKeys: true,
+    returns: { none: "The account is deleted, with its sessions and keys" },
+    errors: { 409: "It is the last admin" },
+  })
   async deleteOwnAccount(
-    @Body({ schema: deleteAccountSchema }) body: z.output<typeof deleteAccountSchema>,
+    @Body({ schema: deleteAccountSchema }) body: DeleteAccount,
     @Req() request: SignedInRequest,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
@@ -173,33 +153,31 @@ export class AccountSettingsController {
     response.setHeader("Set-Cookie", clearedSessionCookie(request));
   }
 
-  @Put("account/avatar")
-  @ForReaders()
-  @NoKeys()
-  @SerializeOptions({ schema: accountSchema })
-  @ApiOkResponse({ standardSchema: accountSchema })
-  setAvatar(
-    @Body({ schema: avatarSchema }) body: z.output<typeof avatarSchema>,
-    @Req() request: SignedInRequest,
-  ) {
+  @Route.put("account/avatar", {
+    access: "reader",
+    noKeys: true,
+    returns: { schema: accountSchema },
+  })
+  setAvatar(@Body({ schema: avatarSchema }) body: Avatar, @Req() request: SignedInRequest) {
     return this.avatars.set(signedInAccount(request).id, body);
   }
 
-  @Delete("account/avatar")
-  @ForReaders()
-  @NoKeys()
-  @SerializeOptions({ schema: accountSchema })
-  @ApiOkResponse({ standardSchema: accountSchema })
+  @Route.delete("account/avatar", {
+    access: "reader",
+    noKeys: true,
+    returns: { schema: accountSchema },
+  })
   removeAvatar(@Req() request: SignedInRequest) {
     return this.avatars.remove(signedInAccount(request).id);
   }
 
   /** An image, to an `<img>`: whoever is signed in sees everyone's, as the people list does. */
-  @Get("avatars/:accountId")
-  @ApiOkResponse({ description: "The image (or a redirect to GitHub's)" })
-  @ApiNotFoundResponse({ description: "No image: the console draws the initials" })
+  @Route.get("avatars/:accountId", {
+    returns: { raw: "The image (or a redirect to GitHub's)" },
+    errors: { 404: "No image: the console draws the initials" },
+  })
   async readAvatar(
-    @Param({ schema: avatarParams }) { accountId }: z.output<typeof avatarParams>,
+    @Param({ schema: avatarParams }) { accountId }: AvatarParams,
     @Req() _request: IncomingMessage,
     @Res() response: ServerResponse,
   ) {

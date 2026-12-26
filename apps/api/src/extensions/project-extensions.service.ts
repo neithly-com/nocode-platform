@@ -62,6 +62,7 @@ import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
+import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
@@ -124,6 +125,7 @@ export class ProjectExtensionsService {
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
@@ -177,6 +179,7 @@ export class ProjectExtensionsService {
 
   /** What adding the module of `slug` would write, and why it could not. */
   async preview(projectId: string, slug: string, body: AddExtension): Promise<ExtensionPreview> {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const work = await this.work(projectId, slug, body);
     const { resolution, installed, key, settings, plan, result, previous, conflicts } = work;
     const set = this.setOf(resolution, work.pending);
@@ -302,6 +305,8 @@ export class ProjectExtensionsService {
    * all or none. The tool commits nothing: the developer reads the changes and commits them.
    */
   async add(projectId: string, slug: string, body: AddExtension) {
+    // Before any plan is worked out: a protected branch receives no extension, no update, no setting.
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const work = await this.work(projectId, slug, body);
     const { result, installed, resolution } = work;
     if (resolution.choices.length > 0) {
@@ -384,6 +389,7 @@ export class ProjectExtensionsService {
     slug: string,
     body: RemoveProjectExtension,
   ): Promise<ExtensionRemoval> {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const { result, removes, lock } = await this.removal(projectId, slug, body);
     const neededBy = dependantsOf(lock, slug).map((key) => ({ key, name: this.nameOf(key) }));
     const existing = await this.existingOf(
@@ -421,6 +427,7 @@ export class ProjectExtensionsService {
    * `withDependants` says so, those that need others first: the tool commits nothing.
    */
   async remove(projectId: string, slug: string, body: RemoveProjectExtension) {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     // Its rows go with the next migration: the name typed again says it was meant.
     if (body.deleteTables && body.confirm !== slug) {
       throw new ExtensionNotRemoved(`Type ${slug} to delete its tables`, [
@@ -446,6 +453,7 @@ export class ProjectExtensionsService {
    * file and the lists of its apps, never its files.
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const shown = await this.drafts.shown(projectId, body.branch);
     const reader = async (path: string) => (await shown.read(path))?.content;
     const project = await this.projectFiles(projectId, body.branch, [slug], [], reader);
