@@ -208,7 +208,10 @@ function BranchSettings({
             };
           })}
           value={apps}
-          onValueChange={setApps}
+          onValueChange={(next) => {
+            setApps(next);
+            setApplied(undefined);
+          }}
         />
       </Field>
       {protectedBranch && (
@@ -225,7 +228,11 @@ function BranchSettings({
           extension={extension}
           settings={settings}
           disabled={busy || protectedBranch}
-          onChange={(name, next) => setSettings((now) => ({ ...now, [name]: next }))}
+          onChange={(name, next) => {
+            setSettings((now) => ({ ...now, [name]: next }));
+            // A new change is a new thing to apply: the last result no longer holds.
+            setApplied(undefined);
+          }}
         />
       </section>
       {dirty && !protectedBranch && applied === undefined && (

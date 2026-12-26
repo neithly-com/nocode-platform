@@ -1541,9 +1541,9 @@ describe("adding a module to a project", () => {
       await apply.click();
       await expect.poll(() => added.length).toBe(1);
       expect(added[0]?.settings).toEqual({ registration: false, session: "token" });
-      await expect
-        .element(screen.getByText(/Appliqué en brouillons sur ext\/basic-auth/))
-        .toBeVisible();
+      // Another setting changed after it is a new thing to apply, counted again.
+      await screen.getByRole("switch", { name: "Inscription" }).click();
+      await expect.element(screen.getByText(/Appliqué en brouillons sur/)).not.toBeInTheDocument();
     });
 
     it("reads the settings of a protected branch and never changes them there", async () => {
