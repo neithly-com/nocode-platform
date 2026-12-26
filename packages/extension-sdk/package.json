@@ -7,8 +7,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./nestjs": "./src/nestjs/index.ts",
+    "./screens": "./src/screens/index.ts",
     "./table": "./src/table/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./workflow": "./src/workflow/index.ts"
   },
   "scripts": {
     "build": "node build.ts",
@@ -24,6 +26,7 @@
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/testing": "catalog:",
+    "@repo/extensions": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/supertest": "catalog:",

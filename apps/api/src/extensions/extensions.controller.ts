@@ -279,7 +279,7 @@ export class ExtensionsController {
 
   /** Adds a module to applications on a branch of its own, to merge from the editor. */
   // The three routes below answer 201 but the document says 200: moving them to `Route` would
-  // change the document, so they keep their decorators until that is settled (#1842).
+  // change the document, so they keep their decorators until that is settled (#2042).
   @Post("projects/:projectId/extensions/:extensionId")
   @HttpCode(201)
   @SerializeOptions({ schema: addedExtensionSchema })

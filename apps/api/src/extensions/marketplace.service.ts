@@ -28,6 +28,8 @@ const listedSchema = z.object({
   license: z.string().nullable(),
   homepage: z.string().nullable(),
   repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  // An index of before the number was noted says nothing of it.
+  repositoryId: z.number().int().positive().nullable().default(null),
   path: z.string(),
   icon: z.string().nullable(),
   badges: z.array(z.string()),
@@ -121,7 +123,8 @@ export class MarketplaceService {
   async listingOf(
     id: string,
   ): Promise<
-    { state: "listed"; repository: string; path: string } | { state: "unlisted" | "unknown" }
+    | { state: "listed"; repository: string; repositoryId: number | null; path: string }
+    | { state: "unlisted" | "unknown" }
   > {
     let extensions: Listed[];
     try {
@@ -131,7 +134,12 @@ export class MarketplaceService {
     }
     const found = extensions.find((each) => each.id.toLowerCase() === id.toLowerCase());
     return found
-      ? { state: "listed", repository: found.repository, path: found.path }
+      ? {
+          state: "listed",
+          repository: found.repository,
+          repositoryId: found.repositoryId,
+          path: found.path,
+        }
       : { state: "unlisted" };
   }
 

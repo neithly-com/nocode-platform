@@ -5,7 +5,9 @@ import {
   type Review,
   statusToWrite,
   verdictOf,
+  quotaResets,
   verdictOn,
+  waitForQuota,
 } from "#scripts/review-gate";
 
 const HEAD = "c0ffee";
@@ -92,5 +94,59 @@ describe("statusToWrite", () => {
   it("leaves a commit nobody reviewed without a status, except in the queue", () => {
     expect(statusToWrite(undefined, undefined)).toBeUndefined();
     expect(statusToWrite(undefined, undefined, true)?.state).toBe("failure");
+  });
+});
+
+describe("waitForQuota", () => {
+  const NOW = Date.parse("2026-12-26T20:53:42Z");
+  const answer = (status: number, headers: Record<string, string> = {}) => ({
+    status,
+    headers: { get: (name: string) => headers[name] ?? null },
+  });
+
+  it("waits until the quota comes back when that is soon", () => {
+    const reset = String(NOW / 1000 + 120);
+    expect(
+      waitForQuota(
+        answer(403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset }),
+        "",
+        NOW,
+      ),
+    ).toBe(121_000);
+    expect(waitForQuota(answer(429, { "retry-after": "30" }), "", NOW)).toBe(30_000);
+    expect(waitForQuota(answer(403), "API rate limit exceeded for installation", NOW)).toBe(60_000);
+  });
+
+  it("gives up when the quota comes back after the limit, to hold no runner for an hour", () => {
+    const reset = String(NOW / 1000 + 1800);
+    expect(
+      waitForQuota(
+        answer(403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset }),
+        "",
+        NOW,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("leaves any other refusal to fail at once", () => {
+    expect(
+      waitForQuota(answer(403), "Resource not accessible by integration", NOW),
+    ).toBeUndefined();
+    expect(waitForQuota(answer(404), "rate limit", NOW)).toBeUndefined();
+    expect(waitForQuota(answer(500), "", NOW)).toBeUndefined();
+  });
+});
+
+describe("quotaResets", () => {
+  const headers = (values: Record<string, string>) => ({
+    get: (name: string) => values[name] ?? null,
+  });
+
+  it("says when the quota comes back, so that the next run need not guess", () => {
+    expect(quotaResets(headers({ "x-ratelimit-reset": "1798324106" }))).toBe(
+      " (the quota resets at 2026-12-26T22:28:26.000Z)",
+    );
+    expect(quotaResets(headers({ "retry-after": "30" }))).toBe(" (retry after 30 s)");
+    expect(quotaResets(headers({}))).toBe("");
   });
 });

@@ -63,6 +63,7 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 | `field(nom, schéma)`                              | `@neithly-com/sdk`       | Un champ d'un nœud, et son nom                                                          |
 | `table(nom, colonnes)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                           |
 | `secret(colonne)`                                 | `@neithly-com/sdk/table` | `privateColumn`                                                                         |
+| `event(nom, contenu)`                             | `@neithly-com/sdk`       | Un événement, dans un fichier `*.event.ts` : voir plus bas                              |
 | `toggle(nom)`, `choice(nom, [...])`               | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                     |
 | `text(nom)`, `number(nom)`, `generated(nom)`      | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
 
@@ -84,7 +85,7 @@ export default route.get(
 );
 ```
 
-- Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`.
+- Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`. Tous deux reçoivent `emit`.
 - `throw error(statut, message, { code })` répond `{ statusCode, error, message, code }`, la forme des erreurs du projet plus un `code` qui reste quand le message change. Sans `code`, c'est celui du statut : `not_found`. Les refus de l'outil en ont un aussi : `invalid_input` (400, avec `issues`), `sign_in_required`, `api_key_required` (401), `role_required` (403), `too_many_requests` (429).
 - Les routes d'une extension suivent le projet : sous son préfixe global (`/api/orders` quand le projet sert tout sous `/api`), derrière les gardes et les intercepteurs qu'il a donnés à toutes ses routes, et listées à leur vraie adresse dans le document de l'API. Une garde du projet lit qui laisse entrer une route sur son handler : `Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler())` (de `@repo/extension-sdk/nestjs`) donne `{ extension, method, path, access }`. Une garde ou un intercepteur limité à la requête (`Scope.REQUEST`) empêche l'application de démarrer quand une extension a des routes. Les pipes et les filtres du projet ne s'y appliquent pas.
 - Ce que rend la route est vérifié et réduit à `output`. `status` change son statut, 200 sinon.
@@ -99,6 +100,52 @@ export default route.get(
 - `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
 - Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
+
+## Événements
+
+Une extension envoie des événements, et les workflows du projet démarrent dessus ou les attendent.
+
+```ts
+// src/payment-received.event.ts
+import { event } from "@neithly-com/sdk";
+import { z } from "zod";
+
+export default event("Payment received", { orderId: z.string(), amount: z.number() });
+```
+
+```ts
+// src/webhook.route.ts
+import { route } from "@neithly-com/sdk";
+import { z } from "zod";
+
+import paymentReceived from "./payment-received.event";
+
+export default route.post(
+  "/webhook",
+  { access: "public", body: { orderId: z.string(), amount: z.number() } },
+  async ({ body, emit }) => {
+    await emit(paymentReceived, body);
+    return { received: true };
+  },
+);
+```
+
+> Elle demande `"engines": { "neithly-studio": ">=2026.12.27" }`, et liste ses événements dans `permissions.events` : `["payment-received"]`.
+
+- L'événement porte le nom de son fichier : `acme--stripe.payment-received` dans le projet. Son texte peut changer à tout moment.
+- Le fichier dit tout le contenu de l'événement, et n'importe aucun autre fichier de l'extension, ni un paquet du projet. Il fait 50 Ko au plus.
+- `emit` rend la main une fois l'événement enregistré, et lève une erreur s'il n'a pas pu l'être : envoyez-le en dernier, pour que l'appelant réessaie. Chaque appel lance les workflows une fois de plus.
+- Dans une étape d'un workflow, l'événement d'un nœud est enregistré avec cette étape.
+- Son contenu est gardé dans la base du projet : envoyez un identifiant plutôt qu'une fiche entière.
+- Un événement ne change jamais d'une façon qui casse les workflows qui s'en servent. On peut ajouter un champ facultatif. Un champ retiré, renommé, d'un autre type ou devenu obligatoire est un nouvel événement, dans un nouveau fichier : sinon la mise à jour est refusée.
+- Un événement que la nouvelle version n'envoie plus reste dans le projet, dans le dossier `kept/` du paquet, tant qu'un fichier de l'application s'en sert.
+- L'application a besoin du moteur de workflows : l'installation le dit quand elle ne l'a pas.
+
+Le code du projet l'importe depuis la liste de ses extensions :
+
+```ts
+import { stripePaymentReceivedEvent } from "#src/extensions";
+```
 
 ## Fournisseurs, services et la personne qui appelle
 

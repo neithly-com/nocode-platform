@@ -2,8 +2,17 @@ import { Dialog } from "@base-ui/react/dialog";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { ArrowLeftRight, GitBranch, KeyRound, Package, Plug, Route, Table2 } from "lucide-react";
-import { type ReactNode, useDeferredValue, useId, useState } from "react";
+import {
+  ArrowLeftRight,
+  FileText,
+  GitBranch,
+  KeyRound,
+  Package,
+  Plug,
+  Route,
+  Table2,
+} from "lucide-react";
+import { type ReactNode, useDeferredValue, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -21,9 +30,15 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { TYPE_NAMES } from "#src/components/column-type";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
-import { BringsList, type BringsKind } from "#src/components/extensions/extension-brings";
+import {
+  ALL_OPEN_UP_TO,
+  brought,
+  BringsList,
+  type BringsKind,
+} from "#src/components/extensions/extension-brings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
@@ -47,10 +62,12 @@ import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
 import { Steps } from "#src/components/ui/steps";
 import { Switch } from "#src/components/ui/switch";
-import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
+import { wordsOf } from "#src/lib/data/type-words";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { extensionLink, projectEditorLink } from "#src/lib/links";
+import { PLACE_COLOR } from "#src/lib/ui/appearance";
+import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
@@ -113,7 +130,14 @@ export function AddModuleDialog({
           setPane(undefined);
         }
       }}
-      className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-[min(40rem,calc(100vw-2rem))] flex-col gap-4 p-5"
+      className={cn(
+        "flex w-[min(61rem,calc(100vw-2rem))] flex-col gap-4 p-5",
+        // The add form keeps one height from step to step, so the title, the steps and the buttons
+        // stay where they are (the content scrolls only when it overflows); the other panes fit.
+        pane === undefined && added === undefined
+          ? "h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:h-auto has-[[data-fit]]:max-h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:w-[min(47rem,calc(100vw-2rem))]"
+          : "max-h-[min(44rem,calc(100dvh-2rem))]",
+      )}
     >
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
       {(added || pane?.kind !== "remove") && (
@@ -349,6 +373,8 @@ function Choices({
   initialSettings: Settings;
 }) {
   const { t, i18n } = useTranslation(["extensions", "common"]);
+  const scroller = useRef<HTMLDivElement>(null);
+  const overflowing = useOverflowing(scroller);
   const [apps, setApps] = useState<string[]>(initialApps);
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [renames, setRenames] = useState<Renames>({});
@@ -405,6 +431,12 @@ function Choices({
       : []),
     { id: "brings", label: t("add.steps.brings") },
   ];
+  // A small extension with nothing else to ask is one window, with no steps: the branch, the
+  // applications and what it brings under them (mockup P4).
+  const single =
+    shown !== undefined && steps.length === 2 && brought(bringsOf(shown, t)) <= ALL_OPEN_UP_TO;
+  if (single) steps.splice(1, 1);
+
   const [at, setAt] = useState(0);
   const index = Math.min(at, steps.length - 1);
   const here = steps[index]!.id;
@@ -421,9 +453,31 @@ function Choices({
     shown.set.every((step) => step.importFrom === null) &&
     !preview.isFetching;
 
+  const bringsPane =
+    shown === undefined ? null : (
+      <>
+        <DependencySet
+          preview={shown}
+          use={use}
+          onUse={setUse}
+          allowDeclared={allowDeclared}
+          onAllowDeclared={setAllowDeclared}
+          stay={stay}
+          onStay={setStay}
+        />
+        <Preview
+          extensionName={extension.name}
+          preview={shown}
+          branch={branch}
+          version={extension.version}
+        />
+      </>
+    );
+  const brings = single ? <Group title={t("add.steps.brings")}>{bringsPane}</Group> : bringsPane;
   return (
     <form
-      className="flex min-h-0 flex-col gap-4"
+      data-fit={single ? "" : undefined}
+      className="flex min-h-0 flex-1 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!last) {
@@ -434,8 +488,19 @@ function Choices({
       }}
     >
       {notice}
-      <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
+      {!single && (
+        <div className="-mx-5 border-b px-5 pb-4">
+          <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
+        </div>
+      )}
+      <div
+        ref={scroller}
+        className={cn(
+          "-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1",
+          overflowing && "pr-3",
+        )}
+        data-scroll=""
+      >
         {here === "where" && (
           <>
             <CommunityNotice extension={extension} />
@@ -545,33 +610,20 @@ function Choices({
           </>
         )}
 
-        {here === "brings" &&
-          (shown === undefined ? (
-            <p className="text-sm text-muted-foreground">{t("add.previewing")}</p>
-          ) : (
-            <>
-              <DependencySet
-                preview={shown}
-                use={use}
-                onUse={setUse}
-                allowDeclared={allowDeclared}
-                onAllowDeclared={setAllowDeclared}
-                stay={stay}
-                onStay={setStay}
-              />
-              <Preview
-                extensionName={extension.name}
-                preview={shown}
-                branch={branch}
-                version={extension.version}
-              />
-            </>
-          ))}
+        {(here === "brings" || single) &&
+          (shown === undefined
+            ? here === "brings" && (
+                <p className="text-sm text-muted-foreground">{t("add.previewing")}</p>
+              )
+            : brings)}
       </div>
 
       {failure !== undefined && <FormError message={failure} />}
       {busy && <BusyBar />}
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {last && shown !== undefined && (
+          <p className="mr-auto text-xs text-muted-foreground">{filesLine(shown.files, t)}</p>
+        )}
         {installed && here === "where" && (
           <div className="mr-auto flex items-center gap-1">
             <RemoveButton
@@ -665,12 +717,34 @@ function Problems({
 }
 
 /** What the plan writes, by kind, for the last step: the kinds an extension can bring, as the plan reads them. */
+/** The count of files in the footer: only the kinds there are, each said in the singular or plural. */
+function filesLine(files: ExtensionPreview["files"], t: TFunction<"extensions">) {
+  const kinds = [
+    ["added", "filesAdded"],
+    ["changed", "filesChanged"],
+    ["removed", "filesRemoved"],
+  ] as const;
+  return kinds
+    .map(([change, key]) => [key, files.filter((file) => file.change === change).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => t(`add.${key}`, { count }))
+    .join(", ");
+}
+
+/** As the changes of the editor colour them: added green, changed amber, removed red. */
+const FILE_TONE = {
+  added: "text-status-completed",
+  changed: "text-status-waiting",
+  removed: "text-destructive",
+} as const;
+
 function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): BringsKind[] {
   return [
     {
       id: "hooks",
       label: t("add.brings.hooks"),
       icon: Plug,
+      color: "amber",
       items: preview.hooks.map(({ at, before, after }) => {
         const texts = textsOf(at);
         const details = [
@@ -690,15 +764,26 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
       id: "tables",
       label: t("add.brings.tables"),
       icon: Table2,
-      items: preview.tables.map((name) => ({ key: name, name, code: true })),
+      color: "green",
+      items: preview.tables.map((name) => {
+        const columns = preview.renamable.find((table) => table.name === name)?.columns.length;
+        return {
+          key: name,
+          name,
+          code: true,
+          ...(columns === undefined ? {} : { note: t("add.columns", { count: columns }) }),
+        };
+      }),
     },
     {
       id: "routes",
       label: t("add.brings.routes"),
       icon: ArrowLeftRight,
+      color: "blue",
       items: preview.routes.map(({ method, path }) => ({
         key: `${method} ${path}`,
-        name: `${method} ${path}`,
+        name: path,
+        method,
         code: true,
       })),
     },
@@ -706,12 +791,27 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
       id: "env",
       label: t("add.brings.env"),
       icon: KeyRound,
+      color: "slate",
       items: preview.env.map(({ name }) => ({ key: name, name, code: true })),
+    },
+    {
+      id: "files",
+      folded: true,
+      label: t("add.brings.files"),
+      icon: FileText,
+      color: "slate",
+      items: preview.files.map((file) => ({
+        key: file.path,
+        name: `${t(`add.change.${file.change}`)} ${file.path}`,
+        code: true,
+        tone: FILE_TONE[file.change],
+      })),
     },
     {
       id: "packages",
       label: t("add.brings.packages"),
       icon: Package,
+      color: "orange",
       items: preview.dependencies.map((name) => ({ key: name, name, code: true })),
     },
   ];
@@ -734,8 +834,6 @@ function Preview({
   if (preview.problems.length > 0) {
     return <Problems preview={preview} extensionName={extensionName} />;
   }
-  const counted = (change: "added" | "changed" | "removed") =>
-    preview.files.filter((file) => file.change === change).length;
   return (
     <div className="flex flex-col gap-2 text-sm">
       {preview.installed !== null && (
@@ -760,14 +858,6 @@ function Preview({
           </ul>
         </div>
       )}
-      <p>
-        {t("add.files", {
-          added: counted("added"),
-          changed: counted("changed"),
-          removed: counted("removed"),
-          branch,
-        })}
-      </p>
       <BringsList kinds={bringsOf(preview, t)} />
       {preview.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -776,18 +866,6 @@ function Preview({
           ))}
         </ul>
       )}
-      <details className="group text-xs">
-        <Summary className={cn(textLink, "cursor-pointer items-center")}>
-          {t("add.allFiles")}
-        </Summary>
-        <ul className="mt-1 flex flex-col gap-0.5 font-mono">
-          {preview.files.map((file) => (
-            <li key={file.path}>
-              {t(`add.change.${file.change}`)} {file.path}
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }
@@ -806,65 +884,115 @@ function TableNames({
   onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
-  const id = useId();
   const change = (original: string, patch: Renames[string]) =>
     onRename({ ...renames, [original]: { ...renames[original], ...patch } });
+  const form = (table: ExtensionPreview["renamable"][number]) => (
+    <TableForm
+      table={table}
+      rename={renames[table.original]}
+      onChange={(patch) => change(table.original, patch)}
+    />
+  );
+  // One table is its form; several are folded, the first open, so that a long list stays short.
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      {tables.length === 1 ? (
+        form(tables[0]!)
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {tables.map((table, index) => (
+            <li key={table.original}>
+              <details className="group rounded-lg border" open={index === 0}>
+                <Summary className="items-center px-3 py-2 text-sm">
+                  <Table2 aria-hidden className={cn("size-4 shrink-0", PLACE_COLOR.green.text)} />
+                  <span className="font-mono text-xs font-medium">{table.name}</span>
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                    {t("add.columns", { count: table.columns.length })}
+                  </span>
+                </Summary>
+                <div className="border-t p-3">{form(table)}</div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-xs text-muted-foreground">{t("add.tablesHint")}</p>
-      <ul className="flex flex-col gap-2">
-        {tables.map((table) => (
-          <li key={table.original} className="flex flex-col gap-1.5 rounded-lg border p-2.5">
-            <label htmlFor={`${id}-${table.original}`} className="text-xs text-muted-foreground">
-              {t("add.tableName")}
-            </label>
-            <Input
-              id={`${id}-${table.original}`}
-              value={renames[table.original]?.name ?? table.name}
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono"
-              onChange={(event) => change(table.original, { name: event.target.value })}
-            />
-            <details className="text-xs">
-              <summary className={cn(textLink, "cursor-pointer")}>
-                {t("add.columns", { count: table.columns.length })}
-              </summary>
-              <ul className="mt-1.5 flex flex-col gap-1.5">
-                {table.columns.map((column) => (
-                  <li key={column.key} className="flex items-center gap-2">
-                    <CutText
-                      as="label"
-                      htmlFor={`${id}-${table.original}-${column.key}`}
-                      className="w-32 shrink-0 truncate font-mono text-muted-foreground"
-                      title={column.key}
-                    >
-                      {column.key}
-                    </CutText>
-                    <Input
-                      id={`${id}-${table.original}-${column.key}`}
-                      value={renames[table.original]?.columns?.[column.key] ?? column.name}
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="h-7 font-mono"
-                      onChange={(event) =>
-                        change(table.original, {
-                          columns: {
-                            ...renames[table.original]?.columns,
-                            [column.key]: event.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </li>
-        ))}
-      </ul>
     </div>
   );
+}
+
+/** The name of a table and, column by column, the name each has in the database. */
+function TableForm({
+  table,
+  rename,
+  onChange,
+}: {
+  table: ExtensionPreview["renamable"][number];
+  rename: Renames[string] | undefined;
+  onChange: (patch: Renames[string]) => void;
+}) {
+  const { t } = useTranslation("extensions");
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+          {t("add.tableName")}
+        </label>
+        <Input
+          id={`${id}-name`}
+          value={rename?.name ?? table.name}
+          autoComplete="off"
+          spellCheck={false}
+          className="font-mono"
+          onChange={(event) => onChange({ name: event.target.value })}
+        />
+      </div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th className="pb-1.5 font-normal">{t("add.columnKey")}</th>
+            <th className="pb-1.5 font-normal">{t("add.columnType")}</th>
+            <th className="pb-1.5 font-normal">{t("add.columnName")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {table.columns.map((column) => (
+            <tr key={column.key} className="border-t">
+              <td className="w-2/5 py-1.5 pr-2 font-mono text-xs">
+                <CutText as="span" className="block truncate" title={column.key}>
+                  {column.key}
+                </CutText>
+              </td>
+              <td className="w-1/5 py-1.5 pr-2 font-mono text-xs text-status-completed">
+                {typeWords(column.type)}
+              </td>
+              <td className="py-1.5">
+                <Input
+                  aria-label={column.key}
+                  value={rename?.columns?.[column.key] ?? column.name}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-7 font-mono"
+                  onChange={(event) =>
+                    onChange({
+                      columns: { ...rename?.columns, [column.key]: event.target.value },
+                    })
+                  }
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The type of a column in words: the function of Drizzle that types it, as « Nouvelle table » says it. */
+function typeWords(type: string) {
+  const named = TYPE_NAMES[type];
+  return named === undefined ? type : wordsOf(named);
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

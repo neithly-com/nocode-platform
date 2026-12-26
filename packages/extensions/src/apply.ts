@@ -9,6 +9,7 @@ import {
 } from "./adopt-roles";
 import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { dependantsOf, lockProblems } from "./dependencies";
+import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./event-files";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
@@ -22,7 +23,7 @@ import {
   readLock,
 } from "./lock";
 import { messageText } from "./messages";
-import { nodeFunction, nodesObject } from "./node-names";
+import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
@@ -35,7 +36,14 @@ import {
   tableExports,
   writtenExports,
 } from "./table-names";
-import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
+import {
+  columnsOf,
+  renameTable,
+  type TableRename,
+  tableNameOf,
+  type TypedColumn,
+  typedColumnsOf,
+} from "./tables";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -53,8 +61,10 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
 
 export { askedBy, catalogOf } from "./catalog";
 export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
+export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
-export { appRegistry, withExtensionsModule } from "./sockets/nestjs";
+export { eventConstant } from "./node-names";
+export { appRegistry, engineFile, withExtensionsModule } from "./sockets/nestjs";
 
 /** The name of the lock before the rename: read, and replaced at the next change. */
 export const OLD_LOCK_FILE = "nocode.extensions.json";
@@ -119,6 +129,11 @@ export type InstallInput = {
    */
   checkRelations?: boolean;
   /**
+   * The files of the project whose code names an event, by the constant it has there (ADR 0097): one
+   * the new version drops stays declared for them. Undefined when it could not be told: it stays.
+   */
+  eventUsers?: (constant: string) => readonly string[] | undefined;
+  /**
    * Whether the project uses a package anywhere but in its extensions: then its version is the
    * project's to choose. Unknown means it does. The other extensions are read from the project.
    */
@@ -152,7 +167,7 @@ export type InstallResult = {
    */
   merges: FileMerge[];
   /** The tables it brings with the names they will have, for the console to let a person rename them. */
-  tables: { original: string; name: string; columns: TableColumn[] }[];
+  tables: { original: string; name: string; columns: TypedColumn[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -308,13 +323,25 @@ function sameFile(path: string, now: string | undefined, next: string) {
   }
 }
 
-/** The names of the functions of the nodes that are the same, in an application or an extension. */
+/** The names of the nodes and of the events that are the same, in an application or an extension. */
 function sameNames(lock: Lock, folders: readonly string[]) {
   const problems = new Set<string>();
   for (const folder of folders) {
     const objects = new Map<string, string>();
+    const constants = new Map<string, string>();
     for (const [key, locked] of Object.entries(lock.extensions)) {
-      if (!locked.apps.includes(folder) || locked.nodes.length === 0) continue;
+      if (!locked.apps.includes(folder)) continue;
+      for (const { file } of locked.events ?? []) {
+        const name = eventConstant(key, file);
+        const same = constants.get(name);
+        if (same) {
+          problems.add(
+            messageText({ code: "sameFunction", file: `${key}/${file}`, other: same, name }),
+          );
+        }
+        constants.set(name, `${key}/${file}`);
+      }
+      if (locked.nodes.length === 0) continue;
       const object = nodesObject(key);
       const other = objects.get(object);
       if (other) problems.add(`The nodes of ${key} and of ${other} would both be called ${object}`);
@@ -503,6 +530,13 @@ export function planInstall(input: InstallInput): InstallResult {
     if (Object.keys(lock.kept).length === 0) delete lock.kept;
   }
 
+  // Two versions of an event are compared as the project holds them, edits of the person included.
+  const eventsBefore = new Map(
+    (previous?.events ?? []).map(({ file, label }) => [
+      eventName(file),
+      { file, label, text: input.projectFile(`${folder}/${file}`) },
+    ]),
+  );
   // Its files, those of the kinds of its applications. A file the person changed since the tool
   // wrote it keeps their change: taken as is when the new version leaves it alone, merged when
   // both changed it.
@@ -534,6 +568,29 @@ export function planInstall(input: InstallInput): InstallResult {
       const target = `${folder}/${path}`;
       const ours = input.projectFile(target);
       const ancestor = base(path);
+      if (path.endsWith(".event.ts")) {
+        const problem = eventFileProblem(path, theirs);
+        if (problem !== undefined) problems.push(problem);
+        // What the person added to theirs stays through the merge: only the release is judged then.
+        const was = eventsBefore.get(eventName(path));
+        const before = was && (was.file === path ? (ancestor ?? was.text) : was.text);
+        const field =
+          before === undefined || problem !== undefined ? undefined : brokenEvent(before, theirs);
+        if (field !== undefined) {
+          const said = {
+            name: extension.name,
+            version: extension.version,
+            event: eventName(path),
+          };
+          problems.push(
+            messageText(
+              field === "content"
+                ? { code: "eventContent", ...said }
+                : { code: "eventField", ...said, field },
+            ),
+          );
+        }
+      }
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
         const before = kept.get(path);
@@ -611,11 +668,43 @@ export function planInstall(input: InstallInput): InstallResult {
       );
     } else changes.set(PERMISSIONS_FILE, marked);
   }
+  // An event the new version no longer has: declared as long as the code of the project names it, or
+  // its triggers would name nothing, and the runs it started could not read their input again.
+  const events = plan.operations.flatMap((each) =>
+    each.op === "event" ? [{ file: each.file, label: each.label }] : [],
+  );
+  const sent = new Set(events.map(({ file }) => eventName(file)));
+  const movedToKept = new Set<string>();
+  for (const [name, { file, label, text }] of eventsBefore) {
+    if (sent.has(name) || text === undefined) continue;
+    const users = input.eventUsers?.(eventConstant(slug, file));
+    if (users?.length === 0) continue;
+    const said = { name: extension.name, version: extension.version, event: name };
+    const keptFile = `${KEPT_IN_PACKAGE}${name}.event.ts`;
+    if (file !== keptFile) {
+      changes.set(`${folder}/${keptFile}`, text);
+      movedToKept.add(file);
+      warnings.push(
+        messageText(
+          users === undefined
+            ? { code: "eventMaybeKept", ...said }
+            : { code: "eventKept", ...said, files: users.join(", ") },
+        ),
+      );
+    }
+    files.push(keptFile);
+    events.push({ file: keptFile, label });
+  }
   for (const stale of previous?.files ?? []) {
     if (files.includes(stale)) continue;
     const target = `${folder}/${stale}`;
     const ours = input.projectFile(target);
-    if (ours !== undefined && base(stale) !== undefined && ours !== base(stale)) {
+    if (
+      ours !== undefined &&
+      base(stale) !== undefined &&
+      ours !== base(stale) &&
+      !movedToKept.has(stale)
+    ) {
       warnings.push(`${target} is removed with your changes: the new version no longer has it`);
     }
     changes.set(target, null);
@@ -807,6 +896,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ),
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(checks.length > 0 ? { checks } : {}),
+    ...(events.length > 0 ? { events } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
@@ -826,7 +916,7 @@ export function planInstall(input: InstallInput): InstallResult {
     tables: shown.map(({ original, name, content }) => ({
       original,
       name,
-      columns: columnsOf(content),
+      columns: typedColumnsOf(content),
     })),
   };
 }
@@ -1121,7 +1211,7 @@ export function planRemove({
  */
 export function importsPackage(line: string, name: string) {
   const way = new RegExp(
-    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
+    `(?:\\bfrom\\s*|\\bimport\\s*(?:\\(\\s*)?|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
   );
   return way.test(line);
 }

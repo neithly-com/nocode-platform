@@ -1,4 +1,6 @@
-import type { ExtensionHook } from "../hook/define-hook";
+import { emitterOf } from "../event/emit";
+import type { ExtensionEvent } from "../event/event";
+import type { ExtensionHook, NestImport } from "../hook/define-hook";
 import type { ExtensionNode } from "../node/define-node";
 import type { ExtensionProvider } from "../provider/define-provider";
 import type { Access, ExtensionRoute, RateLimit } from "../route/define-route";
@@ -20,6 +22,10 @@ export type InstalledExtension = {
   nodes?: Record<string, ExtensionNode>;
   /** What it plugs into the hook points of the application (ADR 0076). */
   hooks?: readonly ExtensionHook[];
+  /** Its events, by the name of their file (`payment-received`): what its `emit` finds them in. */
+  events?: Readonly<Record<string, ExtensionEvent>>;
+  /** What binds it to the engine of the application, made by `./workflow`: imported with the rest. */
+  modules?: readonly NestImport[];
   /**
    * The address all its routes are mounted under, after the global prefix of the project: the tool
    * writes it from the lock (ADR 0103).
@@ -71,6 +77,7 @@ export function contextOf(
     env,
     settings: readSettings(extension.settings, extension.variables, environment),
     services,
+    emit: emitterOf(extension, services),
     use,
     caller: callerOfRun(),
   };
