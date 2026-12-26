@@ -35,6 +35,12 @@ export type MountedRoute = {
   rateLimit: RateLimit | undefined;
 };
 
+/** A route path under the base address of its extension, when it has one: `/` is the base itself. */
+function addressOf(extension: InstalledExtension, path: `/${string}`): `/${string}` {
+  const base = extension.baseAddress;
+  return base === undefined ? path : path === "/" ? base : `${base}${path}`;
+}
+
 /** The routes to mount: those enabled by the settings, with the overrides of the person. */
 export function routesToMount(extensions: readonly InstalledExtension[]): MountedRoute[] {
   return extensions.flatMap((extension) =>
@@ -47,7 +53,7 @@ export function routesToMount(extensions: readonly InstalledExtension[]): Mounte
         return {
           extension,
           route,
-          path: override?.path ?? route.path,
+          path: addressOf(extension, override?.path ?? route.path),
           access: override?.access ?? route.access,
           rateLimit,
         };

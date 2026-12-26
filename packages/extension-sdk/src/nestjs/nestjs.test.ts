@@ -973,4 +973,29 @@ describe("a check of an extension (ADR 0092)", () => {
     ]);
     expect(await check.run({ ...none, read: async () => "{}" })).toEqual([]);
   });
+  it("mounts the routes of an extension under its base address", async () => {
+    const nest = await app([demo({ baseAddress: "/billing" })]);
+    const server = nest.getHttpServer();
+    expect((await request(server).post("/billing/hello").send({ name: "Ada" })).status).toBe(200);
+    expect((await request(server).post("/hello").send({ name: "Ada" })).status).toBe(404);
+  });
+
+  it("answers at the base address itself for a route on /, and moves an overridden path under it", async () => {
+    const root = defineRoute({
+      method: "GET",
+      path: "/",
+      access: "public",
+      handle: () => ({ status: 200, body: { root: true } }),
+    });
+    const nest = await app([
+      demo({
+        baseAddress: "/billing",
+        routes: [root, hello],
+        overrides: { "POST /hello": { path: "/hi" } },
+      }),
+    ]);
+    const server = nest.getHttpServer();
+    expect((await request(server).get("/billing")).body).toEqual({ root: true });
+    expect((await request(server).post("/billing/hi").send({ name: "Ada" })).status).toBe(200);
+  });
 });

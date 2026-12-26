@@ -206,6 +206,7 @@ export class ProjectExtensionsService {
         plan: key,
         settings,
         installed: previous?.version ?? null,
+        baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
         conflicts: [],
         files: [],
         tables: [],
@@ -231,6 +232,7 @@ export class ProjectExtensionsService {
       plan: key,
       settings,
       installed: previous?.version ?? null,
+      baseAddress: result.lock.extensions[key]?.baseAddress ?? null,
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -694,6 +696,7 @@ export class ProjectExtensionsService {
         sdkFiles: sdkFiles(),
         ...(base ? { baseFile: (path: string) => base(path) } : {}),
         ...(here ? { renames: body.tables } : {}),
+        ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
         reason: step.reason,
       });
     }

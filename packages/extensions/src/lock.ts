@@ -83,6 +83,9 @@ const lockedRelations = {
     .optional(),
 };
 
+/** `/billing`, `/pay/v2`: literal segments only, no parameter, no trailing slash. */
+export const BASE_ADDRESS = /^\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
+
 const lockedExtension = z.object({
   ...lockedRelations,
   id: z.string(),
@@ -141,15 +144,29 @@ const lockedExtension = z.object({
     .optional(),
   /** What the person changed on its routes, by `METHOD /path`: kept through its updates. */
   overrides: z.record(z.string(), routeOverride),
+  /**
+   * The address its routes are all mounted under, after the global prefix of the project
+   * (`/billing`); absent when it has none. Kept through its updates (ADR 0102).
+   */
+  baseAddress: z.string().regex(BASE_ADDRESS).optional(),
 });
 export type LockedExtension = z.infer<typeof lockedExtension>;
 
 export const lockSchema = z.object({
   /**
-   * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables: a tool from
+   * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables, 7 with a
+   * base address (6 is taken by the events and workflows of an extension, ADR 0097): a tool from
    * before them refuses the file, where it would drop what it does not know as it writes it back.
    */
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  version: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+    z.literal(6),
+    z.literal(7),
+  ]),
   extensions: z.record(z.string(), lockedExtension),
   /**
    * The tables of modules removed without their data (ADR 0051), by slug: their declarations live
@@ -190,15 +207,17 @@ export const hasRelations = (locked: LockedExtension) =>
  */
 export function lockText(lock: Lock) {
   const extensions = Object.values(lock.extensions);
-  const version = extensions.some((locked) => locked.variables !== undefined)
-    ? 5
-    : extensions.some((locked) => (locked.checks ?? []).length > 0)
-      ? 4
-      : extensions.some(hasRelations)
-        ? 3
-        : extensions.some((locked) => (locked.hooks ?? []).length > 0)
-          ? 2
-          : 1;
+  const version = extensions.some((locked) => locked.baseAddress !== undefined)
+    ? 7
+    : extensions.some((locked) => locked.variables !== undefined)
+      ? 5
+      : extensions.some((locked) => (locked.checks ?? []).length > 0)
+        ? 4
+        : extensions.some(hasRelations)
+          ? 3
+          : extensions.some((locked) => (locked.hooks ?? []).length > 0)
+            ? 2
+            : 1;
   return `${JSON.stringify({ ...lock, version }, null, 2)}\n`;
 }
 

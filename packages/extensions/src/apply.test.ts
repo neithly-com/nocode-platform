@@ -294,6 +294,41 @@ describe("installing a module", () => {
     ]);
   });
 
+  it("keeps a base address in the lock and writes it for the application, at lock version 7", () => {
+    const result = install(PROJECT, { baseAddress: "/billing" });
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+    expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress).toBe(
+      "/billing",
+    );
+    expect(JSON.parse(after[LOCK_FILE]!).version).toBe(7);
+    expect(after["apps/api/src/extensions.ts"]).toContain(`baseAddress: "/billing"`);
+  });
+
+  it("keeps the base address through an update that gives none, and takes it away with an empty one", () => {
+    const once = applied(PROJECT, install(PROJECT, { baseAddress: "/billing" }).changes);
+    const kept = applied(
+      once,
+      install(once, { extension: { ...basicAuth, version: "1.1.0" } }).changes,
+    );
+    expect(readLock(kept[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress).toBe(
+      "/billing",
+    );
+    const cleared = applied(kept, install(kept, { baseAddress: "" }).changes);
+    expect(
+      readLock(cleared[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress,
+    ).toBeUndefined();
+    expect(cleared["apps/api/src/extensions.ts"]).not.toContain("baseAddress");
+  });
+
+  it.each(["billing", "/billing/", "/:id", "/a b", "//"])(
+    "refuses %s as a base address, and writes nothing",
+    (base) => {
+      const result = install(PROJECT, { baseAddress: base });
+      expect(result.problems).toEqual([expect.stringContaining("is not valid")]);
+    },
+  );
+
   it("writes nothing twice when installed again with the same settings", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
     expect(install(once).changes).toEqual([]);
@@ -670,6 +705,20 @@ describe("two extensions that answer the same route", () => {
     });
     expect(back.problems).toEqual([expect.stringContaining("would both answer POST /auth/login")]);
     expect(back.changes).toEqual([]);
+  });
+
+  it("answer under their base address: the same route of two extensions is no clash under two bases", () => {
+    const based = applied(PROJECT, install(PROJECT, { baseAddress: "/one" }).changes);
+    const added = install(based, {
+      ...second,
+      plan: otherPlan("/auth/login"),
+      baseAddress: "/two",
+    });
+    expect(added.problems).toEqual([]);
+    const same = install(based, { ...second, plan: otherPlan("/auth/login"), baseAddress: "/one" });
+    expect(same.problems).toEqual([
+      expect.stringContaining("would both answer POST /one/auth/login"),
+    ]);
   });
 
   it("may each be in an application of its own", () => {

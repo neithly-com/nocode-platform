@@ -11,6 +11,7 @@ import { dependantsOf, lockProblems } from "./dependencies";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
+  BASE_ADDRESS,
   type Lock,
   LOCK_FILE,
   lockText,
@@ -81,6 +82,11 @@ export type InstallInput = {
   /** A file of the project, at the head of the branch the install starts from. */
   projectFile: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
+  /**
+   * The address all its routes are mounted under (`/billing`). Absent keeps what an update finds in
+   * the lock; an empty string takes it away (ADR 0102).
+   */
+  baseAddress?: string;
   /**
    * A file of the version installed before, read again from its release: the base of a three-way
    * merge when the person changed a file the new version changes too. Absent for a first install.
@@ -322,6 +328,10 @@ function sameNames(lock: Lock, folders: readonly string[]) {
  * A path as the requests that match it see it: neither the names of its parameters, nor its case,
  * nor a slash at its end make a difference to Express.
  */
+/** Where a route of `locked` answers, under its base address (the global prefix is the project's). */
+const addressOf = (locked: LockedExtension, path: string) =>
+  `${locked.baseAddress ?? ""}${path === "/" && locked.baseAddress ? "" : path}`;
+
 const shapeOf = (path: string) =>
   path
     .toLowerCase()
@@ -336,7 +346,7 @@ function takenRoutes(lock: Lock, key: string) {
   const own = lock.extensions[key]!;
   const answered = (locked: LockedExtension) =>
     locked.routes.map(({ method, path }) => {
-      const now = locked.overrides[`${method} ${path}`]?.path ?? path;
+      const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);
       return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
     });
   return Object.entries(lock.extensions).flatMap(([other, locked]) => {
@@ -404,6 +414,18 @@ function variablesOf(extension: Extension): NonNullable<LockedExtension["variabl
       return [[name, { env, type, ...said }]];
     }),
   );
+}
+
+/** The base address as the lock keeps it, or why it is not one: nothing when there is none. */
+function baseOf(base: string | undefined, problems: string[]) {
+  if (base === undefined || base === "") return {};
+  if (!BASE_ADDRESS.test(base)) {
+    problems.push(
+      `The base address ${base} is not valid: start with a slash and use letters, digits, - and _ only, like /billing`,
+    );
+    return {};
+  }
+  return { baseAddress: base };
 }
 
 /** What installing `input.extension` writes, or why it cannot. */
@@ -733,6 +755,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(checks.length > 0 ? { checks } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
+    ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
@@ -805,7 +828,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   const answered = new Map<string, string>();
   for (const route of locked.routes) {
     const key = `${route.method} ${route.path}`;
-    const at = `${route.method} ${overrides[key]?.path ?? route.path}`;
+    const at = `${route.method} ${addressOf(locked, overrides[key]?.path ?? route.path)}`;
     const other = answered.get(at);
     if (other) problems.push(`${key} and ${other} would both answer ${at}`);
     answered.set(at, key);

@@ -20,6 +20,11 @@ export type InstalledExtension = {
   nodes?: Record<string, ExtensionNode>;
   /** What it plugs into the hook points of the application (ADR 0076). */
   hooks?: readonly ExtensionHook[];
+  /**
+   * The address all its routes are mounted under, after the global prefix of the project: the tool
+   * writes it from the lock (ADR 0102).
+   */
+  baseAddress?: `/${string}`;
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */
   overrides?: Record<string, RouteOverride>;
   /**
