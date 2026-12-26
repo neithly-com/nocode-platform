@@ -9,7 +9,9 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
-- `@repo/extension-sdk/table`: `table` and `secret`, apart because they need Drizzle.
+- `@repo/extension-sdk/table`: `table` and `secret`, `users`, `tableType` and `column`, apart because they
+  need Drizzle.
+- `@repo/extension-sdk/table-types`: `linked` and `tableTypes`, what a project says of its tables with.
 
 `src` has a folder per subject (`route`, `node`, `table`, `settings`, `provider`, `hook`, `check`,
 `extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
@@ -59,6 +61,44 @@ of the extension, so an update keeps them.
 
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
 process: an application on several instances counts on each.
+
+## The tables of the project
+
+An extension works on the tables the project has, whatever their columns are called (ADR 0100). It says
+what it needs; whoever installs it says which columns those are:
+
+```ts
+import { column, table, users } from "@neithly/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+
+const person = await people.find(db, { email }); // person.id, person.name, person.email
+export const passwords = table("passwords", { person: people.link().primaryKey() });
+```
+
+- `find` takes the id or one unique column. An empty value, two values or an optional column linked to
+  nothing throws, as does a value two rows have: it never gives any row of the table. An id of the wrong
+  form is that of nobody; writing one in a column that points at a row throws.
+- `list` takes values and a limit, `update` an id and values, `has` says whether an optional column is
+  linked. Reading a row while a required column is linked to nothing throws `NotLinked`. `people.columns.email` and `people.table` are for a query of your own.
+- An id is a text, whatever its type is in the project, and a value may be `null`: a table that had rows has
+  some with nothing in a new column. `name` may be several columns: it is only read.
+- `link()` makes a column that points at the row, and goes with it.
+- Give the transaction in place of `db`, and all of it is in the transaction.
+
+An extension brings a type of its own with `tableType("Groups", { unique: true, columns: { … } })`, for one
+table of the project, or with `unique: false` for as many as it wants (`.tables()`). Two extensions may each
+bring a type of the same name: they are two types, told apart by the extension.
+
+Ask for a type before you make a table of your own. What the project may already hold, or wants to show
+and edit (people, groups, products), is a type: the project keeps its table, or lets the tool create one.
+Make a table with `table()` for what only your extension knows, such as a password or the state of a sync.
+
+What installs it does not ask for these columns yet (#1951): nothing is linked outside of the tests.
 
 ## Roles and services between extensions
 

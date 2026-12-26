@@ -24,3 +24,7 @@ export const table = snakeCase.table;
 
 /** A column the console hides by default: `passwordHash: secret(text().notNull())`. */
 export const secret = privateColumn;
+
+export { column, self } from "./column";
+export { AmbiguousRow, type Db, NotLinked } from "./linked-rows";
+export { type Person, tableType, users } from "./types";
