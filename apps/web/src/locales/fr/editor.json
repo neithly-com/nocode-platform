@@ -1057,6 +1057,12 @@
         "key": "Clé de l'API",
         "user": "Utilisateur connecté"
       },
+      "newController": "Nouveau contrôleur…",
+      "controllerName": "Nom du fichier",
+      "controllerPrefix": "Préfixe du chemin",
+      "controllerFolder": "Dossier",
+      "controllerNameMissing": "Nommez le contrôleur.",
+      "controllerExists": "{{path}} existe déjà.",
       "controller": "Contrôleur",
       "noController": "Ce dossier n'a pas encore de contrôleur.",
       "noModule": "Ce dossier n'est dans aucun module : une route doit être listée dans l'un d'eux."

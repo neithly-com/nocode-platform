@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import {
   checkNewWorkflow,
   controllerOf,
+  controllerPlaceOf,
   controllersOf,
+  createController,
   createWorkflow,
   decoratorPathOf,
   guardPathOf,
@@ -741,6 +743,42 @@ import { OrdersController } from "#src/orders/orders.controller";
         listed: true,
       },
     ]);
+  });
+
+  it("makes a new controller, listed in its module, that a route can then be added to", () => {
+    const folder = "apps/api/src/orders";
+    expect(controllerPlaceOf(folder, "Remboursements")).toEqual({
+      path: `${folder}/remboursements.controller.ts`,
+      className: "RemboursementsController",
+      listed: false,
+    });
+    expect(controllerPlaceOf(folder, "  ")).toBeUndefined();
+    const place = controllerPlaceOf(folder, "Refunds")!;
+    const made = createController(module("OrdersController"), place, "/refunds/");
+    if ("refused" in made) throw new Error(made.refused);
+    expect(made.moduleText).toContain("controllers: [OrdersController, RefundsController]");
+    expect(made.moduleText).toContain('from "#src/orders/refunds.controller"');
+    expect(made.controller).toMatchObject({ path: place.path, added: true });
+    expect(made.controller.text).toContain('@Controller("refunds")');
+    expect(made.controller.text).toContain('@ApiTags("orders")');
+    expect(made.controller.text).toContain("export class RefundsController {}");
+    // Its routes are written as in any controller, under its prefix.
+    const route = editWorkflow(
+      place.path,
+      made.controller.text,
+      {
+        kind: "route-new",
+        method: "GET",
+        path: "ping",
+      },
+      [],
+    );
+    if ("refused" in route) throw new Error(route.refused);
+    expect(applyChanges(made.controller.text, route.changes)).toContain('@Get("ping")');
+    // Outside an application there is no alias to import it by.
+    expect(
+      createController(module(""), { ...place, path: "libs/x/refunds.controller.ts" }, ""),
+    ).toHaveProperty("refused");
   });
 
   it("is refused when the module declares it itself, or does not write its list", () => {

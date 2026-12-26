@@ -988,6 +988,12 @@
         "key": "API key",
         "user": "Signed-in user"
       },
+      "newController": "New controller…",
+      "controllerName": "File name",
+      "controllerPrefix": "Path prefix",
+      "controllerFolder": "Folder",
+      "controllerNameMissing": "Name the controller.",
+      "controllerExists": "{{path}} already exists.",
       "controller": "Controller",
       "noController": "This folder has no controller yet.",
       "noModule": "This folder is in no module: a route needs one to be listed in."

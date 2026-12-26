@@ -4,7 +4,7 @@ The routes of a controller are drawn and changed in the editor. Pick a route in 
 
 ## New route
 
-**New route…** is in the **+** menu of the explorer, in the right-click menu of a folder, and under the list of the routes of a controller. From a folder, the window first asks the **Controller** the route goes in: the one the folder's module lists, or the one to choose when it lists several. Then it asks what answers:
+**New route…** is in the **+** menu of the explorer, in the right-click menu of a folder, and under the list of the routes of a controller. From a folder, the window first asks the **Controller** the route goes in: the one the folder's module lists, or the one to choose when it lists several. **New controller…** makes one (a file name, an optional path prefix and a folder) and lists it in the module with the route in it; it is already chosen when the module lists none. Then it asks what answers:
 
 | Choose                    | When                                                                                |
 | ------------------------- | ----------------------------------------------------------------------------------- |

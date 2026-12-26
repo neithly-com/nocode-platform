@@ -298,6 +298,58 @@ export function controllersOf(module: {
 }
 
 /**
+ * The file and the class of a new controller of `folder`, named `name`: `Refunds` in
+ * `apps/api/src/orders` gives `refunds.controller.ts` and `RefundsController`. Nothing when the
+ * name holds no letter.
+ */
+export function controllerPlaceOf(folder: string, name: string): ControllerPlace | undefined {
+  const slug = slugOf(name);
+  if (slug === "") return undefined;
+  return {
+    path: `${folder}/${slug}.controller.ts`,
+    className: `${pascal(slug)}Controller`,
+    listed: false,
+  };
+}
+
+/**
+ * A new, empty controller `place` for the routes of `module`, with the `prefix` its paths start
+ * with, and the module as it is once it lists it: where a route goes when the module has no
+ * controller to hold it, or another is wanted. The routes are added to it as to any controller.
+ */
+export function createController(
+  module: { path: string; text: string },
+  place: ControllerPlace,
+  prefix: string,
+): { moduleText: string; controller: WrittenFile } | { refused: string } {
+  const alias = aliasOf(place.path);
+  if (alias === undefined) return { refused: say("create.notInApplication", { path: place.path }) };
+  try {
+    const tag = /^apps\/[^/]+\/src\/(.+)\/[^/]+$/.exec(module.path)?.[1];
+    const path = prefix.replaceAll(/^\/+|\/+$/g, "");
+    const text = [
+      `import { Controller } from ${quoted(NEST)};`,
+      ...(tag === undefined ? [] : [`import { ApiTags } from "@nestjs/swagger";`]),
+      "",
+      ...(tag === undefined ? [] : [`@ApiTags(${quoted(tag)})`]),
+      `@Controller(${path === "" ? "" : quoted(path)})`,
+      `export class ${place.className} {}`,
+      "",
+    ].join("\n");
+    let [moduleText] = edited(module.path, module.text, (writer) =>
+      syncImports(writer, [], [place.className], alias),
+    );
+    [moduleText] = edited(module.path, moduleText, (writer) =>
+      addToModule(writer, moduleIn(writer), "controllers", place.className),
+    );
+    return { moduleText, controller: { path: place.path, text, added: true } };
+  } catch (error) {
+    if (error instanceof Refusal) return { refused: error.message };
+    throw error;
+  }
+}
+
+/**
  * The controller of a module that serves the route of a new workflow: the one named as the module
  * among those it lists, or its first; one to create when it lists none.
  */
