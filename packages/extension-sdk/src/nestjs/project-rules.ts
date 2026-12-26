@@ -40,7 +40,10 @@ export function prefixed(config: ApplicationConfig, method: string, path: string
   return left ? path : `/${prefix}${path}`;
 }
 
-/** Nest's own refusals as an answer of the runtime: its status, its message, and a code. */
+/**
+ * Nest's own refusals as an answer of the runtime: its status, its message, and a code. Of the
+ * response of the exception, only the message and a string `code` are kept: any other field is left out.
+ */
 export function answerOf(error: HttpException): RouteResult {
   const status = error.getStatus();
   const response = error.getResponse();

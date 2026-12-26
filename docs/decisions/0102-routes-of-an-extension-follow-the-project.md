@@ -1,4 +1,4 @@
-# 0101. The routes of an extension follow the project
+# 0102. The routes of an extension follow the project
 
 Date: 26 December 2026. Status: accepted (#1967, feature #1849).
 
@@ -7,11 +7,10 @@ extensions). Part of ADR 0051 (extensions in a NestJS app) and ADR 0096.
 
 ## Context
 
-The routes of an extension are mounted on the HTTP adapter, beside Nest, not in a controller. So
-none of what the project sets for all its routes reached them: its global prefix (`/api`), its global
-guards and interceptors. Their errors had another form (`{ message }`), and the refusals of the tool
-(400, 401, 403, 429) had no `code` to translate. Changing this after extensions are published would
-change addresses and answers in running applications.
+The routes of an extension are served as those of the project are: under its global prefix, with
+what the project sets for all its routes, and with one form of error. The refusals of the tool (400,
+401, 403, 429) need a `code` that stays when the message changes. Fixing this after extensions are
+published would change addresses and answers in running applications, so it is decided before.
 
 ## Decision
 
@@ -19,8 +18,8 @@ change addresses and answers in running applications.
   (`setGlobalPrefix("api", { exclude })`). The OpenAPI document of the application lists the real
   address.
 - Each request runs behind the global guards (`useGlobalGuards`, `APP_GUARD`) and around the global
-  interceptors of the project, as Nest runs a controller. A guard that refuses, or an exception of
-  Nest, is the answer.
+  interceptors of the project, as for a controller. A guard that refuses, or an exception of Nest,
+  is the answer. Of such an exception, the status, the message and a string `code` are kept.
 - Every error the tool writes has the form of Nest's (`statusCode`, `error`, `message`) and a `code`:
   `invalid_input`, `sign_in_required`, `api_key_required`, `role_required`, `account_refused`,
   `too_many_requests`, `internal_error`, or that of the status for the others.
@@ -32,22 +31,18 @@ the route (#1968), which need a mockup.
 
 ```mermaid
 flowchart LR
-  subgraph before["BEFORE"]
-    b1["GET /api/orders"] --> b2["Nest: prefix, guards, errors of the project"]
-    b3["GET /ext/ping"] --> b4["Adapter: no prefix, no guard,<br/>error {message}"]
-  end
-  subgraph after["AFTER"]
-    a1["GET /api/orders"] --> a2["Nest: prefix, guards, errors of the project"]
-    a3["GET /api/ext/ping"] --> a4["Adapter, behind the same guards and prefix,<br/>error {statusCode, error, message, code}"]
-  end
-  before ~~~ after
+  req["GET /api/ext/ping"] --> pre["Global prefix of the project"]
+  pre --> guards["Global guards and interceptors of the project"]
+  guards --> route["Route of the extension:<br/>access, rate limit, input"]
+  route --> ok["Answer of the route"]
+  route --> err["Error: statusCode, error, message, code"]
+  guards --> err
 ```
 
 ## Consequences
 
 - The address of the routes of an extension changes in a project that has a prefix. The preview of an
-  update has to say so: not done here, left to a follow-up.
-- A body that cannot be read is refused as the project refuses it (its interceptor), not as a missing
-  field.
+  update has to say so: left to #1977.
+- A body that cannot be read is refused as the project refuses it, not as a missing field.
 - `RouteError` and the other refusals carry `statusCode` and `error`: a client that read `{ message,
   code }` still does.
