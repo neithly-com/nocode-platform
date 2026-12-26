@@ -1,7 +1,7 @@
 # 0098. Two packages for the authors of extensions
 
-Date: 26 December 2026. Status: accepted (the MIT licence of the SDK on 25 December 2026), built, not
-published. Completes 0044, 0051 and 0096.
+Date: 26 December 2026. Status: accepted (the MIT licence of the SDK on 25 December 2026, of the
+models the day after), built, not published. Completes 0044, 0051 and 0096.
 
 ## Context
 
@@ -13,7 +13,8 @@ give their extension away.
 
 - **Two packages**: `@neithly/sdk`, what an extension imports, and `neithly-studio`, the command.
   `extension init` starts a folder that needs nothing else.
-- **The SDK alone is under MIT**. The command is the tool, and keeps its licence.
+- **The SDK is under MIT, and so are the files `extension init` writes** in the folder of an author, who
+  could not give away what they start from otherwise. The command is the tool, and keeps its licence.
 - **`dist` is the package.** The build of each writes there its manifest, licence and README. In the
   workspace, nothing changes: the SDK is read from its sources, and a project receives them.
 - **The SDK is compiled file by file**, not bundled: its types keep their comments, and the modules
