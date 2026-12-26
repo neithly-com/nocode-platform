@@ -3,6 +3,7 @@
 Date: 22 December 2026. Status: accepted (#1130). Adds a third access to the two of
 ADR 0041, gives ADR 0060 the identity it lacked to scope a key, makes one exception to the read-only
 environments of ADR 0024, and changes who answers for a user in ADR 0051 and ADR 0068.
+ADR 0100, being built, changes which table holds the people.
 
 ## Context
 

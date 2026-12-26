@@ -29,7 +29,14 @@ import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
 import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
-import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
+import {
+  columnsOf,
+  renameTable,
+  type TableRename,
+  tableNameOf,
+  type TypedColumn,
+  typedColumnsOf,
+} from "./tables";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -149,7 +156,7 @@ export type InstallResult = {
    */
   merges: FileMerge[];
   /** The tables it brings with the names they will have, for the console to let a person rename them. */
-  tables: { original: string; name: string; columns: TableColumn[] }[];
+  tables: { original: string; name: string; columns: TypedColumn[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -846,7 +853,7 @@ export function planInstall(input: InstallInput): InstallResult {
     tables: shown.map(({ original, name, content }) => ({
       original,
       name,
-      columns: columnsOf(content),
+      columns: typedColumnsOf(content),
     })),
   };
 }
