@@ -124,6 +124,19 @@
       "other": "The import failed: {{reason}}"
     }
   },
+  "settingsTab": {
+    "protectedTag": "protected",
+    "installedOn": "Installed on {{branch}}",
+    "read": "Version {{version}} · settings read from the branch",
+    "notThere": "{{name}} is not on {{branch}}: pick the branch where it is added.",
+    "protected": "{{branch}} is protected: its settings are read here and changed on another branch.",
+    "changed_one": "{{count}} setting changed.",
+    "changed_other": "{{count}} settings changed.",
+    "pending_one": "{{count}} setting changed · {{files}} files would be rewritten as drafts on {{branch}}, nothing is committed.",
+    "pending_other": "{{count}} settings changed · {{files}} files would be rewritten as drafts on {{branch}}, nothing is committed.",
+    "done": "Applied as drafts on {{branch}}.",
+    "apply": "Apply as drafts"
+  },
   "add": {
     "pickApps": "Pick at least one application to see what the module writes.",
     "open": "Add to the applications of {{project}}",
@@ -334,6 +347,7 @@
       "label": "Parts of the page of {{name}}",
       "docs": "Documentation",
       "brings": "What it brings",
+      "settings": "Settings",
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",

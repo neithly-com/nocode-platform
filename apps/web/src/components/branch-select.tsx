@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { ChevronDown, CircleOff, GitBranch } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Project } from "#src/api/generated/api.schemas";
@@ -25,6 +25,7 @@ export function BranchSelect({
   invalid,
   noneLabel,
   valueLabel,
+  badge,
   onValueChange,
   className,
   "aria-describedby": describedBy,
@@ -44,6 +45,8 @@ export function BranchSelect({
   noneLabel?: string;
   /** What the field says of the branch held, when it is not its name (« not in the repository »). */
   valueLabel?: string;
+  /** Said beside the branch held (« protected »). */
+  badge?: ReactNode;
   onValueChange: (branch: string) => void;
   className?: string;
   "aria-describedby"?: string | undefined;
@@ -72,6 +75,7 @@ export function BranchSelect({
         >
           {value === "" ? (noneLabel ?? t("branch.choose")) : (valueLabel ?? value)}
         </span>
+        {badge}
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </Popover.Trigger>
       <PopoverPopup
