@@ -432,3 +432,32 @@ export class ClientsController {
       expect(applyChanges(text, result.changes)).not.toContain("const result");
   });
 });
+
+describe("a transaction that is not the database's", () => {
+  it("is not flagged for a workflow run", () => {
+    const text = `import { Controller, Inject, Post } from "@nestjs/common";
+import { type Db } from "@repo/db";
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(
+    private readonly db: Db,
+    private readonly cache: Cache,
+    @Inject(Workflows) private readonly workflows: Workflows,
+  ) {}
+
+  @Post()
+  async add() {
+    await this.cache.transaction(async () => {
+      await this.workflows.run(CreateClientWorkflow, {});
+    });
+    return { ok: true };
+  }
+}
+`;
+    expect(readFile(PATH, text).problems.map((problem) => problem.code)).not.toContain(
+      "launch-in-transaction",
+    );
+  });
+});

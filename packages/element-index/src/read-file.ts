@@ -1050,7 +1050,10 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined && CONTROLLER_FILE.test(path)) {
     // Its routes only: the order of its methods is what Express matches in (step 9).
     const source = sourceOf(text);
-    problems.push(...usersWritten(path, source), ...inRouteTransactions(path, source));
+    problems.push(
+      ...usersWritten(path, source),
+      ...inRouteTransactions(path, source, importsOf(source)),
+    );
     return {
       path,
       elements: [],
