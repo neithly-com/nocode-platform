@@ -52,6 +52,10 @@ The same extension, in functions that say their name first and give the editor t
 | ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
 | `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                       |
 | `node(name, options, handler)`                    | `@repo/extension-sdk`       | `defineNode`                                                                        |
+| `signIn(name, handler)`                           | `@repo/extension-sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
+| `hook.beforeRequest`, `.personCreated`            | `@repo/extension-sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
+| `hook.nestModule(module)`                         | `@repo/extension-sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
+| `check(name, handler)`                            | `@repo/extension-sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
 | `field(name, schema)`                             | `@repo/extension-sdk`       | A field of a node, and its name                                                     |
 | `table(name, columns)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                       |
 | `secret(column)`                                  | `@repo/extension-sdk/table` | `privateColumn`                                                                     |
@@ -136,6 +140,21 @@ import { stripePaymentReceivedEvent } from "#src/extensions";
 
 ## Providers, services and the person who calls
 
+`signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
+
+```ts
+import { signIn } from "@repo/extension-sdk";
+
+export default signIn("Email and password", async ({ request, settings, db }) => {
+  // The user as { id, roles? }, or null when the request is not for this sign-in.
+  return request.headers.authorization === settings.token ? { id: "u1" } : null;
+});
+```
+
+`roles(name, handler)`, in the same form, answers which role a person has (Permissions core only); `ref` and `set`, as options, answer the other two things the application asks it.
+
+`hook.beforeRequest` and `hook.personCreated` take an option before the handler, `{ order: "first" | "last" }`, and `hook.nestModule(module, { order })` after the module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` reads the project and says each fault with `problem`.
+
 - `kind: "roles"` answers which role a person has (`roleOf`, and `setRole` to give one). The Permissions extension is the one that does.
 - `kind: "service"` lends an object to the other extensions, under the key of its folder (`neithly-com--profiles`). An extension reads one with `context.use("neithly-com--profiles")`, and only if it declared that extension in `requires` or `integrates`.
 - `context.use` gives `undefined` only for an extension that is not installed. For one that is installed and not declared, or whose service failed, it throws, and the application does not start while a declared service cannot be built: a right is never opened by a failure.
@@ -163,5 +182,6 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |
 | `callHook(hook, request, context)`         | A hook at `api.request@1`           |
+| `testExtension(extension, options)`        | The routes of a whole extension     |
 
 The README of the package, `packages/extension-sdk/README.md`, has the examples.

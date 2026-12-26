@@ -577,7 +577,7 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
             each: {
               ...source,
               badges: [{ when: "system", text: "System" }],
-              bypass: { when: "system", text: "Bypasses" },
+              bypass: { when: "system", text: "Bypasses", with: "adminBypass" },
             },
             cells: [
               { type: "field", document: "p.json", path: "x", label: "X", control: "toggle" },
