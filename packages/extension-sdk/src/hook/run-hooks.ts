@@ -28,6 +28,20 @@ export function hooksAt<At extends ExtensionHook["at"]>(
 export const isAdminPath = (path: string) => /^\/admin\/v1(\/|$)/i.test(path);
 
 /**
+ * A path as the project names it, without its global prefix: `/api/health` is `/health` under
+ * `setGlobalPrefix("api")`. Whatever the case, as Express matches it; a parameter of the prefix
+ * takes any segment. A path outside the prefix is left as it is.
+ */
+export function unprefixed(path: string, prefix: string) {
+  const segments = prefix.split("/").filter(Boolean);
+  if (segments.length === 0) return path;
+  const pattern = segments
+    .map((each) => (each.startsWith(":") ? "[^/]+" : each.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    .join("/");
+  return path.replace(new RegExp(`^/${pattern}(?=/|$)`, "i"), "") || "/";
+}
+
+/**
  * What no extension sees at `api.request@1`: one that answers everything would cut the application
  * off from the tool (its admin API), or have it restarted (the reading of its health). Whoever calls
  * this must let nothing else answer under the admin API: that route would skip the hooks.
@@ -51,8 +65,9 @@ export async function answerBefore(
   extensions: readonly InstalledExtension[],
   services: Record<string, unknown>,
   environment: Record<string, string | undefined> = process.env,
+  prefix = "",
 ): Promise<RouteResult | undefined> {
-  if (isUnhooked(request)) return undefined;
+  if (isUnhooked({ ...request, path: unprefixed(request.path, prefix) })) return undefined;
   for (const { extension, hook } of hooksAt(extensions, "api.request@1")) {
     try {
       const result = await hook.run(request, contextOf(extension, services, environment));
