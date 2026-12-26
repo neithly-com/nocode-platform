@@ -184,6 +184,31 @@ describe("a Markdown file", () => {
     expect(drafts.get(README)).toContain("- Un point **gras**");
   });
 
+  // A draft shows its status and its "Discard" button in the row of the file: nothing right of them
+  // may move, or a click aimed at "Code" lands on "Discard the draft".
+  it.each([1440, 1024])(
+    "keeps the views of its row where they were when a draft appears, at %i px",
+    async (width) => {
+      await page.viewport(width, 800);
+      onTestFinished(() => page.viewport(1280, 800));
+      const screen = await renderApp(`${editor}?path=${README}`);
+      await expect
+        .poll(() => document.querySelector(".cm-content")?.textContent, SOON)
+        .toContain("Tout, comme la CI");
+      const tabs = () => screen.getByRole("group", { name: "Vue du Markdown" }).element();
+      const before = tabs().getBoundingClientRect().left;
+
+      document.querySelector<HTMLElement>(".cm-content")!.focus();
+      await userEvent.keyboard("{Control>}{End}{/Control}- Un point");
+      await expect.element(screen.getByText("Brouillon enregistré"), SOON).toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: "Abandonner le brouillon" }))
+        .toBeVisible();
+
+      expect(tabs().getBoundingClientRect().left).toBe(before);
+    },
+  );
+
   it("shows its preview alone, or its source alone, a choice that stays for the next file", async () => {
     const screen = await renderApp(`${editor}?path=${README}`);
     await expect.element(preview(screen), SOON).toBeVisible();

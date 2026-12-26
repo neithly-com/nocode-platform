@@ -232,22 +232,26 @@ export function PageHeader({
           </nav>
           <HelpButton />
         </div>
-        {/* Production stands out on every page of it; another environment is named by the switch. */}
-        {environment && isProduction(environment.name) && (
-          <Tooltip content={t("environmentNamed", { name: environment.name })}>
-            <span className="shrink-0 rounded border border-production/50 bg-production/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium tracking-wider text-production uppercase">
-              {t("productionMark")}
-            </span>
-          </Tooltip>
-        )}
-        <PageProjectStatus local={local} />
-        <ReadOnlyMark />
-        <DiskCounter />
-        {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
-        {actions && (
-          <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>
-        )}
-        <DesktopDownloadButton />
+        {/* One gap, 8 px (12 px under a finger), between every block right of the crumbs: the
+            badges, the production mark, what acts and the download. No block adds a margin of its own. */}
+        <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">
+          {/* Production stands out on every page of it; another environment is named by the switch. */}
+          {environment && isProduction(environment.name) && (
+            <Tooltip content={t("environmentNamed", { name: environment.name })}>
+              <span className="shrink-0 rounded border border-production/50 bg-production/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium tracking-wider text-production uppercase">
+                {t("productionMark")}
+              </span>
+            </Tooltip>
+          )}
+          <PageProjectStatus local={local} />
+          <ReadOnlyMark />
+          <DiskCounter />
+          {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
+          {actions && (
+            <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>
+          )}
+          <DesktopDownloadButton />
+        </div>
       </div>
     </header>
   );

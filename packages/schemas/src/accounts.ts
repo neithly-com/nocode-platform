@@ -303,6 +303,7 @@ export const passkeySchema = z.object({
 export const passkeysSchema = z.object({ passkeys: z.array(passkeySchema) });
 export type Passkey = z.infer<typeof passkeySchema>;
 export const passkeyParams = z.object({ passkeyId: z.uuid() });
+export type PasskeyParams = z.output<typeof passkeyParams>;
 
 /** An API key of the account, as its list shows it: never the key itself (ADR 0051). */
 export const apiKeySchema = z.object({
@@ -354,11 +355,13 @@ export const registerPasskeySchema = newPasskeySchema.extend({
   challengeId: z.string().min(1).max(100),
   response: webauthnResponseSchema,
 });
+export type RegisterPasskey = z.output<typeof registerPasskeySchema>;
 
 export const passkeySignInSchema = z.object({
   challengeId: z.string().min(1).max(100),
   response: webauthnResponseSchema,
 });
+export type PasskeySignIn = z.output<typeof passkeySignInSchema>;
 
 // GitHub (ADR 0039): whether the tool offers it, and the account linked to the one signed in.
 export const githubStatusSchema = z.object({ enabled: z.boolean() });
@@ -368,8 +371,10 @@ export const githubStartQuery = z.object({
   intent: z.enum(GITHUB_INTENTS),
   token: z.string().min(20).max(200).optional(),
 });
+export type GithubStartQuery = z.output<typeof githubStartQuery>;
 export const githubCallbackQuery = z.object({
   code: z.string().min(1).max(500).optional(),
   state: z.string().min(1).max(200).optional(),
   error: z.string().max(200).optional(),
 });
+export type GithubCallbackQuery = z.output<typeof githubCallbackQuery>;
