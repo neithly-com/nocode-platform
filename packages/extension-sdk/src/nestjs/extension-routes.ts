@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { type InjectionToken, Logger, type OnModuleInit } from "@nestjs/common";
-import type { HttpAdapterHost, ModuleRef } from "@nestjs/core";
+import { ApplicationConfig, type HttpAdapterHost, type ModuleRef } from "@nestjs/core";
 
 import type { ExtensionRequest } from "../extension/context";
 import { type InstalledExtension, LENT } from "../extension/installed";
@@ -20,10 +20,12 @@ import { roleOf, roleRefOf, setRoleOf } from "../provider/roles";
 import { lentServices, servicesMissing } from "../provider/services";
 import { checked, type PersonCheck, signedInOf } from "../provider/sign-in";
 import type { RouteResult } from "../route/define-route";
+import { errorBody } from "../route/error";
 import { openApiPathsOf } from "../route/openapi";
 import { RateLimiter } from "../route/rate-limit";
-import { type RawRequest, routesToMount, runRoute } from "../route/run-route";
+import { type MountedRoute, type RawRequest, routesToMount, runRoute } from "../route/run-route";
 import { loggable } from "./loggable";
+import { behindProject, prefixed } from "./project-rules";
 
 export type Request = IncomingMessage & {
   body?: unknown;
@@ -115,42 +117,58 @@ export class ExtensionRoutes implements OnModuleInit {
       );
     }
     for (const mounted of routesToMount(this.extensions)) {
+      const address = this.addressOf(mounted);
       const method = mounted.route.method.toLowerCase() as
         | "get"
         | "post"
         | "put"
         | "patch"
         | "delete";
-      adapter[method](mounted.path, async (request: Request, response: ServerResponse) => {
+      adapter[method](address, async (request: Request, response: ServerResponse) => {
         try {
           if (this.hooked && isAdminPath(requestOf(request).path)) {
             const message = "This path is kept for the admin API";
-            return this.reply(response, { status: 404, body: { message } });
+            return this.reply(response, {
+              status: 404,
+              body: errorBody(404, message, "not_found"),
+            });
           }
-          const result = await runRoute(
-            mounted,
-            rawOf(request),
-            this.extensions,
-            services,
-            this.limiter,
-            process.env,
-            this.check,
+          const result = await behindProject(this.config(), request, response, () =>
+            runRoute(
+              mounted,
+              rawOf(request),
+              this.extensions,
+              services,
+              this.limiter,
+              process.env,
+              this.check,
+            ),
           );
           this.reply(response, result);
         } catch (error) {
           // A handler that throws answers a 500 that says nothing of its inside, as Nest does.
           // Through the logger of the app, so that the cause is in its log and at its level:
           // under the message of the error, which says why.
-          const route = `${mounted.route.method} ${mounted.path} of ${mounted.extension.slug}`;
+          const route = `${mounted.route.method} ${address} of ${mounted.extension.slug}`;
           const logged = loggable(error);
           this.logger.error(
             { err: logged, route },
             logged instanceof Error ? logged.message : `The route ${route} failed`,
           );
-          adapter.reply(response, { message: "Internal server error" }, 500);
+          adapter.reply(response, errorBody(500, "Internal server error", "internal_error"), 500);
         }
       });
     }
+  }
+
+  /** The guards, interceptors and prefix the project gave to Nest, which the adapter does not apply. */
+  private config() {
+    return this.modules.get(ApplicationConfig, { strict: false });
+  }
+
+  /** Where a route answers: under the global prefix of the project, as a controller of it does. */
+  private addressOf(mounted: MountedRoute) {
+    return prefixed(this.config(), mounted.route.method, mounted.path);
   }
 
   private reply(response: ServerResponse, result: RouteResult) {
@@ -174,7 +192,10 @@ export class ExtensionRoutes implements OnModuleInit {
         const extension = error instanceof HookError ? error.extension : undefined;
         const cause = loggable(error instanceof HookError ? error.cause : error);
         this.logger.error({ err: cause, extension }, (error as Error).message);
-        result = { status: 500, body: { message: "Internal server error" } };
+        result = {
+          status: 500,
+          body: errorBody(500, "Internal server error", "internal_error"),
+        };
       }
       if (result) this.reply(response, result);
       else next();
@@ -231,7 +252,7 @@ export class ExtensionRoutes implements OnModuleInit {
    * Nest writes from its controllers alone (`createOpenApiDocument`).
    */
   openApiPaths() {
-    return openApiPathsOf(this.extensions);
+    return openApiPathsOf(this.extensions, (mounted) => this.addressOf(mounted));
   }
 
   /** From now on, the routes that ask for a user ask `check` too: the app gives it as it starts. */

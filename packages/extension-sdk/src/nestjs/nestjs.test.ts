@@ -6,16 +6,21 @@ import { inspect } from "node:util";
 import {
   Controller,
   type DynamicModule,
+  type CallHandler,
   type ExecutionContext,
   Get,
+  HttpException,
+  type INestApplication,
   Logger,
   type MiddlewareConsumer,
   Module,
   type OnModuleInit,
   Put,
+  RequestMethod,
 } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
+import { map } from "rxjs";
 import request from "supertest";
 import {
   afterEach,
@@ -129,12 +134,16 @@ const demo = (more: Partial<InstalledExtension> = {}): InstalledExtension => ({
   ...more,
 });
 
-async function app(extensions: InstalledExtension[]) {
+async function app(
+  extensions: InstalledExtension[],
+  project: (nest: INestApplication) => void = () => {},
+) {
   const moduleRef = await Test.createTestingModule({
     imports: [ExtensionsModule.forRoot(extensions, { services: { store: STORE } })],
     providers: [{ provide: STORE, useValue: { name: "the store" } }],
   }).compile();
   const nest = moduleRef.createNestApplication({ logger: false });
+  project(nest);
   await nest.init();
   onTestFinished(() => nest.close());
   return nest;
@@ -943,10 +952,12 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
     onTestFinished(() => logged.mockRestore());
     const seen: string[] = [];
     const server = await withRoutes([stopping("one", seen), stopping("two", seen)]);
-    await request(server)
-      .get("/orders")
-      .set("x-throw", "one")
-      .expect(500, { message: "Internal server error" });
+    await request(server).get("/orders").set("x-throw", "one").expect(500, {
+      statusCode: 500,
+      error: "Internal Server Error",
+      message: "Internal server error",
+      code: "internal_error",
+    });
     // The route is not reached, nor the next extension.
     expect(seen).toEqual(["one GET /orders"]);
     expect(logged).toHaveBeenCalledWith(
@@ -972,5 +983,130 @@ describe("a check of an extension (ADR 0092)", () => {
       { file: "data/rules.json", message: "There is no file" },
     ]);
     expect(await check.run({ ...none, read: async () => "{}" })).toEqual([]);
+  });
+});
+
+describe("the routes of an extension follow the project (#1967)", () => {
+  beforeEach(() => {
+    process.env.API_KEY = "the-key";
+  });
+  afterEach(() => {
+    delete process.env.API_KEY;
+  });
+
+  it("answers under the global prefix of the project, and only there", async () => {
+    const nest = await app([demo()], (each) => each.setGlobalPrefix("api"));
+    const server = nest.getHttpServer();
+    expect((await request(server).post("/api/hello").send({ name: "Ada" })).status).toBe(200);
+    expect((await request(server).post("/hello").send({ name: "Ada" })).status).toBe(404);
+    expect((await request(server).get("/api/keyed/7").set("x-api-key", "the-key")).status).toBe(
+      200,
+    );
+  });
+
+  it("leaves a route out of the prefix where the project does", async () => {
+    const nest = await app([demo()], (each) =>
+      each.setGlobalPrefix("api", {
+        exclude: [{ path: "hello", method: RequestMethod.POST }],
+      }),
+    );
+    const server = nest.getHttpServer();
+    expect((await request(server).post("/hello").send({ name: "Ada" })).status).toBe(200);
+    expect(
+      (await request(server).get("/api/me").set("authorization", "Bearer a:user")).status,
+    ).toBe(200);
+  });
+
+  it("lists the real addresses in the OpenAPI document", async () => {
+    const nest = await app([demo()], (each) => each.setGlobalPrefix("/api/"));
+    expect(Object.keys(nest.get(EXTENSION_USERS).openApiPaths())).toEqual(
+      expect.arrayContaining(["/api/hello", "/api/keyed/{id}"]),
+    );
+  });
+
+  it("runs the guards the project gave to all its routes, whoever refuses", async () => {
+    const seen: string[] = [];
+    const nest = await app([demo()], (each) =>
+      each.useGlobalGuards({
+        canActivate(context: ExecutionContext) {
+          const http = context
+            .switchToHttp()
+            .getRequest<{ headers: Record<string, string>; url: string }>();
+          seen.push(http.url);
+          if (http.headers["x-deny"] === "forbidden") return false;
+          if (http.headers["x-deny"] === "teapot") throw new HttpException("A teapot", 418);
+          return true;
+        },
+      }),
+    );
+    const server = nest.getHttpServer();
+    expect((await request(server).post("/hello").send({ name: "Ada" })).status).toBe(200);
+    const closed = await request(server)
+      .post("/hello")
+      .set("x-deny", "forbidden")
+      .send({ name: "Ada" });
+    expect(closed.status).toBe(403);
+    expect(closed.body).toEqual({
+      statusCode: 403,
+      error: "Forbidden",
+      message: "Forbidden resource",
+      code: "forbidden",
+    });
+    const teapot = await request(server)
+      .post("/hello")
+      .set("x-deny", "teapot")
+      .send({ name: "Ada" });
+    expect(teapot.status).toBe(418);
+    expect(teapot.body).toMatchObject({
+      message: "A teapot",
+      code: "error_418",
+    });
+    // A refusal comes before the route: its handler never ran and no rate limit was spent.
+    expect(seen).toEqual(["/hello", "/hello", "/hello"]);
+  });
+
+  it("runs the interceptors of the project around the answer", async () => {
+    const nest = await app([demo()], (each) =>
+      each.useGlobalInterceptors({
+        intercept: (_context: ExecutionContext, next: CallHandler) =>
+          next.handle().pipe(map((body: { text: string }) => ({ ...body, seen: true }))),
+      }),
+    );
+    const answer = await request(nest.getHttpServer()).post("/hello").send({ name: "Ada" });
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({ text: "Hello Ada", seen: true });
+  });
+
+  it("writes every refusal of the runtime as the project writes its errors, with a code", async () => {
+    const server = (await app([demo()])).getHttpServer();
+    const body = (status: number, error: string, code: string) =>
+      expect.objectContaining({
+        statusCode: status,
+        error,
+        code,
+        message: expect.any(String),
+      });
+
+    expect((await request(server).post("/hello").send({ name: "" })).body).toEqual(
+      expect.objectContaining({
+        statusCode: 400,
+        error: "Bad Request",
+        code: "invalid_input",
+      }),
+    );
+    expect((await request(server).get("/me")).body).toEqual(
+      body(401, "Unauthorized", "sign_in_required"),
+    );
+    expect((await request(server).get("/keyed/7")).body).toEqual(
+      body(401, "Unauthorized", "api_key_required"),
+    );
+    expect(
+      (await request(server).get("/admin").set("authorization", "Bearer a:user")).body,
+    ).toEqual(body(403, "Forbidden", "role_required"));
+    await request(server).get("/keyed/7").set("x-api-key", "the-key");
+    await request(server).get("/keyed/7").set("x-api-key", "the-key");
+    expect((await request(server).get("/keyed/7").set("x-api-key", "the-key")).body).toEqual(
+      body(429, "Too Many Requests", "too_many_requests"),
+    );
   });
 });

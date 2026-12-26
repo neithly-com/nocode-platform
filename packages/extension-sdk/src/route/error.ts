@@ -1,3 +1,5 @@
+import { STATUS_CODES } from "node:http";
+
 import type { RouteResult } from "./define-route";
 
 /** The code of an error whose author gives none, by status: what a client tests, whatever the message. */
@@ -13,6 +15,20 @@ const CODES: Record<number, string> = {
   429: "too_many_requests",
   503: "unavailable",
 };
+
+/**
+ * The body of every error the runtime writes: that of Nest (`statusCode`, `error`, `message`), so
+ * that a client reads one form on the routes of the project and on those of its extensions, and
+ * the `code` that stays when the message changes. `more` adds fields (the `issues` of an input).
+ */
+export function errorBody(
+  status: number,
+  message: string,
+  code: string,
+  more: Record<string, unknown> = {},
+) {
+  return { statusCode: status, error: STATUS_CODES[status] ?? "Error", message, code, ...more };
+}
 
 /** An answer a route throws: the runtime turns it into its status, its message and its code. */
 export class RouteError extends Error {
@@ -30,7 +46,7 @@ export class RouteError extends Error {
 
   get result(): RouteResult {
     const { status, message, code, headers } = this;
-    return { status, body: { message, code }, ...(headers ? { headers } : {}) };
+    return { status, body: errorBody(status, message, code), ...(headers ? { headers } : {}) };
   }
 }
 
