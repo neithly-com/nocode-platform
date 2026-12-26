@@ -135,7 +135,7 @@ function endOfImports(text: string) {
   return end + /^(?:[^\S\n]*;)?(?:[^\S\n]*\/\/.*)?/.exec(text.slice(end))![0].length;
 }
 
-/** Whether `key` answers a service in the application `folder`. */
+/** Whether someone answers a service in the application `folder`: who is chosen has to be there. */
 const answersIn = (lock: Lock, folder: string, service: string) => {
   const who = lock.services?.[service];
   return (
@@ -143,16 +143,30 @@ const answersIn = (lock: Lock, folder: string, service: string) => {
   );
 };
 
+/** Who can answer a service in a project: the extensions there that do, and the code of the project. */
+export const answerersOf = (lock: Lock, service: string) => [
+  ...Object.entries(lock.extensions).flatMap(([key, locked]) =>
+    locked.answers?.some((answer) => answer.service === service) ? [key] : [],
+  ),
+  PROJECT_ANSWERS,
+];
+
+/** The services the extension `key` asks for, those the tool knows. */
+export const servicesAskedBy = (lock: Lock, key: string) =>
+  SERVICES.filter((service) => lock.extensions[key]?.asks?.includes(service));
+
+/** The applications of the extension `key` where no one answers a service. */
+export const unansweredIn = (lock: Lock, key: string, service: string) =>
+  (lock.extensions[key]?.apps ?? []).filter((folder) => !answersIn(lock, folder, service));
+
 /**
  * The services an extension may use in an application where no one answers: each call fails. An
  * extension answers where it is installed only.
  */
 export function unanswered(lock: Lock) {
-  return Object.entries(lock.extensions).flatMap(([key, locked]) =>
-    (locked.allows ?? []).flatMap((service) =>
-      locked.apps
-        .filter((folder) => !answersIn(lock, folder, service))
-        .map((folder) => ({ key, id: locked.id, service, folder })),
+  return Object.entries(lock.extensions).flatMap(([key, { id, allows = [] }]) =>
+    allows.flatMap((service) =>
+      unansweredIn(lock, key, service).map((folder) => ({ key, id, service, folder })),
     ),
   );
 }

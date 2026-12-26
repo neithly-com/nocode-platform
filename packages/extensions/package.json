@@ -25,6 +25,7 @@
     "./removal-list": "./src/removal-list.ts",
     "./messages": "./src/messages.ts",
     "./screens": "./src/screens.ts",
+    "./services": "./src/services.ts",
     "./short-writing": "./src/short-writing.ts",
     "./signature": "./src/signature.ts",
     "./screens-of-branch": "./src/screens-of-branch.ts"

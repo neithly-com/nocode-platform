@@ -1279,7 +1279,7 @@ function overlay(
  */
 export function planInstallSet(
   inputs: readonly InstallInput[],
-  options: { allowDeclared?: boolean } = {},
+  options: { allowDeclared?: boolean } & Pick<ServicesInput, "services" | "allows"> = {},
 ): InstallResult {
   const done = new Map<string, string | null>();
   const merges: FileMerge[] = [];
@@ -1290,8 +1290,10 @@ export function planInstallSet(
   const lacking = unanswered(lock);
   const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
   for (const input of inputs) {
+    const allow = options.allows?.[input.extension.key] ?? input.allow;
     const result = planInstall({
       ...input,
+      ...(allow ? { allow } : {}),
       together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,
@@ -1306,6 +1308,20 @@ export function planInstallSet(
   }
   if (problems.length === 0) {
     problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
+  }
+  // Chosen with the install, and written once all are there: one of them may be who answers.
+  const { services, allows } = options;
+  const [first] = inputs;
+  if (problems.length === 0 && first && (services || allows)) {
+    const chosen = planServices({
+      ...(services ? { services } : {}),
+      ...(allows ? { allows } : {}),
+      projectFile: overlay(first.projectFile, done),
+      sdkFiles: first.sdkFiles,
+    });
+    problems.push(...chosen.problems);
+    for (const change of chosen.changes) done.set(change.path, change.content);
+    lock = chosen.lock;
   }
   if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables: [] };
   // Once all are there: one of them may answer what another asks for.
