@@ -84,7 +84,7 @@ An extension can ask the project to send an e-mail, keep a file, notify a person
 | Where                                         | What you do there                                                                                                                                                                       |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The **Services** step, when you add or update | Each service has a switch, on at the start: confirming the window is your agreement. One the new version asks for the first time comes first, marked **New**. One you refused stays off |
-| **Settings** of the extension's page          | The same switches for one extension, with its applications and its settings, written as drafts of the branch                                                                            |
+| **Settings** of the extension's page          | The same switches for one extension, with its applications and its settings, written as drafts of the branch once what they change is shown                                             |
 | **Project settings**, then **Services**       | Every service asked for on a branch: who answers, and which extensions may use it. Each choice is written as a draft at once                                                            |
 
 - **Who answers** is an extension of the branch that can (one that sends e-mails, for instance), **Code of the project**, or **No one**. With the code of the project, the tool adds a file to fill in, such as `apps/api/src/email.answer.ts`, once.

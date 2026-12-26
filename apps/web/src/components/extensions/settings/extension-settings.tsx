@@ -1,8 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   addProjectExtension,
+  previewProjectExtension,
   setProjectServices,
   useListProjectExtensions,
   useListProjectServices,
@@ -13,6 +15,7 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
+import { DependencySet } from "#src/components/extensions/dependency-set";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { ServiceRows } from "#src/components/extensions/services/service-rows";
 import {
@@ -38,6 +41,12 @@ import {
   Group,
   SettingsFields,
 } from "#src/components/extensions/settings/plan-fields";
+import {
+  canWritePlan,
+  PlanConflicts,
+  PlanProblems,
+  PlanWarnings,
+} from "#src/components/extensions/settings/plan-notices";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
@@ -172,20 +181,38 @@ function Fields({
     Object.entries(settings).some(([name, value]) => start.settings[name] !== value);
   const servicesChanged = asks.some((asked) => isAllowed(asked, choice) !== asked.allowed);
   const disabled = busy || !canWrite;
+  // Its files are written again: what that would do is said before, as the dialog of the add does.
+  const [use, setUse] = useState<Record<string, string>>({});
+  const [allowDeclared, setAllowDeclared] = useState(false);
+  const [stay, setStay] = useState(false);
+  const chosen = servicesSent(asks, choice);
+  const install = {
+    branch,
+    apps,
+    settings,
+    ...(Object.keys(use).length > 0 ? { use } : {}),
+    ...(allowDeclared ? { allowDeclared } : {}),
+    ...chosen,
+  };
+  const preview = useQuery({
+    queryKey: ["extension-preview", project.id, extension.id, install],
+    queryFn: () => previewProjectExtension(project.id, extension.id, install),
+    enabled: planChanged && canWrite,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const plan = planChanged ? preview.data : undefined;
+  const ready = planChanged
+    ? plan !== undefined && canWritePlan(plan, stay) && !preview.isFetching
+    : servicesChanged;
 
   const apply = async () => {
     onBusy(true);
     setFailure(undefined);
     try {
-      const chosen = servicesSent(asks, choice);
       await onWritten(
         planChanged
-          ? await addProjectExtension(project.id, extension.id, {
-              branch,
-              apps,
-              settings,
-              ...chosen,
-            })
+          ? await addProjectExtension(project.id, extension.id, install)
           : await setProjectServices(project.id, { branch, ...chosen }),
       );
     } catch (error) {
@@ -255,6 +282,36 @@ function Fields({
           />
         </Group>
       )}
+      {planChanged && plan === undefined && canWrite && (
+        <p role={preview.isError ? "alert" : "status"} className="text-sm text-muted-foreground">
+          {preview.isError
+            ? t("add.previewFailed", {
+                reason:
+                  refusal(preview.error, extension.name) ??
+                  repositoryRefusal(preview.error as Error),
+              })
+            : t("add.previewing")}
+        </p>
+      )}
+      {plan !== undefined && (
+        <div className="flex flex-col gap-2 text-sm">
+          {/* Beside a reason to stop, it would speak of an update refused. */}
+          {(plan.problems.length === 0 || plan.declaredConflicts.length > 0) && (
+            <DependencySet
+              preview={plan}
+              use={use}
+              onUse={setUse}
+              allowDeclared={allowDeclared}
+              onAllowDeclared={setAllowDeclared}
+              stay={stay}
+              onStay={setStay}
+            />
+          )}
+          <PlanProblems preview={plan} extensionName={extension.name} />
+          <PlanConflicts preview={plan} />
+          <PlanWarnings preview={plan} extensionName={extension.name} />
+        </div>
+      )}
       {failure !== undefined && <FormError message={failure} />}
       {canWrite && (
         <div className="flex justify-end gap-2">
@@ -267,12 +324,15 @@ function Fields({
               setSettings(start.settings);
               setChoice(NO_CHOICE);
               setStays(false);
+              setUse({});
+              setAllowDeclared(false);
+              setStay(false);
               setFailure(undefined);
             }}
           >
             {t("common:actions.cancel")}
           </Button>
-          <Button type="submit" disabled={busy || !(planChanged || servicesChanged)}>
+          <Button type="submit" disabled={busy || !ready}>
             {t(busy ? "settingsTab.applying" : "settingsTab.apply")}
           </Button>
         </div>

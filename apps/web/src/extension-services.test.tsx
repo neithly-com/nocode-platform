@@ -126,6 +126,32 @@ beforeEach(async () => {
   await page.viewport(1280, 900);
 });
 
+/** A plan with nothing to say but what is `given`. */
+const planOf = (given: Partial<ExtensionPreview>): ExtensionPreview => ({
+  plan: "test=true",
+  settings: { test: true },
+  installed: null,
+  conflicts: [],
+  files: [{ path: `packages/${STRIPE}/src/pay.ts`, change: "added" }],
+  tables: ["stripe_payments"],
+  renamable: [],
+  routes: [],
+  env: [],
+  providers: [],
+  hooks: [],
+  dependencies: [],
+  services: [],
+  set: [],
+  choices: [],
+  satisfied: [],
+  declaredConflicts: [],
+  adaptations: [],
+  problems: [],
+  warnings: [],
+  said: [],
+  ...given,
+});
+
 /** The branch has Stripe in `version`, or not; an add asks for `services`. */
 function withPreview(services: Asked[], version?: string) {
   worker.use(
@@ -138,39 +164,22 @@ function withPreview(services: Asked[], version?: string) {
     http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
       const body = (await request.json()) as { services?: Record<string, string | null> };
       sent.previews.push(body);
-      return HttpResponse.json({
-        plan: "test=true",
-        settings: { test: true },
-        installed: version ?? null,
-        conflicts: [],
-        files: [{ path: `packages/${STRIPE}/src/pay.ts`, change: "added" }],
-        tables: ["stripe_payments"],
-        renamable: [],
-        routes: [],
-        env: [],
-        providers: [],
-        hooks: [],
-        dependencies: [],
-        // As the API answers it: who is chosen answers from then on.
-        services: services.map((asked) => {
-          const who = body.services?.[asked.service];
-          return who === undefined
-            ? asked
-            : {
-                ...asked,
-                who: asked.options.find((option) => option.key === who) ?? null,
-                unanswered: who === null ? ["api"] : [],
-              };
+      return HttpResponse.json(
+        planOf({
+          installed: version ?? null,
+          // As the API answers it: who is chosen answers from then on.
+          services: services.map((asked) => {
+            const who = body.services?.[asked.service];
+            return who === undefined
+              ? asked
+              : {
+                  ...asked,
+                  who: asked.options.find((option) => option.key === who) ?? null,
+                  unanswered: who === null ? ["api"] : [],
+                };
+          }),
         }),
-        set: [],
-        choices: [],
-        satisfied: [],
-        declaredConflicts: [],
-        adaptations: [],
-        problems: [],
-        warnings: [],
-        said: [],
-      });
+      );
     }),
     http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
       sent.adds.push(await request.json());
@@ -294,7 +303,11 @@ const services = (): Service[] => [
 ];
 
 /** The services of the branch, changed by what the API is sent as it changes them. */
-function withServices(version = "1.2.0", now = services()) {
+function withServices(
+  version = "1.2.0",
+  now = services(),
+  announced: () => Partial<ExtensionPreview> = () => ({}),
+) {
   worker.use(
     http.get("*/projects/:projectId/extensions", () =>
       HttpResponse.json({ branch: "dev", extensions: [{ ...installed, version }] }),
@@ -325,6 +338,9 @@ function withServices(version = "1.2.0", now = services()) {
         { status: 201 },
       );
     }),
+    http.post("*/projects/:projectId/extensions/:id/preview", () =>
+      HttpResponse.json(planOf({ installed: version, ...announced() })),
+    ),
     http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
       sent.adds.push(await request.json());
       return HttpResponse.json({ branch: "dev", files: [], extensions: [STRIPE] }, { status: 201 });
@@ -446,6 +462,26 @@ describe("the settings of an extension in a project", () => {
           allow: { [STRIPE]: ["email", "files"] },
         },
       ]);
+  });
+
+  it("say before writing the files left in conflict, the warnings, and what stops it", async () => {
+    let announced: Partial<ExtensionPreview> = {
+      conflicts: ["packages/acme--stripe/src/pay.ts"],
+      warnings: ["apps/api still imports zod"],
+    };
+    withServices(undefined, undefined, () => announced);
+    const screen = await open();
+    await screen.getByRole("switch", { name: "Mode test" }).click();
+    await expect.element(screen.getByText("packages/acme--stripe/src/pay.ts")).toBeVisible();
+    await expect.element(screen.getByText("apps/api still imports zod")).toBeVisible();
+    const apply = screen.getByRole("button", { name: "Appliquer en brouillons" });
+    await expect.element(apply).toBeEnabled();
+
+    announced = { problems: ["two routes answer /pay"] };
+    await screen.getByRole("switch", { name: "Stripe : Fichiers" }).click();
+    await expect.element(screen.getByRole("alert")).toHaveTextContent("two routes answer /pay");
+    await expect.element(apply).toBeDisabled();
+    expect(sent.adds).toEqual([]);
   });
 
   it("keep the settings of an older version closed, the services open", async () => {
