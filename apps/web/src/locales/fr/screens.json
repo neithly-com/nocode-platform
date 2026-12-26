@@ -126,5 +126,22 @@
       "fail": "Réponses différentes",
       "error": "N'a pas pu être lancé"
     }
+  },
+  "usedBy": {
+    "none": "Aucun usage trouvé par l'outil",
+    "kind": {
+      "route": "Route",
+      "workflow": "Workflow",
+      "event": "Événement",
+      "schedule": "Départ planifié",
+      "code": "Code"
+    },
+    "kindFiles_one": "{{kind}} · {{count}} fichier",
+    "kindFiles_many": "{{kind}} · {{count}} fichiers",
+    "kindFiles_other": "{{kind}} · {{count}} fichiers",
+    "others_one": "et {{count}} autre",
+    "others_many": "et {{count}} autres",
+    "others_other": "et {{count}} autres",
+    "hint": "Survolez une icône pour lister les fichiers, les premiers seulement."
   }
 }

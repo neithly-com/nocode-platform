@@ -2,6 +2,7 @@ import { callerless } from "./caller-checks";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
+import type { PermissionUse } from "./permission-uses";
 import { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
 import { placeOf, placesOf, withoutExtension } from "./places";
 import { EXTENSIONS_FILE, readFile } from "./read-file";
@@ -363,7 +364,24 @@ export function combine(read: IndexedFile[]): ProjectIndex {
       routes,
     ),
   );
-  return { elements, problems };
+  return { elements, problems, permissionUses: read.flatMap((file) => file.permissionUses ?? []) };
+}
+
+/**
+ * The permissions the code asks for, with the drafts over them: the files a draft changes or
+ * deletes give way to what each draft says. The answer of a tool older than this field has none
+ * (the console and the desktop application may talk to one): no uses, not an error.
+ */
+export function usesWithDrafts(
+  uses: readonly PermissionUse[] = [],
+  drafts: readonly IndexedFile[],
+  deleted: readonly string[] = [],
+): PermissionUse[] {
+  const touched = new Set([...drafts.map((file) => file.path), ...deleted]);
+  return [
+    ...uses.filter((use) => !touched.has(use.path)),
+    ...drafts.flatMap((file) => file.permissionUses ?? []),
+  ];
 }
 
 /** Where a class or a constant of an element stands, as `path-without-extension#name`. */

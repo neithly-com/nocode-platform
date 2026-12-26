@@ -52,6 +52,7 @@ let index: ElementIndex | "failed" = {
   branch: "main",
   head: HEAD,
   oldVersionColumns: [],
+  permissionUses: [],
   truncated: false,
   elements: [
     {
@@ -610,6 +611,7 @@ describe("a version kept beside its workflow", () => {
         files: [],
         total: 0,
         oldVersionColumns: [],
+        permissionUses: [],
         truncated: false,
         partial: false,
         timedOut: false,

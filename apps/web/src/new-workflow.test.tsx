@@ -137,6 +137,7 @@ const index: ElementIndex = {
   branch: "main",
   head: HEAD,
   oldVersionColumns: [],
+  permissionUses: [],
   truncated: false,
   problems: [],
   elements: [

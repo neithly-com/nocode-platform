@@ -3910,6 +3910,7 @@ function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
         oldVersionUses(index.elements).map(({ at: _at, ...use }) => [JSON.stringify(use), use]),
       ).values(),
     ],
+    permissionUses: index.permissionUses,
     truncated,
   };
 }

@@ -275,6 +275,7 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
         for (const each of component.rows.subtitle ?? []) take(each.text);
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
+      take(component.usedBy?.title);
       keysOf(
         component.columns.filter((one): one is ColumnComponent => one.type === "column"),
         title,
@@ -578,6 +579,13 @@ const component: z.ZodType<Component> = z.lazy(() =>
         .array(z.object({ text, tone: tone().optional() }))
         .max(10)
         .optional(),
+      /**
+       * A last column, « Used by »: where the code of the project asks for what each row names, as
+       * the tool reads it (`@repo/element-index`). `permissions`: the named permission of the row,
+       * by its title (`orders.cancel`). It draws one icon per kind of place (route, workflow, event,
+       * scheduled start, code); an icon lists the files in a tooltip, the first ones only.
+       */
+      usedBy: z.object({ title: text, tool: z.literal("permissions") }).optional(),
     }),
     z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
     z.object({ when, type: z.literal("callout"), text, tone: tone().default("info") }),
@@ -833,6 +841,7 @@ export type Component =
         | undefined;
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
+      usedBy?: { title: Words; tool: "permissions" } | undefined;
     }
   | { type: "badge"; text: Words; tone: Tone; when?: When }
   | { type: "callout"; text: Words; tone: Tone; when?: When }

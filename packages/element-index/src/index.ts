@@ -196,8 +196,10 @@ export {
   declarationGaps,
   indexProject,
   resolveImport,
+  usesWithDrafts,
   withDrafts,
 } from "./project";
+export type { PermissionUse, PermissionUseKind } from "./permission-uses";
 export {
   type FileMove,
   importPattern,

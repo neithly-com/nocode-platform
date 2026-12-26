@@ -57,6 +57,7 @@ const starterIndex: ElementIndex = {
   elements: [],
   problems: [],
   oldVersionColumns: [],
+  permissionUses: [],
   truncated: false,
 };
 

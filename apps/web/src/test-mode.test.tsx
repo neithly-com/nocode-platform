@@ -160,6 +160,7 @@ const noElement: ElementIndex = {
   elements: [],
   problems: [],
   oldVersionColumns: [],
+  permissionUses: [],
   truncated: false,
 };
 
@@ -287,6 +288,7 @@ const worker = mockApi(
         contentType: "application/json; charset=utf-8",
         body: '{"id":"order-1"}',
         oldVersionColumns: [],
+        permissionUses: [],
         truncated: false,
         ms: 12,
       });

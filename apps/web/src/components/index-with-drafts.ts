@@ -3,6 +3,7 @@ import {
   type IndexedElement,
   kindOfPath,
   readFile,
+  usesWithDrafts,
   withDrafts,
 } from "@repo/element-index";
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
@@ -74,7 +75,12 @@ export function useIndexWithDrafts(
       ...declaring.flatMap((draft) => (draft.kind === "deleted" ? [draft.path] : [])),
       ...read.flatMap((draft) => (draft && draft.content === null ? [draft.path] : [])),
     ];
-    return { ...index.data, elements: withDrafts(index.data.elements, files, deleted) };
+    return {
+      ...index.data,
+      elements: withDrafts(index.data.elements, files, deleted),
+      // The permissions a draft of an element file asks for: those of a draft of a controller are not read.
+      permissionUses: usesWithDrafts(index.data.permissionUses, files, deleted),
+    };
   }, [index.data, declaring, read]);
   return {
     data,

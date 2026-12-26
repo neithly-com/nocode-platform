@@ -2078,6 +2078,50 @@
                 "required": ["text"],
                 "additionalProperties": false
               }
+            },
+            "usedBy": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                        }
+                      },
+                      "required": ["key"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z]{2}$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    }
+                  ]
+                },
+                "tool": {
+                  "type": "string",
+                  "const": "permissions"
+                }
+              },
+              "required": ["title", "tool"],
+              "additionalProperties": false
             }
           },
           "required": ["type", "rows", "search", "columns"],
