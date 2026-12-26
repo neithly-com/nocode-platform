@@ -3,6 +3,7 @@ import { z } from "zod";
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
 import { SERVICES } from "./services";
 import { tablePrefix } from "./short-writing";
+import { parseRange } from "./versions";
 
 /**
  * The plan of an extension (ADR 0051): what installing it does to a project, for one combination
@@ -36,7 +37,17 @@ const packagePath = z
   );
 
 /** An npm package name, scoped or not. */
-const npmName = z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/);
+export const npmName = z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/);
+
+/**
+ * The versions an extension asks of a package, in one word: `^1.2.0`, `~1.2.0` or `1.2.0`. It is
+ * written as it is in the catalog of the project, where `>=1.0.0 <2.0.0` would not be read.
+ */
+export const npmRange = z
+  .string()
+  .max(100)
+  .regex(/^[\^~]?\d[\w.+-]*$/)
+  .refine((text) => parseRange(text) !== undefined);
 
 const operationSchema = z.discriminatedUnion("op", [
   z.object({
@@ -48,7 +59,7 @@ const operationSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("dependency"),
     /** Added to the catalog of the project, by name and range. */
-    catalog: z.record(npmName, z.string().min(1).max(100)),
+    catalog: z.record(npmName, npmRange),
   }),
   z.object({
     op: z.literal("table"),

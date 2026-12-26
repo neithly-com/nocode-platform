@@ -1,7 +1,7 @@
 import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -87,14 +87,20 @@ function Part({
       ) : (
         <h2 className="text-base font-semibold">{say(component.text)}</h2>
       );
-    case "stack":
+    case "stack": {
+      const widths = widthsOf(component.widths, component.columns);
       return (
         <div
+          style={widths}
           className={cn(
             component.columns > 1
               ? [
                   "grid items-start gap-4",
-                  component.columns === 2 ? "md:grid-cols-2" : "md:grid-cols-3",
+                  widths !== undefined
+                    ? "md:grid-cols-[var(--screen-columns)]"
+                    : component.columns === 2
+                      ? "md:grid-cols-2"
+                      : "md:grid-cols-3",
                 ]
               : component.direction === "row"
                 ? "flex flex-wrap items-center gap-4"
@@ -104,6 +110,25 @@ function Part({
         >
           <ScreenBody body={component.children} where={where} depth={depth} />
         </div>
+      );
+    }
+    case "section":
+      return (
+        <section
+          aria-label={say(component.title)}
+          className={cn(
+            "flex flex-col gap-3 rounded-xl border bg-card p-4",
+            SECTION_EDGES[component.tone],
+          )}
+        >
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-base font-semibold">{say(component.title)}</h2>
+            {component.description !== undefined && (
+              <p className="text-sm text-muted-foreground">{say(component.description)}</p>
+            )}
+          </div>
+          <ScreenBody body={component.children} where={where} depth={depth} />
+        </section>
       );
     case "if":
       return <IfView component={component} where={where} depth={depth} />;
@@ -186,6 +211,24 @@ const TONES = {
   warning: "border-status-waiting/40 text-status-waiting",
   danger: "border-status-failed/40 text-status-failed",
 } as const;
+
+/** A colored edge says the tone of a section; a neutral one keeps the plain border. */
+const SECTION_EDGES = {
+  neutral: "",
+  info: "border-l-4 border-l-status-running",
+  success: "border-l-4 border-l-status-completed",
+  warning: "border-l-4 border-l-status-waiting",
+  danger: "border-l-4 border-l-status-failed",
+} as const;
+
+/** Columns of different widths: `[2, 1]` gives `2fr 1fr`, from the medium width up. */
+function widthsOf(
+  widths: number[] | undefined,
+  columns: number,
+): (CSSProperties & Record<string, string>) | undefined {
+  if (widths === undefined || widths.length !== columns) return undefined;
+  return { "--screen-columns": widths.map((width) => `${width}fr`).join(" ") };
+}
 
 type ListComponent = Extract<ExtensionScreenComponent, { type: "list" }>;
 

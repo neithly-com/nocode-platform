@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { setProjectExtensionOverrides } from "#src/api/generated/api";
@@ -15,6 +15,8 @@ import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
+import { useOverflowing } from "#src/lib/use-overflowing";
+import { cn } from "#src/lib/utils";
 
 type Override = ProjectExtensionsExtensionsItem["overrides"][string];
 /** A route as the form holds it: texts, empty for "as the module says". */
@@ -65,6 +67,8 @@ export function RouteOverridesForm({
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const id = useId();
+  const scroller = useRef<HTMLUListElement>(null);
+  const overflowing = useOverflowing(scroller);
   const { refusal } = useServerMessages();
   const keyOf = (route: { method: string; path: string }) => `${route.method} ${route.path}`;
   const [rows, setRows] = useState<Record<string, Row>>(() =>
@@ -104,7 +108,14 @@ export function RouteOverridesForm({
       }}
     >
       <p className="text-sm text-muted-foreground">{t("routes.hint")}</p>
-      <ul className="flex min-h-0 flex-col gap-3 overflow-y-auto" data-scroll="">
+      <ul
+        ref={scroller}
+        className={cn(
+          "-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1",
+          overflowing && "pr-3",
+        )}
+        data-scroll=""
+      >
         {installed.routes.map((route, index) => {
           const key = keyOf(route);
           const row = rows[key]!;

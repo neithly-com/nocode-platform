@@ -4,7 +4,12 @@ import { render } from "vitest-browser-react";
 import { page } from "vitest/browser";
 
 import "../../styles.css";
-import { type NodeProblem, ProblemMark, ProblemsContext } from "./problem-mark";
+import {
+  MissingColumnsContext,
+  type NodeProblem,
+  ProblemMark,
+  ProblemsContext,
+} from "./problem-mark";
 
 const code: OutlineNode = { kind: "code", at: { from: 10, to: 40, line: 1, endLine: 1 } };
 const group: OutlineNode = {
@@ -100,4 +105,28 @@ test("a problem says itself in the console's own tooltip, not the native title",
   expect(container.querySelector("title")).toBeNull();
   await page.getByRole("img", { name: "Avertissement : A warning here" }).hover();
   await expect.element(page.getByText("A warning here"), { timeout: 3000 }).toBeVisible();
+});
+
+test("(#1955) a step that lacks required columns names each of them, unless the index has an error", async () => {
+  const lacking = () => ["client", "total_cents"];
+  const screen = await render(
+    <MissingColumnsContext value={lacking}>
+      <ProblemMark node={code} />
+    </MissingColumnsContext>,
+  );
+  await expect
+    .element(
+      page.getByRole("img", {
+        name: "Erreur : Colonnes obligatoires sans valeur : client, total_cents. Ouvrez l'étape pour les remplir.",
+      }),
+    )
+    .toBeVisible();
+  await screen.rerender(
+    <MissingColumnsContext value={lacking}>
+      <ProblemsContext value={[problem("error", 20)]}>
+        <ProblemMark node={code} />
+      </ProblemsContext>
+    </MissingColumnsContext>,
+  );
+  await expect.element(page.getByRole("img", { name: "Erreur : A error here" })).toBeVisible();
 });

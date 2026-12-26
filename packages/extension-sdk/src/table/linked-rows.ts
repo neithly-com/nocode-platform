@@ -5,10 +5,16 @@ import type {
   AnyPgTable,
   PgAsyncDatabase,
   PgColumnBuilder,
-  UpdateDeleteAction,
 } from "drizzle-orm/pg-core";
 
-import { type ColumnOptions, isPointer, linkTo, type Need, type ValueOf } from "./column";
+import {
+  type ColumnOptions,
+  isPointer,
+  linkTo,
+  type Need,
+  type OnDelete,
+  type ValueOf,
+} from "./column";
 import { identifierKind } from "./identifier";
 import type { LinkedTable } from "./table-types";
 
@@ -58,7 +64,7 @@ export type Rows<N extends Needs, Own = object> = {
   /** The table of the project, for a query of your own. */
   readonly table: AnyPgTable;
   /** A column of a table of yours that points at a row, and goes with it unless said otherwise. */
-  link(options?: { onDelete?: UpdateDeleteAction }): ReturnType<typeof linkTo>;
+  link(options?: { onDelete?: OnDelete }): ReturnType<typeof linkTo>;
 };
 
 /** A column or a table the extension asked for, that the project linked to nothing. */

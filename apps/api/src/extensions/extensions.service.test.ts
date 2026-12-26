@@ -20,6 +20,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { byVersion, type Fetch, GitHub } from "#src/extensions/github";
+import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import type { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import type { ExecutorClient } from "#src/projects/repository/executor-client";
@@ -82,7 +83,8 @@ function github(
       const text = earlier[decodeURIComponent(content[2]!)]?.[decodeURIComponent(content[1]!)];
       return text === undefined ? new Response("", { status: 404 }) : new Response(text);
     }
-    if (url.endsWith(`/repos/${repository}`)) return Response.json({ default_branch: "main" });
+    if (url.endsWith(`/repos/${repository}`))
+      return Response.json({ default_branch: "main", id: 77 });
     if (url.includes("/tags")) return Response.json(tags.map((name) => ({ name })));
     if (url.includes("/commits/")) {
       return url.endsWith("/nope") ? new Response("", { status: 422 }) : new Response(COMMIT);
@@ -93,6 +95,24 @@ function github(
   return { asked, gitHub: new GitHub(get) };
 }
 
+type Listing = Awaited<ReturnType<MarketplaceService["listingOf"]>>;
+
+/** The registry as the service sees it: the repository of each id it lists, or one that is down. */
+const registryOf = (
+  listed: Record<string, string> | "down" = {},
+  /** The number the registry notes for the repositories it lists. */
+  numbers: Record<string, number> = {},
+) =>
+  ({
+    listingOf: async (id: string): Promise<Listing> => {
+      if (listed === "down") return { state: "unknown" };
+      const repository = listed[id.toLowerCase()];
+      return repository === undefined
+        ? { state: "unlisted" }
+        : { state: "listed", repository, repositoryId: numbers[repository] ?? null, path: "" };
+    },
+  }) as unknown as MarketplaceService;
+
 /** The service over `installed`, with the uses its projects would have. */
 function service(
   gitHub: GitHub,
@@ -101,6 +121,8 @@ function service(
   toolVersion?: string,
   /** The projects whose branches have each module, by its key. */
   added: Record<string, { projectId: string; projectName: string; branches: string[] }[]> = {},
+  registry: Record<string, string> | "down" = {},
+  numbers: Record<string, number> = {},
 ) {
   class Testing extends ExtensionsService {
     protected override async uses() {
@@ -124,6 +146,7 @@ function service(
       executor as unknown as ExecutorClient,
       { TOOL_VERSION: toolVersion },
       {} as ProjectExtensionsService,
+      registryOf(registry, numbers),
     ),
   };
 }
@@ -290,6 +313,7 @@ describe("the extensions of the instance", () => {
       new FakeExecutor() as unknown as ExecutorClient,
       {},
       modules as unknown as ProjectExtensionsService,
+      registryOf(),
     );
     const { extensions: listed } = await extensions.list();
     expect(listed[0]!.uses).toEqual([use]);
@@ -475,6 +499,97 @@ describe("the extensions of the instance", () => {
     expect(existsSync(join(installed, "alice--django", "extension.json"))).toBe(true);
     await expect(install("theirs")).rejects.toMatchObject({ problem: "invalid_extension" });
     expect(existsSync(join(installed, "bob--flask"))).toBe(false);
+  });
+
+  describe("the identity of an extension (ADR 0101)", () => {
+    const manifest2 = (id: string) => {
+      const { type: _type, ...rest } = django();
+      return JSON.stringify({ ...rest, manifest: 2, kind: "app-kind", id });
+    };
+    const install = (
+      repository: string,
+      registry: Record<string, string> | "down",
+      installed = temporary(),
+      numbers: Record<string, number> = {},
+    ) => {
+      const { gitHub } = github(
+        { "extension.json": manifest2("alice/django") },
+        undefined,
+        {},
+        repository,
+      );
+      return {
+        installed,
+        ...service(gitHub, installed, {}, undefined, {}, registry, numbers),
+      };
+    };
+
+    it("takes an extension of the registry from the repository the registry names, whoever owns it now", async () => {
+      // alice gave her extension to the organization acme: the id stays alice/django.
+      const { extensions, store } = install("acme/django", { "alice/django": "acme/django" });
+      expect(
+        await extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" }),
+      ).toMatchObject({ id: "alice--django" });
+      expect(store.find("alice--django")?.source.repository).toBe("acme/django");
+    });
+
+    it("updates an extension installed from where it was, from where the registry says it is now", async () => {
+      const installed = temporary();
+      const before = install("alice/django", {}, installed);
+      await before.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" });
+      const moved = install("acme/django", { "alice/django": "acme/django" }, installed);
+      await moved.extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" });
+      expect(moved.store.find("alice--django")?.source.repository).toBe("acme/django");
+    });
+
+    it("refuses the same id from another repository than the registry names, even one of the same owner name", async () => {
+      // The account alice was renamed and someone took the name: their repository is not the link.
+      const { extensions, store } = install("alice/django", { "alice/django": "acme/django" });
+      await expect(
+        extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" }),
+      ).rejects.toMatchObject({ problem: "id_taken" });
+      expect(store.find("alice--django")).toBeUndefined();
+    });
+
+    it("keeps the rule of the owner for an extension the registry does not list", async () => {
+      const fresh = install("acme/django", {});
+      await expect(
+        fresh.extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" }),
+      ).rejects.toMatchObject({ problem: "invalid_extension" });
+      const own = install("alice/django", {});
+      await expect(
+        own.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" }),
+      ).resolves.toMatchObject({ id: "alice--django" });
+    });
+
+    it("compares the number the registry notes with the one GitHub gives the repository", async () => {
+      const listed = { "alice/django": "acme/django" };
+      const same = install("acme/django", listed, temporary(), { "acme/django": 77 });
+      await expect(
+        same.extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" }),
+      ).resolves.toMatchObject({ id: "alice--django" });
+      // The repository at that name is not the one the registry noted.
+      const other = install("acme/django", listed, temporary(), { "acme/django": 78 });
+      await expect(
+        other.extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" }),
+      ).rejects.toMatchObject({ problem: "id_taken" });
+      expect(other.store.find("alice--django")).toBeUndefined();
+    });
+
+    it("adds an extension it has not seen only when the registry answers, and updates one it holds", async () => {
+      const first = install("alice/django", "down");
+      await expect(
+        first.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" }),
+      ).rejects.toMatchObject({ problem: "registry_unavailable" });
+      expect(first.store.find("alice--django")).toBeUndefined();
+      const installed = temporary();
+      const held = install("alice/django", {}, installed);
+      await held.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" });
+      const again = install("alice/django", "down", installed);
+      await expect(
+        again.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" }),
+      ).resolves.toMatchObject({ id: "alice--django" });
+    });
   });
 
   it("refuses an extension that needs a newer tool, and takes it on a tool built from its source", async () => {

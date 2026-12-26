@@ -8,6 +8,8 @@ const API_ERROR = {
     statusCode: { type: "integer" },
     message: { oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] },
     error: { type: "string" },
+    // The routes of an extension add the code that stays when the message changes.
+    code: { type: "string" },
   },
 } as const;
 

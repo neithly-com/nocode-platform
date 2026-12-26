@@ -278,7 +278,7 @@ describe("who answers a service", () => {
     expect(servicesOf(after)).toBeUndefined();
     expect(readLock(after[LOCK_FILE]).extensions["acme--stripe"]!.asks).toEqual(["email"]);
     // An older tool would drop what it asks for as it writes the file back.
-    expect(JSON.parse(after[LOCK_FILE]!).version).toBe(7);
+    expect(JSON.parse(after[LOCK_FILE]!).version).toBe(9);
   });
 
   it("is the first extension that can, and the choice of the project after", () => {

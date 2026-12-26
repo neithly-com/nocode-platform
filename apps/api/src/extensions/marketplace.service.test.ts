@@ -211,7 +211,7 @@ describe("the marketplace", () => {
     expect(item!.signals.incompatible).toBe(false);
   });
 
-  it("says the version installed from the folder it lists, not from another", async () => {
+  it("says the version installed from the folder it lists, and from another repository when the id is the same (a moved extension)", async () => {
     const { get } = registry();
     const here = store({
       repository: "Neithly-com/extensions",
@@ -219,8 +219,17 @@ describe("the marketplace", () => {
       version: "1.1.0",
     });
     expect((await marketplace(get, here).list()).extensions[0]!.installed).toBe("1.1.0");
-    const elsewhere = store({ repository: "someone/fork", folder: "basic-auth", version: "1.1.0" });
-    expect((await marketplace(get, elsewhere).list()).extensions[0]!.installed).toBeNull();
+    // The registry moved the id: what is installed from the old repository is this extension, and its
+    // update brings it to the new one.
+    const moved = store({ repository: "someone/fork", folder: "basic-auth", version: "1.1.0" });
+    expect((await marketplace(get, moved).list()).extensions[0]!.installed).toBe("1.1.0");
+    // The same repository, another folder of it: not this one.
+    const folder = store({
+      repository: "neithly-com/extensions",
+      folder: "other",
+      version: "1.1.0",
+    });
+    expect((await marketplace(get, folder).list()).extensions[0]!.installed).toBeNull();
   });
 
   it("says installed what was installed under the former name of the official repository", async () => {
@@ -260,6 +269,31 @@ describe("the marketplace", () => {
     expect(kept.stale).toBe(true);
     expect(kept.extensions).toHaveLength(1);
     await expect(marketplace(get).list()).rejects.toThrow(MarketplaceUnavailable);
+  });
+
+  it("says where the registry puts an id, whatever the case, and tells an unlisted id from a registry that is down", async () => {
+    const { get, state } = registry();
+    const service = marketplace(get);
+    expect(await service.listingOf("Neithly-com/Basic-Auth")).toEqual({
+      state: "listed",
+      repository: "neithly-com/extensions",
+      repositoryId: null,
+      path: "modules/basic-auth",
+    });
+    expect(await service.listingOf("alice/other")).toEqual({ state: "unlisted" });
+    state.down = true;
+    expect(await marketplace(get).listingOf("neithly-com/basic-auth")).toEqual({
+      state: "unknown",
+    });
+  });
+
+  it("reads the number the registry notes for a repository", async () => {
+    const { get, state } = registry();
+    state.index = { index: 1, extensions: [{ ...basicAuth, repositoryId: 1503860221 }] };
+    expect(await marketplace(get).listingOf("neithly-com/basic-auth")).toMatchObject({
+      state: "listed",
+      repositoryId: 1503860221,
+    });
   });
 
   it("fails when the registry gives something else than an index", async () => {

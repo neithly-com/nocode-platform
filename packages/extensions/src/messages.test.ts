@@ -60,6 +60,7 @@ describe("messages the console says in its own words (#1730)", () => {
     },
     { code: "noManifest", folder: "web" },
     { code: "tableTaken", table: "posts_items", other: "Some other" },
+    { code: "tableInProject", table: "posts_items", path: "packages/db/src/tables/x.table.ts" },
     { code: "tableTwice", table: "posts_items" },
     { code: "notRenamable", table: "posts_items" },
     { code: "badTableName", table: "posts_items", name: "Basic Auth" },

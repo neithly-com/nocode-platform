@@ -246,6 +246,14 @@ describe("a column that points at a person", () => {
     },
   );
 
+  it("may stay and point at nothing once the person is gone", () => {
+    const { foreignKeys } = getTableConfig(
+      table("orders", { seller: people.link({ onDelete: "set null" }) }),
+    );
+
+    expect(foreignKeys[0]!.onDelete).toBe("set null");
+  });
+
   it("refuses an id of a kind it cannot hold, naming it", () => {
     expect(() => pointing(jsonb())).toThrow("An identifier of type jsonb");
   });

@@ -1,10 +1,5 @@
 import { getTableName, type InferSelectModel } from "drizzle-orm";
-import {
-  customType,
-  type PgColumnBuilder,
-  type snakeCase,
-  type UpdateDeleteAction,
-} from "drizzle-orm/pg-core";
+import { customType, type PgColumnBuilder, type snakeCase } from "drizzle-orm/pg-core";
 
 import { identifierKind } from "./identifier";
 import type { LinkedTable } from "./table-types";
@@ -66,10 +61,16 @@ const pointer = <B extends PgColumnBuilder>(builder: B) => {
 export const self = () => pointer(customType<{ data: string }>({ dataType: () => "text" })());
 
 /**
+ * What becomes of the row that points when the other is deleted: it goes too, or it stays and points
+ * at nothing. Any other action would let an extension stop the project from deleting its own rows.
+ */
+export type OnDelete = "cascade" | "set null";
+
+/**
  * A column that points at a row of the table `find` gives, of the type of its identifier. The table
  * is asked for once the column is in a table: a need of a type linked to nothing breaks no import.
  */
-export function linkTo(find: () => LinkedTable | undefined, onDelete: UpdateDeleteAction) {
+export function linkTo(find: () => LinkedTable | undefined, onDelete: OnDelete) {
   const target = () => {
     const found = find();
     if (!found) throw new Error("No table of the project has the type this column points at");

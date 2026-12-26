@@ -13,6 +13,7 @@ import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./eve
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
+  BASE_ADDRESS,
   type Lock,
   LOCK_FILE,
   lockText,
@@ -27,9 +28,23 @@ import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
-import { asInstalled, isShortWriting } from "./short-writing";
+import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
-import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
+import {
+  exportLine,
+  nameInKey,
+  type TableExport,
+  tableExports,
+  writtenExports,
+} from "./table-names";
+import {
+  columnsOf,
+  renameTable,
+  type TableRename,
+  tableNameOf,
+  type TypedColumn,
+  typedColumnsOf,
+} from "./tables";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -66,6 +81,8 @@ export const lockSource = (projectFile: (path: string) => string | undefined) =>
   projectFile(LOCK_FILE) ?? projectFile(OLD_LOCK_FILE);
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
+/** What `packages/db` exports of the tables of the extensions. */
+const DB_EXTENSIONS = "packages/db/src/extensions.ts";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
 export const SDK_FOLDER = "packages/extension-sdk";
 
@@ -88,6 +105,11 @@ export type InstallInput = {
   /** A file of the project, at the head of the branch the install starts from. */
   projectFile: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
+  /**
+   * The address all its routes are mounted under (`/billing`). Absent keeps what an update finds in
+   * the lock; an empty string takes it away (ADR 0103).
+   */
+  baseAddress?: string;
   /**
    * A file of the version installed before, read again from its release: the base of a three-way
    * merge when the person changed a file the new version changes too. Absent for a first install.
@@ -123,6 +145,8 @@ export type InstallInput = {
    * project's to choose. Unknown means it does. The other extensions are read from the project.
    */
   usedInProject?: (name: string) => boolean;
+  /** The file of the project that declares a table of this name, but those of the extensions. */
+  tableInProject?: (name: string) => string | undefined;
   /** What the extensions written with this one ask for, by key: they change version together. */
   together?: ReadonlyMap<string, Record<string, string>>;
 };
@@ -150,7 +174,7 @@ export type InstallResult = {
    */
   merges: FileMerge[];
   /** The tables it brings with the names they will have, for the console to let a person rename them. */
-  tables: { original: string; name: string; columns: TableColumn[] }[];
+  tables: { original: string; name: string; columns: TypedColumn[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -222,18 +246,34 @@ function withDependencies(text: string, dependencies: Record<string, string>) {
   return json(manifest);
 }
 
-/** The tables of the extensions, exported by the schema of `packages/db`. */
-export function dbRegistry(lock: Lock) {
+/**
+ * The tables of the extensions, exported by the schema of `packages/db`, each under a name no other
+ * extension has (`table-names.ts`). `exportsOf`: what a table file exports. Unknown for the files of
+ * an extension that does not change here, whose lines stay as `registry`, the file so far, has them.
+ */
+function dbRegistry(
+  lock: Lock,
+  exportsOf: (path: string, slug: string) => readonly TableExport[] | undefined,
+  registry: string,
+) {
+  const written = writtenExports(registry);
+  const line = (from: string, path: string, key: string) => {
+    const exports = exportsOf(path, nameInKey(key)) ?? [];
+    // Exports that cannot be read are given whole: a table left out would be dropped.
+    return exportLine(from, exports) ?? written.get(from) ?? `export * from "${from}";`;
+  };
   const lines = [
     ...Object.entries(lock.extensions)
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .flatMap(([slug, locked]) =>
-        locked.tables.map((table) => `export * from "${moduleOf(slug, table.file)}";`),
+      .flatMap(([key, locked]) =>
+        locked.tables.map(({ file }) => line(moduleOf(key, file), `packages/${key}/${file}`, key)),
       ),
     ...Object.entries(lock.kept ?? {})
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .flatMap(([slug, kept]) =>
-        kept.tables.map((table) => `export * from "./kept/${slug}/${keptName(table.file)}";`),
+      .flatMap(([key, kept]) =>
+        kept.tables.map(({ file }) =>
+          line(`./kept/${key}/${keptName(file)}`, keptPath(key, file), key),
+        ),
       ),
   ];
   return [
@@ -325,6 +365,10 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   return [...problems];
 }
 
+/** Where a route of `locked` answers, under its base address (the global prefix is the project's). */
+const addressOf = (locked: LockedExtension, path: string) =>
+  `${locked.baseAddress ?? ""}${path === "/" && locked.baseAddress ? "" : path}`;
+
 /**
  * A path as the requests that match it see it: neither the names of its parameters, nor its case,
  * nor a slash at its end make a difference to Express.
@@ -343,7 +387,7 @@ function takenRoutes(lock: Lock, key: string) {
   const own = lock.extensions[key]!;
   const answered = (locked: LockedExtension) =>
     locked.routes.map(({ method, path }) => {
-      const now = locked.overrides[`${method} ${path}`]?.path ?? path;
+      const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);
       return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
     });
   return Object.entries(lock.extensions).flatMap(([other, locked]) => {
@@ -368,6 +412,7 @@ function writeRegistries(
   apps: Iterable<string>,
   sdkFiles: SdkFiles,
   problems: string[],
+  merges: readonly FileMerge[] = [],
 ) {
   const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
   for (const file of projectRuntime(sdkFiles, { database })) {
@@ -393,8 +438,22 @@ function writeRegistries(
   const anyTable =
     Object.values(lock.extensions).some((locked) => locked.tables.length > 0) ||
     Object.keys(lock.kept ?? {}).length > 0;
-  if (anyTable || changes.get("packages/db/src/extensions.ts") !== undefined) {
-    changes.set("packages/db/src/extensions.ts", dbRegistry(lock));
+  if (anyTable || changes.get(DB_EXTENSIONS) !== undefined) {
+    const exportsOf = (path: string, slug: string) => {
+      const content = changes.get(path);
+      if (content === undefined) return undefined;
+      const merge = merges.find((each) => each.path === path);
+      const exports = tableExports(path, content, slug);
+      if (merge === undefined) return exports;
+      // The merge comes after: what the person exports of their own is still in the file then.
+      const known = new Set(
+        [...exports, ...tableExports(path, merge.ancestor, slug)].map(({ name }) => name),
+      );
+      const own = tableExports(path, merge.ours, slug).filter(({ name }) => !known.has(name));
+      return [...exports, ...own];
+    };
+    const registry = changes.get(DB_EXTENSIONS) ?? "";
+    changes.set(DB_EXTENSIONS, dbRegistry(lock, exportsOf, registry));
   }
 }
 
@@ -419,6 +478,18 @@ function variablesOf(extension: Extension): NonNullable<LockedExtension["variabl
       return [[name, { env, type, ...said }]];
     }),
   );
+}
+
+/** The base address as the lock keeps it, or why it is not one: nothing when there is none. */
+function baseOf(base: string | undefined, problems: string[]) {
+  if (base === undefined || base === "") return {};
+  if (!BASE_ADDRESS.test(base)) {
+    problems.push(
+      `The base address ${base} is not valid: start with a slash and use letters, digits, - and _ only, like /billing`,
+    );
+    return {};
+  }
+  return { baseAddress: base };
 }
 
 /** What installing `input.extension` writes, or why it cannot. */
@@ -487,8 +558,15 @@ export function planInstall(input: InstallInput): InstallResult {
   const files: string[] = [];
   const merges: FileMerge[] = [];
   const shown: { original: string; file: string; name: string; content: string }[] = [];
+  // The names of its enums and indexes the database has already, its kept tables included.
+  const named = new Set(
+    [
+      ...(previous?.files ?? []).map((path) => input.projectFile(`${folder}/${path}`)),
+      ...kept.values(),
+    ].flatMap((text) => (text === undefined ? [] : databaseNames(text))),
+  );
   const inProject = (path: string, text: string | undefined) =>
-    text === undefined ? undefined : asInstalled(path, text, extension);
+    text === undefined ? undefined : asInstalled(path, text, extension, named);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
   let short = false;
   for (const operation of plan.operations) {
@@ -546,6 +624,12 @@ export function planInstall(input: InstallInput): InstallResult {
         );
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
+          shown.push({
+            original: table.name,
+            file: path,
+            name: tableNameOf(theirs) ?? table.name,
+            content: theirs,
+          });
         } else {
           theirs = renamed.content;
           // On an update, a name the person gave stays; one they left alone follows the author's.
@@ -759,8 +843,10 @@ export function planInstall(input: InstallInput): InstallResult {
     shown.find((each) => each.file === file)?.name ?? original;
   // Two tables of one name in a database: the second would fail at the migration.
   const takenBy = new Map(
-    Object.entries(lock.extensions).flatMap(([key, locked]) =>
-      key === slug ? [] : locked.tables.map((table) => [table.name, key] as const),
+    // Those of an extension removed without its data are still in the database.
+    [...Object.entries(lock.kept ?? {}), ...Object.entries(lock.extensions)].flatMap(
+      ([key, { tables: theirs }]) =>
+        key === slug ? [] : theirs.map((table) => [table.name, key] as const),
     ),
   );
   const seen = new Set<string>();
@@ -769,6 +855,12 @@ export function planInstall(input: InstallInput): InstallResult {
     const other = takenBy.get(now);
     if (other !== undefined) problems.push(`The table ${now} is the table of ${other} already`);
     else if (seen.has(now)) problems.push(`Two tables of the module are named ${now}`);
+    else {
+      const path = input.tableInProject?.(now);
+      if (path !== undefined) {
+        problems.push(messageText({ code: "tableInProject", table: now, path }));
+      }
+    }
     seen.add(now);
   }
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
@@ -837,6 +929,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(allows.length > 0 ? { allows } : {}),
     ...(answers.length > 0 ? { answers } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
+    ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
   forgetAnswers(lock);
   // The first that can answer does. One that could already was left out by a choice of the project.
@@ -854,7 +947,7 @@ export function planInstall(input: InstallInput): InstallResult {
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
   if (input.checkRelations !== false) problems.push(...lockProblems(lock));
   saveLock(changes, input.projectFile, lock);
-  writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
+  writeRegistries(changes, lock, appFolders, input.sdkFiles, problems, merges);
 
   return {
     changes: changes.list(),
@@ -865,7 +958,7 @@ export function planInstall(input: InstallInput): InstallResult {
     tables: shown.map(({ original, name, content }) => ({
       original,
       name,
-      columns: columnsOf(content),
+      columns: typedColumnsOf(content),
     })),
   };
 }
@@ -971,7 +1064,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   const answered = new Map<string, string>();
   for (const route of locked.routes) {
     const key = `${route.method} ${route.path}`;
-    const at = `${route.method} ${overrides[key]?.path ?? route.path}`;
+    const at = `${route.method} ${addressOf(locked, overrides[key]?.path ?? route.path)}`;
     const other = answered.get(at);
     if (other) problems.push(`${key} and ${other} would both answer ${at}`);
     answered.set(at, key);
@@ -1300,10 +1393,10 @@ export function planInstallSet(
     });
     problems.push(...result.problems);
     warnings.push(...result.warnings);
+    tables.push(...result.tables);
     if (result.problems.length > 0) break;
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
-    tables.push(...result.tables);
     lock = result.lock;
   }
   if (problems.length === 0) {
@@ -1323,7 +1416,8 @@ export function planInstallSet(
     for (const change of chosen.changes) done.set(change.path, change.content);
     lock = chosen.lock;
   }
-  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+  // The tables stay: a name that is taken is changed there.
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables };
   // Once all are there: one of them may answer what another asks for.
   const said = new Set(
     inputs.flatMap(({ extension }) => nowUnanswered(lacking, lock, extension.key)),
