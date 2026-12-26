@@ -1952,7 +1952,9 @@ export function FilePane({
         as="p"
         role="status"
         className={cn(
-          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
+          // Empty, it is a live region and nothing else: `-mr-2` takes back its gap of the row, so
+          // that the names and the tabs beside it do not have a hole between them.
+          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap empty:-mr-2",
           retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
         )}
         title={
