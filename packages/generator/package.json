@@ -4,7 +4,8 @@
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./starter-raw": "./src/starter-raw.ts"
   },
   "scripts": {
     "blocks": "node --import ./src/loader.ts src/cli.ts blocks",
