@@ -182,9 +182,8 @@ extension's, its `transaction` blocks are savepoints, and a block that fails is 
 is recorded in `wf`, so the input (a sign-up) is kept nowhere, and a field the workflow does not
 declare is refused with a 422. The whole call is a savepoint of `tx`: if it fails, none of its writes
 remain, even when the extension catches the error. A workflow that runs `oneAtATime` is refused: its
-turn would end before the caller commits. The counters of the call use the engine's own pool, as a
-call in a route does: a caller that holds a connection of the pool for each of its concurrent calls
-can exhaust it.
+turn would end before the caller commits. Its counters are written without waiting, on the pool of the engine, so that callers holding a
+connection each cannot hang it (#1966): a failed call is counted a moment after it throws.
 
 A request that may be sent twice (a double click, a client that retries) carries an
 `Idempotency-Key` header: the same key with the same input, from the same sender, gives the answer
