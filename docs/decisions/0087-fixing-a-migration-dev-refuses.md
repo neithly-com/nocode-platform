@@ -67,6 +67,40 @@ does. A fix must answer every blocking column the trial finds at that moment, or
 refused as changed (`migrations_changed`); a value no row could take is refused before anything is
 committed (`fix_refused`).
 
+### Amendment: a unique column that rows already break (26 December 2026, #1957)
+
+Adding an extension checks no row: the duplicates a unique column meets are met where the unique
+index is created, by the migration, and the trial finds them there. It lists one more kind of
+blocker, `duplicate`, for a unique constraint (`ADD CONSTRAINT … UNIQUE`) or a `CREATE UNIQUE INDEX`
+(a group of columns, or `lower()` for `ignoreCase`) that Postgres refuses with 23505:
+
+- the problem counts the rows that hold a value another row holds too, compared as the index does
+  (an empty value is shared with none, unless the index says `NULLS NOT DISTINCT`); no value of a
+  row leaves the database, since it can be a client's e-mail;
+- the only fix is **Undo this change**: the tool never picks which row stays. In the table file it
+  takes the uniqueness off (the `.unique()` of the column, or the index of the table), and puts back
+  the case-sensitive one Dev had when the change was to ignore case;
+- **See the rows** opens the table of Dev kept to those rows with a new filter of the admin API,
+  `duplicate` (revision 29, feature `rows.duplicates`): its value is none, or
+  `{ "with": [other columns of the uniqueness], "ignoreCase": true }`. It is one query inside the
+  database, so 2 rows and 430 are reached the same way, and the address holds column names only.
+  An older project keeps the count and shows no link.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    B1["Trial"] -->|"unique index refused"| B2["Message of Postgres only"]
+  end
+  subgraph After
+    A1["Trial"] -->|"unique index refused (23505)"| A2["Line: N rows share their value<br/>no value shown"]
+    A2 -->|"See the rows"| A3["Database of Dev, filter duplicate (revision 29)"]
+    A2 -->|"Undo this change"| A4["Uniqueness taken off the table file"]
+  end
+```
+
+Limits: a name of a column with a comma is not read in a unique group, and a group that mixes
+`lower()` with a plain column undoes as one index only if the table file declares it as one.
+
 ## Rejected
 
 - **A copy of the database.** Heavy for a big Dev, stale by the time it is used, and a second place

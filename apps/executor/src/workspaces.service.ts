@@ -300,7 +300,11 @@ type WrittenFile = { path: string; content: string };
 function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
   const sqls = changes.map((change) => change.content);
   for (const { fix, blocker } of fills) {
-    if (fix.action === "undo" || (fix.action === "optional" && blocker.kind !== "reference"))
+    if (
+      blocker.kind === "duplicate" ||
+      fix.action === "undo" ||
+      (fix.action === "optional" && blocker.kind !== "reference")
+    )
       continue;
     const at = sqls.findIndex((sql, place) => {
       if (!changes[place]!.path.endsWith("/migration.sql")) return false;
@@ -1870,10 +1874,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           chosen.action === "undo" ||
           (chosen.action === "optional" && blocker.kind !== "type") ||
           (chosen.action === "value" && blocker.kind === "required");
+        // A duplicate has no fix but undoing: the tool never picks which row stays.
         if (!allowed) {
           throw new Conflict(`${key(blocker)} cannot be fixed that way`, "fix_refused");
         }
-        if (chosen.action === "value") {
+        if (chosen.action === "value" && blocker.kind !== "duplicate") {
           // Before anything is committed: a value no row could take stops here.
           try {
             literal(blocker.type, chosen.value, blocker.choices);
@@ -1921,6 +1926,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
                 current,
                 previous,
                 fills.map((one) => one.fix),
+                fills.flatMap((one) => (one.blocker.kind === "duplicate" ? [one.blocker] : [])),
               );
         } catch (error) {
           if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");

@@ -20,7 +20,7 @@ const sql = [
 const blocker = (kind: "required" | "reference", table: string, column: string, type: string) =>
   ({ kind, migration: FILE, table, column, type, tableRows: 3, rows: 3 }) as Extract<
     Blocker,
-    { column: string }
+    { type: string }
   >;
 
 const withRows = <T>(work: (client: pg.Client) => Promise<T>) =>

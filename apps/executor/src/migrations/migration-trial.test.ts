@@ -128,6 +128,66 @@ describe("the trial of the migrations Dev has not applied", { timeout: 60_000 },
     });
   });
 
+  it("counts the rows a unique column, a group of columns and a lower() index refuse, never their values", async () => {
+    await withRows(async (client) => {
+      await client.query(`
+        CREATE TABLE members (id serial PRIMARY KEY, email text, city text, code text);
+        INSERT INTO members (email, city, code) VALUES
+          ('ann@x.org', 'Paris', 'a'), ('Ann@x.org', 'Paris', 'b'), ('bob@x.org', 'Lyon', 'c'),
+          ('bob@x.org', 'Lyon', 'd'), ('bob@x.org', 'Nice', 'e'), (NULL, 'Nice', NULL), (NULL, 'Nice', NULL)`);
+      const file = "packages/db/migrations/20261207_unique/migration.sql";
+      const trial = await tryMigrations(client, [
+        migration(
+          "20261207_unique",
+          'ALTER TABLE "members" ADD CONSTRAINT "members_email_unique" UNIQUE("email");',
+          'ALTER TABLE "members" ADD CONSTRAINT "members_city_code_unique" UNIQUE("city","code");',
+          'CREATE UNIQUE INDEX "members_email_lower_unique" ON "members" USING btree (lower("email"));',
+          'ALTER TABLE "members" ADD CONSTRAINT "members_code_unique" UNIQUE("code");',
+        ),
+      ]);
+      expect(trial).toEqual({
+        state: "blocked",
+        blockers: [
+          // bob three times; the two empty emails are shared with none.
+          {
+            kind: "duplicate",
+            migration: file,
+            table: "members",
+            column: "email",
+            columns: ["email"],
+            tableRows: 7,
+            rows: 3,
+          },
+          // The pair (Lyon, c) and (Lyon, d) differ: no row shares both; empties are shared with none.
+          {
+            kind: "duplicate",
+            migration: file,
+            table: "members",
+            column: "email",
+            columns: ["email"],
+            ignoreCase: true,
+            tableRows: 7,
+            rows: 5,
+          },
+        ],
+      });
+      expect(JSON.stringify(trial)).not.toContain("bob@x.org");
+    });
+  });
+
+  it("lists no duplicate where a unique column has none", async () => {
+    await withRows(async (client) => {
+      const trial = await tryMigrations(client, [
+        migration(
+          "20261208_unique_ok",
+          'ALTER TABLE "clients" ADD CONSTRAINT "clients_name_unique" UNIQUE("name");',
+          'CREATE UNIQUE INDEX "clients_name_lower_unique" ON "clients" USING btree (lower("name"));',
+        ),
+      ]);
+      expect(trial).toEqual({ state: "passed" });
+    });
+  });
+
   it("says a required column that a later statement makes a foreign key", async () => {
     await withRows(async (client) => {
       const trial = await tryMigrations(client, [
