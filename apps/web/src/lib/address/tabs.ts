@@ -19,6 +19,7 @@ export type ApplicationTab = (typeof APPLICATION_TABS)[number];
 export const EXTENSION_PAGE_TABS = [
   "docs",
   "brings",
+  "settings",
   "dependencies",
   "versions",
   "uses",

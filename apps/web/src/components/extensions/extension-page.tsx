@@ -45,6 +45,7 @@ import {
   useExtensionsChanged,
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
+import { ExtensionSettingsTab } from "#src/components/extensions/extension-settings-tab";
 import { Install, InstallingTag } from "#src/components/extensions/listed-install";
 import {
   listingOf,
@@ -203,6 +204,16 @@ function Loaded({
       label: t("page.tabs.brings"),
       content: <Brings extension={extension} listed={listed} />,
     },
+    // What the extension has on a branch of the project: only when it is a module with settings.
+    ...(extension !== undefined && project !== undefined && extension.planSettings.length > 0
+      ? [
+          {
+            value: "settings" as const,
+            label: t("page.tabs.settings"),
+            content: <ExtensionSettingsTab extension={extension} project={project} />,
+          },
+        ]
+      : []),
     {
       value: "dependencies" as const,
       label: t("page.tabs.dependencies"),

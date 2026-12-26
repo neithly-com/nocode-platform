@@ -39,6 +39,11 @@ import {
   BringsList,
   type BringsKind,
 } from "#src/components/extensions/extension-brings";
+import {
+  defaultSettings,
+  type Settings,
+  SettingsFields,
+} from "#src/components/extensions/extension-settings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
@@ -59,9 +64,7 @@ import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MultiCombobox } from "#src/components/ui/multi-combobox";
-import { Select } from "#src/components/ui/select";
 import { Steps } from "#src/components/ui/steps";
-import { Switch } from "#src/components/ui/switch";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { wordsOf } from "#src/lib/data/type-words";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
@@ -70,7 +73,6 @@ import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
-type Settings = Record<string, boolean | string>;
 /** What the person renamed of the tables, by the name the module gives them. */
 type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
 
@@ -88,10 +90,6 @@ const HOOK_POINT_TEXTS = {
 
 const textsOf = (at: string) =>
   at in HOOK_POINT_TEXTS ? HOOK_POINT_TEXTS[at as keyof typeof HOOK_POINT_TEXTS] : undefined;
-
-/** The settings of a module at their defaults: what the plan is before the person picks. */
-const defaultsOf = (extension: ExtensionItem): Settings =>
-  Object.fromEntries(extension.planSettings.map((setting) => [setting.name, setting.default]));
 
 /**
  * "Add to…" a module (ADR 0051): the applications of the project, those of a kind it is not made
@@ -327,7 +325,7 @@ function AddForm(props: FormProps) {
       read={read.data}
       installed={installed}
       initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
-      initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
+      initialSettings={{ ...defaultSettings(props.extension), ...installed?.settings }}
     />
   );
 }
@@ -372,7 +370,7 @@ function Choices({
   initialApps: string[];
   initialSettings: Settings;
 }) {
-  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const { t } = useTranslation(["extensions", "common"]);
   const scroller = useRef<HTMLDivElement>(null);
   const overflowing = useOverflowing(scroller);
   const [apps, setApps] = useState<string[]>(initialApps);
@@ -404,7 +402,6 @@ function Choices({
     // The names being typed stay on the screen while the preview follows them.
     placeholderData: keepPreviousData,
   });
-  const french = i18n.language.startsWith("fr");
   // Said not maintained: the notice and the way to its replacement come first; adding stays possible.
   const marketplace = useListMarketplace({ query: { retry: false } });
   const said = listingOf(extension, marketplace.data)?.item;
@@ -554,52 +551,12 @@ function Choices({
 
         {here === "settings" && (
           <>
-            {extension.planSettings.length > 0 && (
-              <>
-                <ul className="flex flex-col gap-2">
-                  {extension.planSettings.map((setting) => {
-                    const label =
-                      setting.label === null
-                        ? setting.name
-                        : french
-                          ? setting.label.fr
-                          : setting.label.en;
-                    const value = settings[setting.name];
-                    const change = (next: boolean | string) =>
-                      setSettings((now) => ({ ...now, [setting.name]: next }));
-                    return (
-                      <li key={setting.name}>
-                        {setting.options.length === 0 ? (
-                          <label className="flex items-center justify-between gap-3 text-sm">
-                            {label}
-                            <Switch
-                              checked={value === true}
-                              disabled={busy}
-                              onCheckedChange={(checked) => change(checked)}
-                            />
-                          </label>
-                        ) : (
-                          <label className="flex items-center justify-between gap-3 text-sm">
-                            {label}
-                            <Select
-                              value={String(value)}
-                              disabled={busy}
-                              onChange={(event) => change(event.target.value)}
-                            >
-                              {setting.options.map((option) => (
-                                <option key={option} value={option}>
-                                  {option}
-                                </option>
-                              ))}
-                            </Select>
-                          </label>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
+            <SettingsFields
+              extension={extension}
+              settings={settings}
+              disabled={busy}
+              onChange={(name, next) => setSettings((now) => ({ ...now, [name]: next }))}
+            />
           </>
         )}
 

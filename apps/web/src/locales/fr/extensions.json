@@ -129,6 +129,20 @@
       "other": "L'import a échoué : {{reason}}"
     }
   },
+  "settingsTab": {
+    "installedOn": "Installée sur {{branch}}",
+    "read": "Version {{version}} · réglages lus sur la branche",
+    "notThere": "{{name}} n'est pas sur {{branch}} : choisissez la branche où elle est ajoutée.",
+    "protected": "{{branch}} est protégée : ses réglages se lisent ici, ils se modifient sur une autre branche.",
+    "changed_one": "{{count}} réglage modifié.",
+    "changed_many": "{{count}} réglages modifiés.",
+    "changed_other": "{{count}} réglages modifiés.",
+    "pending_one": "{{count}} réglage modifié · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_many": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_other": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "done": "Appliqué en brouillons sur {{branch}}.",
+    "apply": "Appliquer en brouillons"
+  },
   "add": {
     "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
@@ -349,6 +363,7 @@
       "label": "Parties de la page de {{name}}",
       "docs": "Documentation",
       "brings": "Ce qu'elle apporte",
+      "settings": "Réglages",
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",
