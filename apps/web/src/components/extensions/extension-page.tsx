@@ -36,6 +36,7 @@ import {
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
+import { targetsText } from "#src/components/extensions/extension-names";
 import {
   Part,
   Row,
@@ -45,6 +46,7 @@ import {
   useExtensionsChanged,
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
+import { ExtensionSettingsTab } from "#src/components/extensions/extension-settings-tab";
 import { Install, InstallingTag } from "#src/components/extensions/listed-install";
 import {
   listingOf,
@@ -203,6 +205,16 @@ function Loaded({
       label: t("page.tabs.brings"),
       content: <Brings extension={extension} listed={listed} />,
     },
+    // What the extension has on a branch of the project: only when it is a module with settings.
+    ...(extension !== undefined && project !== undefined && extension.planSettings.length > 0
+      ? [
+          {
+            value: "settings" as const,
+            label: t("page.tabs.settings"),
+            content: <ExtensionSettingsTab extension={extension} project={project} />,
+          },
+        ]
+      : []),
     {
       value: "dependencies" as const,
       label: t("page.tabs.dependencies"),
@@ -543,7 +555,7 @@ function Brings({
                     language: extension.language,
                     family: t(`family.${extension.family}`),
                   })
-                : t("panel.module", { targets: extension.targets.join(", ") })}
+                : t("panel.module", { targets: targetsText(extension.targets) })}
           </li>
           {extension !== undefined && (
             <li className="flex items-center gap-2 text-muted-foreground">
