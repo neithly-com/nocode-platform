@@ -73,6 +73,7 @@ export {
   checkNewWorkflow,
   type ControllerPlace,
   controllerOf,
+  controllersOf,
   type Creation,
   createWorkflow,
   ENGINE_INDEX_PATH,

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkNewWorkflow,
   controllerOf,
+  controllersOf,
   createWorkflow,
   decoratorPathOf,
   guardPathOf,
@@ -715,6 +716,31 @@ import { OrdersController } from "#src/orders/orders.controller";
       className: "AdminController",
       listed: true,
     });
+  });
+
+  it("lists every controller of the module, its own first, the own one to create when none", () => {
+    const imports = `import { AdminController } from "#src/orders/admin.controller";
+import { OrdersController } from "#src/orders/orders.controller";
+`;
+    expect(controllersOf(module("AdminController, OrdersController", imports))).toEqual([
+      { path: CONTROLLER, className: "OrdersController", listed: true },
+      {
+        path: "apps/api/src/orders/admin.controller.ts",
+        className: "AdminController",
+        listed: true,
+      },
+    ]);
+    expect(controllersOf(module(""))).toEqual([
+      { path: CONTROLLER, className: "OrdersController", listed: false },
+    ]);
+    // One that is not imported has no file to write in: it is left out, not offered.
+    expect(controllersOf(module("AdminController, Local", imports))).toEqual([
+      {
+        path: "apps/api/src/orders/admin.controller.ts",
+        className: "AdminController",
+        listed: true,
+      },
+    ]);
   });
 
   it("is refused when the module declares it itself, or does not write its list", () => {

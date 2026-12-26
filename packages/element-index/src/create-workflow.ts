@@ -270,6 +270,34 @@ export function ownController(modulePath: string, moduleClass: string | undefine
 }
 
 /**
+ * The controllers a module lists whose file is known, its own first; its own, to create, when it
+ * lists none. Where a route may be put (`controllerOf` picks the one a new workflow goes in).
+ */
+export function controllersOf(module: {
+  path: string;
+  text: string;
+}): ControllerPlace[] | { refused: string } {
+  try {
+    const writer = new Writer(module.path, module.text);
+    const read = moduleIn(writer);
+    const imports = importsOf(writer.source);
+    const own = ownController(module.path, read.className);
+    const places = listOf(writer, read.settings.get("controllers"), "controllers").flatMap(
+      (name): ControllerPlace[] => {
+        const from = imports[name];
+        const file = from === undefined ? undefined : resolveImport(module.path, from);
+        return file === undefined ? [] : [{ path: `${file}.ts`, className: name, listed: true }];
+      },
+    );
+    if (places.length === 0) return [{ ...own, listed: false }];
+    return places.toSorted((a, b) => Number(b.path === own.path) - Number(a.path === own.path));
+  } catch (error) {
+    if (error instanceof Refusal) return { refused: error.message };
+    throw error;
+  }
+}
+
+/**
  * The controller of a module that serves the route of a new workflow: the one named as the module
  * among those it lists, or its first; one to create when it lists none.
  */
