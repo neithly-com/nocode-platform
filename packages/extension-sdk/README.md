@@ -119,7 +119,7 @@ import { testTables } from "@neithly-com/sdk/table/testing";
 testTables({ users: { table: clients, id: "id", columns: { email: "courriel" } } });
 ```
 
-The tool does not ask for these columns yet (#1951), so it refuses to install such an extension.
+Who adds the extension chooses the table of each type and the column that answers each request, or has the tool make them. The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns; a table of yours that is kept gets a plain foreign key in place of `people.link()`.
 
 ## Roles and services between extensions
 

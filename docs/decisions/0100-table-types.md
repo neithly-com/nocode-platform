@@ -71,7 +71,8 @@ The console edits this file, as drafts. A column that does not exist does not co
 project and at start. The package of the extension SDK in the project re-exports it through
 one generated line, by a relative path: `@repo/db` already depends on the packages of the extensions,
 and Turborepo refuses a cycle between declared dependencies. The file is therefore an input of the
-tasks of that package in `turbo.json`.
+tasks of that package, by a `turbo.json` the tool writes in it while an extension needs it. That package
+has the root of the project as its `rootDir`: TypeScript refuses a relative import out of it.
 
 ### An extension asks for columns, under its own name
 
@@ -121,8 +122,9 @@ export const groups = tableType("Groups", {
 - The key of the extension is written by the tool as it installs, like the prefix of its tables.
 - The tool reads what is asked from the code without running it, and `extension build` puts it in the plan
   (operations `type` and `people`): a type is known by its file, `groups.type.ts`. What it cannot read
-  is refused by `extension check`. The points `db.types@1` and `db.people@1` take them; no project has
-  them until the add window asks for the columns, so that no extension is installed with none.
+  is refused by `extension check`. The points `db.types@1` and `db.people@1` take them.
+- Adding the extension is refused while a type for one table has none, or a required column is matched to
+  nothing. A type for several tables may have none.
 - An author tests with `testTables`, which gives tables the types as a project does.
 
 ### The type of another extension
@@ -269,4 +271,6 @@ twice at once, roles, groups, a type for several tables, a column asked by a sec
 workflow that fails and leaves no row. An insert that names a person of an uncommitted transaction from
 another connection is refused, hence the lent transaction.
 
-Not checked yet: a whole generated project, and the cache of Turborepo with the relative import.
+A whole generated project, with an extension added then removed: its checks pass, the tables point at
+those of the project, a change of a table runs the checks of the extensions again, and the removal leaves
+no migration to make. `check-project` runs it on PostgreSQL, but for the removal.

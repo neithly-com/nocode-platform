@@ -62,7 +62,8 @@ export function runtimeFiles(root: string): RuntimeFile[] {
       content: `${JSON.stringify(
         {
           extends: "@repo/tsconfig/library.json",
-          compilerOptions: { types: ["node"] },
+          // `src/table/project.ts` reads `packages/db` by its path.
+          compilerOptions: { types: ["node"], rootDir: "../.." },
           include: ["src"],
         },
         null,

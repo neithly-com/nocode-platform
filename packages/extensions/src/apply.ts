@@ -29,6 +29,7 @@ import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
 import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
+import { linkedNames } from "./table-needs";
 import {
   columnsOf,
   renameTable,
@@ -373,6 +374,10 @@ function takenRoutes(lock: Lock, key: string) {
  * Writes the files the lock says, for every application it names, and the runtime they import: a
  * list written today may use what the runtime copied by an older tool lacks (ADR 0068).
  */
+/** Whether an extension works on tables of the project (ADR 0100). */
+export const asksTables = ({ types, people }: Pick<LockedExtension, "types" | "people">) =>
+  types !== undefined || people !== undefined;
+
 function writeRegistries(
   changes: Changes,
   lock: Lock,
@@ -381,7 +386,8 @@ function writeRegistries(
   problems: string[],
 ) {
   const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
-  for (const file of projectRuntime(sdkFiles, { database })) {
+  const types = Object.values(lock.extensions).some(asksTables);
+  for (const file of projectRuntime(sdkFiles, { database, types })) {
     const path = `${SDK_FOLDER}/${file.path}`;
     const now = changes.get(path);
     if (file.content === null) {
@@ -682,7 +688,9 @@ export function planInstall(input: InstallInput): InstallResult {
   problems.push(...entries.problems);
   warnings.push(...entries.warnings);
   const { dependencies: framework, tsconfig } = hookNeeds(plan);
-  for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
+  const asks = plan.operations.some(({ op }) => op === "type" || op === "people");
+  const usesDrizzle = tables.length > 0 || asks;
+  for (const needed of ["zod", ...(usesDrizzle ? ["drizzle-orm"] : []), ...framework]) {
     if (!catalog.has(needed) && !(needed in entries.written)) {
       problems.push(
         messageText({ code: "missingPackage", package: needed, extension: extension.name }),
@@ -693,7 +701,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const packageDependencies: Record<string, string> = {
     "@repo/extension-sdk": "workspace:*",
     zod: "catalog:",
-    ...(tables.length > 0 ? { "drizzle-orm": "catalog:" } : {}),
+    ...(usesDrizzle ? { "drizzle-orm": "catalog:" } : {}),
     ...Object.fromEntries([...framework, ...Object.keys(wanted)].map((name) => [name, "catalog:"])),
   };
   changes.set(`${folder}/package.json`, packageManifest(slug, packageDependencies, tsconfig));
@@ -753,14 +761,14 @@ export function planInstall(input: InstallInput): InstallResult {
     }
   }
 
-  // The tables, through packages/db.
-  if (tables.length > 0) {
+  // The tables, its own and those of the project it works on, through packages/db.
+  if (usesDrizzle) {
     const schemaPath = "packages/db/src/schema.ts";
     const schema = changes.get(schemaPath);
     if (schema === undefined) {
       problems.push(messageText({ code: "noDatabase" }));
     } else {
-      if (!schema.includes(`from "./extensions"`)) {
+      if (tables.length > 0 && !schema.includes(`from "./extensions"`)) {
         const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
         changes.set(schemaPath, `${schema}${separator}export * from "./extensions";\n`);
       }
@@ -768,7 +776,11 @@ export function planInstall(input: InstallInput): InstallResult {
       if (dbManifest !== undefined) {
         changes.set(
           "packages/db/package.json",
-          withDependencies(dbManifest, { [`@repo/${slug}`]: "workspace:*" }),
+          withDependencies(dbManifest, {
+            ...(tables.length > 0 ? { [`@repo/${slug}`]: "workspace:*" } : {}),
+            // `table-types.ts` is written with it.
+            ...(asks ? { "@repo/extension-sdk": "workspace:*" } : {}),
+          }),
         );
       }
     }
@@ -1012,6 +1024,15 @@ export type RemoveInput = {
    * `package.json`, with a warning. Unknown means kept.
    */
   imported?: (app: string, name: string) => boolean;
+  /**
+   * A table kept with the foreign keys of the project in place of what it points at a row with
+   * (`people.link()`): `types` says the type of each name. Undefined when the project has none.
+   */
+  realLinks?: (
+    path: string,
+    text: string,
+    types: Readonly<Record<string, string>>,
+  ) => string | undefined;
 };
 
 export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
@@ -1030,6 +1051,7 @@ export function planRemove({
   projectFile,
   sdkFiles,
   imported,
+  realLinks,
 }: RemoveInput): RemoveResult {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -1052,15 +1074,31 @@ export function planRemove({
   // Its tables, kept unless asked: the declaration first, before the package goes.
   const keep = !deleteTables && locked.tables.length > 0;
   if (keep) {
+    const own = Object.fromEntries(
+      locked.files.flatMap((file) => {
+        const text = file.endsWith(".ts") ? projectFile(`${folder}/${file}`) : undefined;
+        return text === undefined ? [] : [[file, text]];
+      }),
+    );
     for (const table of locked.tables) {
-      const content = projectFile(`${folder}/${table.file}`);
+      const declared = projectFile(`${folder}/${table.file}`);
+      const types = asksTables(locked) ? linkedNames(own, table.file, slug) : {};
+      const content =
+        declared !== undefined && Object.keys(types).length > 0
+          ? realLinks?.(keptPath(slug, table.file), declared, types)
+          : declared;
+      if (declared !== undefined && content === undefined) {
+        problems.push(messageText({ code: "linkUnknown", table: table.name }));
+        continue;
+      }
       if (content === undefined) {
         problems.push(
           `${folder}/${table.file} is not there: the table ${table.name} cannot be kept`,
         );
         continue;
       }
-      if (/from "\.{1,2}\//.test(content)) {
+      // Its links to the tables of the project aside, which are where they were.
+      if (/from "\.{1,2}\/(?!\.\.\/tables\/)/.test(content)) {
         warnings.push(
           `${table.file} imports other files of the module: check ${KEPT_FOLDER}/${slug} builds`,
         );

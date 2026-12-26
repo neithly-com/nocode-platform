@@ -20,10 +20,7 @@ import {
 /** The first version of the tool that matches the tables of a project to what an extension asks. */
 export const TABLE_TYPES_SINCE = "2026.12.27";
 
-/**
- * The points of a project that take what an extension asks of its tables. None declares them yet: the
- * tool does not ask which columns answer (#1951), and an extension would find none.
- */
+/** The points of a project that take what an extension asks of its tables. */
 export const TABLE_POINTS = [
   { id: "db.types@1", operation: "type", since: TABLE_TYPES_SINCE },
   { id: "db.people@1", operation: "people", since: TABLE_TYPES_SINCE },
@@ -112,20 +109,16 @@ const keptAs = (tokens: readonly string[], at: number) =>
 export type AskedColumns = { file: string; columns: TableNeed[] };
 export type BroughtType = AskedColumns & { label: string; unique: boolean };
 
-/** What an extension asks of the tables of a project, and what could not be read, one line each. */
-export function tableNeedsOf(files: Readonly<Record<string, string>>): {
-  types: BroughtType[];
-  /** The columns asked of the table of the people: one entry per `users.with`. */
-  users: AskedColumns[];
-  problems: string[];
-} {
-  const problems: string[] = [];
-  const read = Object.entries(files).flatMap(([file, text]) => {
+/** The files of an extension that may ask, each with the names it imports. */
+const filesRead = (files: Readonly<Record<string, string>>) =>
+  Object.entries(files).flatMap(([file, text]) => {
     if (!file.endsWith(".ts") || file.endsWith(".test.ts")) return [];
     const { names, rest } = importsOf(tokensOf(text));
     return [{ file, names, rest, sdk: sdkNames(names) }];
   });
-  // What each file calls the tables it can point at, for the columns that hold an identifier.
+
+/** What each file calls the tables it can point at, for the columns that hold an identifier. */
+function targetsIn(read: ReturnType<typeof filesRead>) {
   const targets = new Map<string, string>();
   for (const { file, rest, sdk } of read) {
     for (const { at } of callsOf(rest, sdk.users, "with")) {
@@ -135,6 +128,46 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
       targets.set(`${file}#${keptAs(rest, at)}`, typeName(file));
     }
   }
+  return targets;
+}
+
+/**
+ * The names a file of the extension `key` can point at a row by (`people.link()`), each with its
+ * type as the project names it.
+ */
+export function linkedNames(
+  files: Readonly<Record<string, string>>,
+  file: string,
+  key: string,
+): Record<string, string> {
+  const read = filesRead(files);
+  const targets = targetsIn(read);
+  const own = read.find((each) => each.file === file);
+  const local = [...targets].flatMap(([target, type]) =>
+    target.startsWith(`${file}#`) ? [[target.slice(file.length + 1), type] as const] : [],
+  );
+  const imported = [...(own?.names ?? [])].flatMap(([name, source]) => {
+    const type = targets.get(targetOf(file, name, source));
+    return type === undefined ? [] : [[name, type] as const];
+  });
+  return Object.fromEntries(
+    [...local, ...imported].map(([name, type]) => [
+      name,
+      type === USERS ? USERS : typeKey(key, type),
+    ]),
+  );
+}
+
+/** What an extension asks of the tables of a project, and what could not be read, one line each. */
+export function tableNeedsOf(files: Readonly<Record<string, string>>): {
+  types: BroughtType[];
+  /** The columns asked of the table of the people: one entry per `users.with`. */
+  users: AskedColumns[];
+  problems: string[];
+} {
+  const problems: string[] = [];
+  const read = filesRead(files);
+  const targets = targetsIn(read);
 
   const types: BroughtType[] = [];
   const users: AskedColumns[] = [];

@@ -1,12 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { type InstallInput, LOCK_FILE, planInstall, readLock } from "./apply";
+import { type InstallInput, LOCK_FILE, planInstall, planRemove, readLock } from "./apply";
 import { buildPlans } from "./build";
 import { extensionSchema } from "./extension";
-import { withTablePoints } from "./fixtures";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
-import { emptiedColumnProblems, tableNeedsOf, withTypeKeys } from "./table-needs";
+import { emptiedColumnProblems, linkedNames, tableNeedsOf, withTypeKeys } from "./table-needs";
 
 const PEOPLE = `import { column, users } from "@neithly-com/sdk/table";
 import { boolean, text } from "drizzle-orm/pg-core";
@@ -188,8 +187,20 @@ describe("the key of the extension in its files", () => {
 });
 
 describe("an extension that asks, in its plan and in a project", () => {
-  const install = (id: string, lock?: string) => {
-    const { plans, problems } = buildPlans({ id, targets: ["nestjs"] }, FILES);
+  const RUNTIME = [
+    { path: "package.json", content: "{}" },
+    {
+      path: "src/table/project.ts",
+      content: "export const types = {};\n",
+      needs: "drizzle-orm" as const,
+    },
+  ];
+  const DATABASE = {
+    "packages/db/src/schema.ts": "",
+    "packages/db/package.json": '{ "dependencies": {} }',
+  };
+  const install = (id: string, more: Record<string, string> = DATABASE, files = FILES) => {
+    const { plans, problems } = buildPlans({ id, targets: ["nestjs"] }, files);
     expect(problems).toEqual([]);
     const extension = extensionSchema.parse({
       manifest: 2,
@@ -200,10 +211,10 @@ describe("an extension that asks, in its plan and in a project", () => {
       targets: ["nestjs"],
     });
     const project: Record<string, string | undefined> = {
-      [LOCK_FILE]: lock,
       "pnpm-workspace.yaml": "catalog:\n  zod: 4.0.0\n  drizzle-orm: 1.0.0\n",
       "apps/api/package.json": "{}",
       "apps/api/src/app.module.ts": "@Module({ imports: [] })\nexport class AppModule {}\n",
+      ...more,
     };
     const input: InstallInput = {
       extension,
@@ -211,11 +222,16 @@ describe("an extension that asks, in its plan and in a project", () => {
       settings: {},
       apps: [{ folder: "api", kind: "nestjs" }],
       source: { repository: id, folder: "", commit: "abc" },
-      extensionFile: (path) => FILES[path as keyof typeof FILES],
+      extensionFile: (path) => files[path as keyof typeof FILES],
       projectFile: (path) => project[path],
-      sdkFiles: [],
+      sdkFiles: RUNTIME,
     };
-    return { plan: plans[0]!.plan, extension, result: planInstall(input) };
+    const result = planInstall(input);
+    const written = new Map([
+      ...Object.entries(project),
+      ...result.changes.map(({ path, content }) => [path, content ?? undefined] as const),
+    ]);
+    return { plan: plans[0]!.plan, extension, result, written };
   };
 
   it("says it in the plan, which is valid, and asks for a tool that reads it", () => {
@@ -228,45 +244,104 @@ describe("an extension that asks, in its plan and in a project", () => {
     ]);
   });
 
-  it("is refused until the tool asks which columns answer", () => {
-    const { result } = install("acme/teams");
+  it("needs a database in the project", () => {
+    const { result } = install("acme/teams", {});
     expect(result.problems).toEqual([
-      "apps/api has no hook point for the type src/types/groups.type.ts",
-      "apps/api has no hook point for the people src/people.ts",
+      "The project has no packages/db/src/schema.ts: add the database to it first",
     ]);
-    expect(result.changes).toEqual([]);
   });
 
-  describe("once a project takes it", () => {
-    let takeBack = () => {};
-    beforeAll(() => {
-      takeBack = withTablePoints();
+  it("keeps it in the lock, which an older tool refuses, and writes its key in the files", () => {
+    const { result, written } = install("acme/teams");
+    expect(result.problems).toEqual([]);
+    const lock = readLock(written.get(LOCK_FILE)!);
+    expect(lock.version).toBe(8);
+    expect(lock.extensions["acme--teams"]).toMatchObject({
+      types: [{ file: "src/types/groups.type.ts", label: "Groups", unique: true }],
+      people: [email, blocked],
     });
-    afterAll(() => takeBack());
+    expect(written.get("packages/acme--teams/src/types/groups.type.ts")).toContain(
+      '}, "acme--teams:groups");',
+    );
+  });
 
-    it("keeps it in the lock, which an older tool refuses, and writes its key in the files", () => {
-      const { result } = install("acme/teams");
-      expect(result.problems).toEqual([]);
-      const lock = readLock(result.changes.find((each) => each.path === LOCK_FILE)!.content!);
-      expect(lock.version).toBe(8);
-      expect(lock.extensions["acme--teams"]).toMatchObject({
-        types: [{ file: "src/types/groups.type.ts", label: "Groups", unique: true }],
-        people: [email, blocked],
+  it("installs two that bring a type of one name side by side, each under its own", () => {
+    const lock = install("acme/teams").written.get(LOCK_FILE)!;
+    const { result, written } = install("ada/clubs", { ...DATABASE, [LOCK_FILE]: lock });
+    expect(result.problems).toEqual([]);
+    expect(Object.keys(result.lock.extensions)).toEqual(["acme--teams", "ada--clubs"]);
+    expect(written.get("packages/ada--clubs/src/types/groups.type.ts")).toContain(
+      '}, "ada--clubs:groups");',
+    );
+  });
+
+  it("gives the runtime the types of the project, and its checks the tables they come from", () => {
+    const { written } = install("acme/teams");
+    expect(written.get("packages/extension-sdk/src/table/project.ts")).toContain(
+      'export { types } from "../../../db/src/table-types";',
+    );
+    expect(written.get("packages/extension-sdk/turbo.json")).toContain("packages/db/src/**");
+    expect(written.get("packages/db/package.json")).toContain("@repo/extension-sdk");
+    // It has no table of its own: `packages/db` does not depend on it.
+    expect(written.get("packages/db/package.json")).not.toContain("acme--teams");
+    expect(written.get("packages/acme--teams/package.json")).toContain("drizzle-orm");
+  });
+
+  describe("removed", () => {
+    const SESSIONS = `import { table } from "@neithly-com/sdk/table";
+import { uuid } from "drizzle-orm/pg-core";
+
+import { people as persons } from "./people";
+
+export const sessions = table("sessions", { id: uuid().primaryKey(), person: persons.link() });
+`;
+    const files = { ...FILES, "src/sessions.table.ts": SESSIONS };
+    const remove = (realLinks?: Parameters<typeof planRemove>[0]["realLinks"]) => {
+      const { written } = install("acme/teams", DATABASE, files);
+      return planRemove({
+        slug: "acme--teams",
+        deleteTables: false,
+        projectFile: (path) => written.get(path),
+        sdkFiles: RUNTIME,
+        imported: () => false,
+        ...(realLinks ? { realLinks } : {}),
       });
-      expect(
-        result.changes.find((each) => each.path.endsWith("groups.type.ts"))!.content,
-      ).toContain('}, "acme--teams:groups");');
+    };
+
+    it("keeps a table with the foreign keys the project gives, and leaves the runtime as it was", () => {
+      const { changes, problems, warnings } = remove(
+        (_, __, types) => `kept ${JSON.stringify(types)}`,
+      );
+      const of = (path: string) => changes.find((each) => each.path === path)?.content;
+      expect(problems).toEqual([]);
+      expect(warnings).toEqual([]);
+      expect(of("packages/db/src/kept/acme--teams/sessions.table.ts")).toBe(
+        'kept {"persons":"users"}',
+      );
+      expect(of("packages/extension-sdk/src/table/project.ts")).toBe("export const types = {};\n");
+      expect(of("packages/extension-sdk/turbo.json")).toBeNull();
     });
 
-    it("installs two that bring a type of one name side by side, each under its own", () => {
-      const first = install("acme/teams").result.changes;
-      const lock = first.find((each) => each.path === LOCK_FILE)!.content!;
-      const { result } = install("ada/clubs", lock);
-      expect(result.problems).toEqual([]);
-      expect(Object.keys(result.lock.extensions)).toEqual(["acme--teams", "ada--clubs"]);
-      expect(
-        result.changes.find((each) => each.path.endsWith("groups.type.ts"))!.content,
-      ).toContain('}, "ada--clubs:groups");');
+    it("is refused when the project no longer says which table it points at", () => {
+      expect(remove(() => undefined).problems).toEqual([
+        "The table teams_sessions cannot be kept: packages/db/src/table-types.ts no longer says which table it points at",
+      ]);
     });
+  });
+});
+
+describe("the names a file points at a row by", () => {
+  it("are those of the people and of the types of the extension, as the project names them", () => {
+    const files = {
+      ...FILES,
+      "src/a.table.ts": `import { people as persons } from "./people";
+import { groups } from "./types/groups.type";
+import { other } from "./other";`,
+    };
+    expect(linkedNames(files, "src/a.table.ts", "acme--teams")).toEqual({
+      persons: "users",
+      groups: "acme--teams:groups",
+    });
+    expect(linkedNames(files, "src/people.ts", "acme--teams")).toEqual({ people: "users" });
   });
 });
