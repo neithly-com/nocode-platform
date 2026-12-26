@@ -12439,6 +12439,32 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(head(id, "dev")).toBe(before);
     });
 
+    // An update of an extension that met a change of the person leaves conflict marks (#1462).
+    it("refuses a merge that would bring conflict marks, naming their files, and merges when they are settled", async () => {
+      const id = await project();
+      await executor.createBranch(id, { name: "ext", from: "dev" });
+      await change(
+        id,
+        "ext",
+        { "a.ts": "<<<<<<< Today\nx\n=======\ny\n>>>>>>> Update of Basic Auth 1.2.0\n" },
+        "feat: update",
+      );
+      const before = head(id, "dev");
+      const compared = answered(
+        await api().get(`/projects/${id}/branch-merges/comparison?source=ext&target=dev`),
+        200,
+      );
+      expect(compared.marked).toEqual(["a.ts"]);
+      expect(answered(await merge(id, "ext", "dev"), 409)).toMatchObject({
+        problem: "conflict_marks_left",
+        paths: ["a.ts"],
+      });
+      expect(head(id, "dev")).toBe(before);
+
+      await change(id, "ext", { "a.ts": "settled\n" }, "fix: settle");
+      answered(await merge(id, "ext", "dev"), 200);
+    });
+
     it("does not make the branch of a protected environment from it, as a first promotion would", async () => {
       const id = await project();
       // A project made by the tool has `staging` already; these cases are those of a repository without it.

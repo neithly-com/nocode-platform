@@ -74,7 +74,7 @@ environment, which the tool refuses.
 | `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts; a delete cleans the imports                                                                             |
 | `commit_changes`                                             | Runs the checks (40 s at most; `skipChecks` skips them), then commits                                                                       |
 | `list_extensions`, `preview_extension`, `add_extension`      | The extensions of a branch; what adding one brings along; adding it as drafts, never committed, never past a conflict an extension declares |
-| `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and asks before a risky migration                                                                         |
+| `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and asks before a risky migration; writing a table already says what its change may do to the rows        |
 
 Each `write_file` answers with the problems the checks of the editor find, so the assistant can
 correct them. Code that cannot even be parsed is refused, and nothing is saved. `read_index` also warns about a module that nothing imports. Neither `write_file`

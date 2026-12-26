@@ -256,7 +256,8 @@ steps becomes a workflow: write the workflow, and have the route run it.
 Giving a table with rows a required column with no default (or making a column required, changing its
 type, adding a unique constraint) makes the migration fail on Dev: Dev keeps its previous version and
 its data and stays blocked, and each new commit stays behind the failing migration. Prevent it: write the
-column optional, or with a default, from the start; \`merge_branches\` warns of such a migration and refuses
+column optional, or with a default, from the start; \`write_file\`, \`edit_table\` and \`commit_changes\` list such a change
+in \`migrationWarnings\` as soon as the table is written (they stop nothing); \`merge_branches\` warns of such a migration and refuses
 it until \`acceptMigrationWarnings\` is given. If Dev is already blocked, make the way out in the console,
 on the page « Fix the migration » of the Dev environment (it undoes the change to the table, or gives a
 value to the rows), or edit the failing \`migration.sql\` yourself with \`write_file\` (add the default or a

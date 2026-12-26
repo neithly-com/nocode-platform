@@ -321,6 +321,8 @@
     "virtualGone": "La colonne calculée {{name}} n'est plus dans cette lecture : relisez le fichier.",
     "virtualTaken": "Une colonne de cette lecture s'appelle déjà {{name}}.",
     "virtualExpression": "Une colonne calculée s'écrit sur les colonnes (prenom || ' ' || nom), avec du texte, des nombres, + - * / %, || et lower, upper, concat, coalesce, length, abs, round : « {{text}} » n'est pas lu.",
+    "noReadable": "La table {{name}} n'a que des colonnes secrètes : une étape n'a rien à y lire.",
+    "secretKept": "La colonne {{name}} est une colonne secrète : une lecture ne la garde pas.",
     "keepsOne": "Une lecture garde au moins un champ.",
     "ownReturn": "Cette étape rend déjà autre chose : changez-le dans le code.",
     "returnedRead": "Ce que cette étape rend est lu ailleurs : retirez d’abord cette lecture.",

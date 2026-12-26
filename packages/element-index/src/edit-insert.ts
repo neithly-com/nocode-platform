@@ -28,6 +28,7 @@ import {
 import { lockDefault } from "./lock-value";
 import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
+import { readableColumnsOf } from "./step-secrets";
 import { argumentsOf, children, ifBranches, importedBy, switchCases } from "./syntax";
 import type { FieldType, OutlineNode } from "./types";
 import { EXTENSIONS_MODULE, functionParts } from "./workflow";
@@ -643,14 +644,14 @@ function addStepMethod(
     // The first row, or null: the journal keeps what a step gives, and keeps no undefined.
     case "read":
       lines = body(
-        `const [row] = await ${db}.select().from(${part.table.local}).limit(1);`,
+        ...readQuery(writer, db, part.table.local, "const [row] =", "limit(1)", inner),
         "return row ?? null;",
       );
       break;
     // A hundred rows at most: the journal keeps what a step gives, and its drawer says so.
     case "list":
       lines = body(
-        `const rows = await ${db}.select().from(${part.table.local}).limit(100);`,
+        ...readQuery(writer, db, part.table.local, "const rows =", "limit(100)", inner),
         "return rows;",
       );
       break;
@@ -726,4 +727,39 @@ function addStepMethod(
     .join("");
   const end = writer.lineAt(after.to).to;
   writer.change(end, end, `\n${written}`);
+}
+
+/**
+ * The lines of a step that reads a table: `select()` of all its columns, unless some are secret
+ * (#1622): the step then names the others, as the routes do, so that a password hash is never kept
+ * in the journal of a run nor given back by the route that ends the workflow. Written on a line
+ * when it fits (`inner` is what the method indents its statements by), a call a line else.
+ */
+function readQuery(
+  writer: Writer,
+  db: string,
+  table: string,
+  assign: string,
+  end: string,
+  inner: string,
+) {
+  const readable = readableColumnsOf(writer, table);
+  if (readable === undefined) return [`${assign} await ${db}.select().from(${table}).${end};`];
+  if (readable.length === 0) refuse(say("database.noReadable", { name: table }));
+  const unit = writer.unit;
+  const properties = readable.map((column) => `${column}: ${table}.${column}`);
+  const single = `{ ${properties.join(", ")} }`;
+  const whole = `${assign} await ${db}.select(${single}).from(${table}).${end};`;
+  if (inner.length + whole.length <= LINE_WIDTH) return [whole];
+  const select = `${unit}.select(${single})`;
+  // The formatter breaks a list of columns too long for its line, a column a line.
+  const written =
+    inner.length + unit.length + select.length <= LINE_WIDTH
+      ? [select]
+      : [
+          `${unit}.select({`,
+          ...properties.map((property) => `${unit}${unit}${property},`),
+          `${unit}})`,
+        ];
+  return [`${assign} await ${db}`, ...written, `${unit}.from(${table})`, `${unit}.${end};`];
 }

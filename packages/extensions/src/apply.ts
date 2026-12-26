@@ -103,7 +103,14 @@ export type InstallInput = {
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
-export type FileMerge = { path: string; ancestor: string; ours: string; theirs: string };
+export type FileMerge = {
+  path: string;
+  ancestor: string;
+  ours: string;
+  theirs: string;
+  /** What names the new version in the conflict marks of the merge: the update, not "someone else". */
+  labels: { ours: string; theirs: string };
+};
 
 export type InstallResult = {
   changes: Change[];
@@ -482,7 +489,13 @@ export function planInstall(input: InstallInput): InstallResult {
       }
       if (ours !== undefined && ancestor !== undefined && ours !== ancestor && ours !== theirs) {
         if (theirs === ancestor) continue;
-        merges.push({ path: target, ancestor, ours, theirs });
+        merges.push({
+          path: target,
+          ancestor,
+          ours,
+          theirs,
+          labels: { ours: "Today", theirs: `Update of ${extension.name} ${extension.version}` },
+        });
       } else if (previous && ours !== undefined && ancestor === undefined && ours !== theirs) {
         warnings.push(
           `${target} is replaced: the version installed could not be read to keep your changes`,

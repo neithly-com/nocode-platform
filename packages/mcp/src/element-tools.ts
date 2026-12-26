@@ -50,11 +50,13 @@ import { ApiError, type Api } from "#src/api";
 import {
   formatted,
   headOf,
+  migrationNote,
   orMissing,
   problemsOf,
   readShown,
   repository,
   type Shown,
+  tableChangesOf,
 } from "#src/files";
 import { respond } from "#src/respond";
 
@@ -322,6 +324,15 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       saved: written.map((file) => ({ path: file.path, added: file.added })),
       problems: written.flatMap((file) =>
         problemsOf(file.path, file.text).map((problem) => ({ path: file.path, ...problem })),
+      ),
+      // What the change of a table does to the rows there is said now, not at the merge (#1481).
+      ...migrationNote(
+        await tableChangesOf(
+          api,
+          project,
+          name,
+          written.map((file) => ({ path: file.path, next: file.text })),
+        ),
       ),
     };
   }
