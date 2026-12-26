@@ -1281,3 +1281,23 @@ describe("an extension that sends events (ADR 0097)", () => {
     ]);
   });
 });
+
+describe("an extension that asks for a service the project answers (ADR 0104)", () => {
+  it("leaves the file of the project as it is, a draft included", async () => {
+    const file = "apps/api/src/email.answer.ts";
+    const lock = JSON.stringify({ version: 7, extensions: {}, services: { email: "project" } });
+    const add = { branch: "main", apps: ["api"], settings: { loud: false } };
+    const written = async (project: Record<string, string>, drafted?: Record<string, string>) => {
+      const { extensions, commits } = service(
+        { ...PROJECT, [LOCK_FILE]: lock, ...project },
+        { drafted },
+      );
+      await extensions.add("p", "alice--hello", add);
+      return commits[0]!.changes.map((change) => change.path);
+    };
+    // Its file to fill in, once.
+    expect(await written({})).toContain(file);
+    expect(await written({ [file]: "// ours\n" })).not.toContain(file);
+    expect(await written({}, { [file]: "// ours, not committed\n" })).not.toContain(file);
+  });
+});
