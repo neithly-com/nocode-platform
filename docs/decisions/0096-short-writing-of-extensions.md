@@ -32,7 +32,7 @@ database and of the settings. The SDK itself was three files, one of them of mor
   and `defineRoute` still takes one, for the extensions already published.
 - **Another extension is imported by its id** (#1972):
   `import { sendMail } from "#extensions/neithly-com/mail"`, and `optional()` takes the same text.
-  Built with #1857.
+  Not built yet: #1857.
 - **A folder per subject** in `packages/extension-sdk/src`, with the function an author calls beside
   what runs it. What needs a package a project may lack is an entry of its own (`./table` needs
   Drizzle, `./nestjs` needs Nest), and is copied only where that package is.
