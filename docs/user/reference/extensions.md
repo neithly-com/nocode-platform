@@ -17,7 +17,7 @@ What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the 
 
 ## npm packages
 
-The `dependencies` of your `package.json` are the packages your code needs in a project: `"nodemailer": "^7.0.0"`. `build` writes them in the plans, and an install adds them to the project, which keeps its own version of a package it already has. What only you use, the SDK included, stays in `devDependencies`.
+The `dependencies` of your `package.json` are the packages your code needs in a project: `"nodemailer": "^7.0.0"`. `build` writes them in the plans, and an install adds them to the project, which keeps its own version of a package it already has. Write the versions as `^7.0.0`, `~7.1.0` or `7.1.2`. What only you use, the SDK included, stays in `devDependencies`.
 
 ## Settings asked at install
 

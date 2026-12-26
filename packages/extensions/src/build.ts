@@ -1,9 +1,16 @@
 import { matchesGlob } from "node:path";
 
 import { slugOf } from "./extension";
-import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import {
+  HOOK_POINT,
+  npmName,
+  npmRange,
+  type Plan,
+  PLAN_VERSION,
+  type PlanOperation,
+  planKey,
+} from "./plan";
 import { providerName, withTablePrefix } from "./short-writing";
-import { hasUpperBound, parseRange } from "./versions";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -192,11 +199,11 @@ function shortHook(text: string) {
 }
 
 /** The names the SDK has: a project holds its own copy, which an install links by itself. */
-const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@repo/extension-sdk"]);
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@neithly/sdk", "@repo/extension-sdk"]);
 
 /**
  * The npm packages the code of an extension needs in a project: the `dependencies` of its author's
- * `package.json`. What only the author uses is in the `devDependencies`, as `extension init` writes it.
+ * `package.json`. What only the author uses is in the `devDependencies`.
  */
 function neededPackages(text: string | undefined, problems: string[]) {
   if (text === undefined) return {};
@@ -211,11 +218,11 @@ function neededPackages(text: string | undefined, problems: string[]) {
     .filter(([name]) => !SDK_PACKAGES.has(name))
     .sort(([a], [b]) => byPath(a, b));
   for (const [name, asked] of needed) {
-    // It goes to the catalog of the project, compared there with what the project has.
-    const range = typeof asked === "string" ? parseRange(asked) : undefined;
-    if (range === undefined || !hasUpperBound(range)) {
+    if (!npmName.safeParse(name).success) {
+      problems.push(`package.json: ${name} is not the name of an npm package`);
+    } else if (!npmRange.safeParse(asked).success) {
       problems.push(
-        `package.json: ${name} is asked as ${JSON.stringify(asked)}; write a range of versions, such as ^1.2.0`,
+        `package.json: ${name} is asked as ${JSON.stringify(asked)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
       );
     }
   }

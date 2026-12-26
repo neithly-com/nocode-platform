@@ -155,11 +155,22 @@ describe("building the plans of a module", () => {
       1,
     );
 
-    for (const range of ["file:../mails", "workspace:*", "*", "latest", ">=1.0.0", 7]) {
+    for (const range of [
+      "file:../mails",
+      "workspace:*",
+      "*",
+      "latest",
+      ">=1.0.0 <2.0.0",
+      "^1.0.0\n",
+      7,
+    ]) {
       expect(built({ dependencies: { nodemailer: range } }).problems).toEqual([
-        `package.json: nodemailer is asked as ${JSON.stringify(range)}; write a range of versions, such as ^1.2.0`,
+        `package.json: nodemailer is asked as ${JSON.stringify(range)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
       ]);
     }
+    expect(built({ dependencies: { NodeMailer: "^7.0.0" } }).problems).toEqual([
+      "package.json: NodeMailer is not the name of an npm package",
+    ]);
     expect(built("{").problems).toEqual(["package.json cannot be read"]);
   });
 
