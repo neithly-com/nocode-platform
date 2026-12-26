@@ -155,12 +155,64 @@ describe("the people of the project", () => {
     await expect(people.update(db, ID, {})).rejects.toThrow(TypeError);
   });
 
+  it("refuses to read a column it requires and the project linked to nothing", async () => {
+    types.users = linked(clients, { id: "id" });
+
+    await expect(people.find(db, { id: ID })).rejects.toThrow(
+      "E-mail is linked to no column of clients",
+    );
+    expect(() => people.columns).toThrow(NotLinked);
+    expect(sent).toEqual([]);
+  });
+
+  it("puts a name together from columns that are not text", async () => {
+    types.users = linked(clients, {
+      id: "id",
+      name: ["firstName", "teamId"],
+      columns: { [ACME]: { email: "courriel" } },
+    });
+    await people.list(db, { limit: 5 });
+
+    expect(sent[0]!.sql).toContain(`nullif(trim("clients"."team_id"::text), '')`);
+  });
+
   it("says which type is missing in a project that gave it to no table", async () => {
     delete types.users;
 
     await expect(people.find(db, { id: ID })).rejects.toThrow(
       "No table of the project has the type Users",
     );
+  });
+});
+
+describe("a column that points at a row, by a value of the wrong form", () => {
+  beforeEach(() => {
+    types["acme--teams:groups"] = [
+      linked(teams, {
+        id: "id",
+        columns: { "acme--teams": { label: "title", parent: "parentId" } },
+      }),
+    ];
+  });
+
+  it("is that of no row, before the database fails on it", async () => {
+    await groups.list(db, { where: { parent: "abc" }, limit: 5 });
+
+    expect(sent[0]!.sql).toContain("where false order by");
+    expect(sent[0]!.params).toEqual([5]);
+  });
+
+  it("is not written", async () => {
+    await expect(groups.update(db, "7", { parent: "abc" })).rejects.toThrow(
+      "parent is not an identifier",
+    );
+    expect(sent).toEqual([]);
+    await groups.update(db, "7", { parent: "8" });
+    await groups.update(db, "7", { parent: null });
+    expect(sent.map((each) => each.params)).toEqual([
+      ["8", "7"],
+      [null, "7"],
+    ]);
   });
 });
 

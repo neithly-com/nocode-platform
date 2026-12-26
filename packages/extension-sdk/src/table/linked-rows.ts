@@ -86,7 +86,7 @@ const nameOf = ({ name }: LinkedTable) =>
   name.length === 0
     ? sql<string | null>`null::text`
     : sql<string | null>`nullif(concat_ws(' ', ${sql.join(
-        name.map((part) => sql`nullif(trim(${part}), '')`),
+        name.map((part) => sql`nullif(trim(${part}::text), '')`),
         sql`, `,
       )}), '')`;
 
@@ -107,22 +107,31 @@ export function rowsOf({ label, find, needs, keyOf, named }: Source): Rows<Needs
     throw new NotLinked(`${asked.label} is linked to no column of ${getTableName(linked().table)}`);
   };
 
+  /** A column to read: the project may leave out only those that are optional. */
+  const readColumn = (need: string) =>
+    needs[need]?.options.optional ? columnOf(need) : neededColumn(need).column;
+
   const selected = () => {
     const fields: Record<string, AnyPgColumn | SQL> = { id: sql`${linked().id}::text` };
     if (named) fields.name = nameOf(linked());
     for (const [need, { builder }] of Object.entries(needs)) {
-      const found = columnOf(need);
+      const found = readColumn(need);
       if (found) fields[need] = isPointer(builder) ? sql`${found}::text` : found;
     }
     return fields;
   };
   const hasId = (id: string) => sql`${linked().id} = ${id}`;
+  const pointsAt = (column: AnyPgColumn, id: unknown) =>
+    typeof id === "string" && identifierKind(column).accepts(id);
   const holds = (need: string, value: unknown) => {
     // Left out of the query, it would be « any value »: the whole table for a mistake.
     if (value === undefined) throw new TypeError(`${need} is undefined`);
     const { asked, column } = neededColumn(need);
     if (value === null) return sql`${column} is null`;
-    if (isPointer(asked.builder)) return sql`${column} = ${value}`;
+    if (isPointer(asked.builder)) {
+      // One of the wrong form is that of no row: PostgreSQL would fail the query, and its transaction.
+      return pointsAt(column, value) ? sql`${column} = ${value}` : sql`false`;
+    }
     return asked.options.ignoreCase ? sql`lower(${column}) = lower(${value})` : eq(column, value);
   };
   // The types of `Rows` say what each query gives: Drizzle does not know the table before it runs.
@@ -168,7 +177,10 @@ export function rowsOf({ label, find, needs, keyOf, named }: Source): Rows<Needs
       const { table, id: key } = linked();
       const written = Object.entries(values).map(([need, value]) => {
         if (value === undefined) throw new TypeError(`${need} is undefined`);
-        const { column } = neededColumn(need);
+        const { asked, column } = neededColumn(need);
+        if (value !== null && isPointer(asked.builder) && !pointsAt(column, value)) {
+          throw new RangeError(`${need} is not an identifier`);
+        }
         // Drizzle writes a column by its name in the code of the table, not in the database.
         return [Object.entries(table).find(([, each]) => each === column)![0], value] as const;
       });
@@ -183,7 +195,7 @@ export function rowsOf({ label, find, needs, keyOf, named }: Source): Rows<Needs
     },
     has: (need) => columnOf(String(need)) !== undefined,
     get columns() {
-      const found = Object.fromEntries(Object.keys(needs).map((need) => [need, columnOf(need)]));
+      const found = Object.fromEntries(Object.keys(needs).map((need) => [need, readColumn(need)]));
       return { ...found, id: linked().id, ...(named ? { name: nameOf(linked()) } : {}) } as never;
     },
     get table() {
