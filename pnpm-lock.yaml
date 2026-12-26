@@ -1235,9 +1235,6 @@ importers:
       '@nestjs/testing':
         specifier: 'catalog:'
         version: 12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.3.2)(@nestjs/platform-express@12.3.2)
-      '@repo/extensions':
-        specifier: workspace:*
-        version: link:../extensions
       '@repo/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
@@ -1274,6 +1271,9 @@ importers:
 
   packages/extensions:
     dependencies:
+      '@repo/extension-sdk':
+        specifier: workspace:*
+        version: link:../extension-sdk
       zod:
         specifier: 'catalog:'
         version: 4.6.7

@@ -36,6 +36,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/extension-sdk": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

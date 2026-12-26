@@ -1,11 +1,8 @@
-import { readScreens, screen as screenSchema } from "@repo/extensions/screens";
-import { describe, expect, it } from "vitest";
-
-import type { Cell } from "./fields";
 import {
   boolean,
   byColumn,
   byRow,
+  type Column,
   choice,
   column,
   columns,
@@ -17,6 +14,7 @@ import {
   list,
   project,
   record,
+  type Row,
   screen,
   screenFiles,
   section,
@@ -27,7 +25,15 @@ import {
   tab,
   tabs,
   text,
-} from "./index";
+} from "@repo/extension-sdk/screens";
+import { describe, expect, it } from "vitest";
+
+import { readScreens, screen as screenSchema } from "./screens";
+
+// The screens written with the SDK, against the format this package validates: it depends on the SDK, which
+// cannot depend on it in return.
+
+type Cell = { readonly row: Row; readonly column: Column };
 
 const permissions = data("permissions", {
   roles: list(shape({ id: string(), name: string(), system: boolean() })),
