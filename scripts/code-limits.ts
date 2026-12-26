@@ -71,12 +71,16 @@ export function measure(file: string, text: string): Measure {
   return { lines, forced: TEST.test(file) ? 0 : countForcedTypes(file, text) };
 }
 
-/** What the baseline would be today: only the files over a ceiling. */
-export function measureAll(measures: Map<string, Measure>): Baseline {
+/**
+ * What the baseline would be today: only the files over a ceiling, each with the room of `margin`.
+ * The margin lets the pull requests already open land while the ceilings come in; `--update`
+ * takes it back.
+ */
+export function measureAll(measures: Map<string, Measure>, margin = { lines: 0, forced: 0 }) {
   const baseline: Baseline = { lines: {}, forced: {} };
   for (const [file, { lines, forced }] of [...measures].sort(([a], [b]) => a.localeCompare(b))) {
-    if (lines > MAX_LINES) baseline.lines[file] = lines;
-    if (forced > 0) baseline.forced[file] = forced;
+    if (lines > MAX_LINES) baseline.lines[file] = lines + margin.lines;
+    if (forced > 0) baseline.forced[file] = forced + margin.forced;
   }
   return baseline;
 }
@@ -142,13 +146,15 @@ if (process.argv[1] === import.meta.filename) {
   const measures = readFiles();
   const args = process.argv.slice(2);
   if (args.includes("--init")) {
-    writeFileSync(baselineFile, `${JSON.stringify(measureAll(measures), null, 2)}\n`);
+    const margin = args.includes("--margin") ? { lines: 20, forced: 2 } : { lines: 0, forced: 0 };
+    writeFileSync(baselineFile, `${JSON.stringify(measureAll(measures, margin), null, 2)}\n`);
   } else if (args.includes("--update")) {
     writeFileSync(baselineFile, `${JSON.stringify(lowered(measures, readBaseline()), null, 2)}\n`);
   } else {
     const { problems, notices } = findProblems(measures, readBaseline());
-    for (const notice of notices) console.warn(`notice: ${notice}`);
-    if (notices.length > 0) console.warn("Lower these limits with: pnpm code-limits --update\n");
+    if (notices.length > 0) {
+      console.warn(`${notices.length} limit(s) can be lowered: pnpm code-limits --update\n`);
+    }
     for (const problem of problems) console.error(problem);
     if (problems.length > 0) {
       console.error(

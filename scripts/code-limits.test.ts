@@ -7,6 +7,7 @@ import {
   lowered,
   MAX_LINES,
   measure,
+  measureAll,
   type Baseline,
   type Measure,
 } from "#scripts/code-limits";
@@ -97,5 +98,12 @@ describe("the ceilings", () => {
       "c.ts": { lines: 900, forced: 5 },
     });
     expect(lowered(measures, baseline)).toEqual({ lines: { "a.ts": 450 }, forced: {} });
+  });
+
+  it("write a baseline with room when asked, and take it back with the update", () => {
+    const measures = files({ "a.ts": { lines: 400, forced: 1 }, "b.ts": { lines: 100 } });
+    const roomy = measureAll(measures, { lines: 20, forced: 2 });
+    expect(roomy).toEqual({ lines: { "a.ts": 420 }, forced: { "a.ts": 3 } });
+    expect(lowered(measures, roomy)).toEqual({ lines: { "a.ts": 400 }, forced: { "a.ts": 1 } });
   });
 });
