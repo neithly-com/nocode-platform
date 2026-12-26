@@ -29,7 +29,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 
-import { defineCheck, defineHook, defineNode, defineProvider, defineRoute } from "../index";
+import { defineCheck, defineHook, defineNode, defineProvider, defineRoute, email } from "../index";
 import {
   EXTENSION_SERVICES,
   EXTENSION_USERS,
@@ -139,6 +139,43 @@ async function app(extensions: InstalledExtension[]) {
   onTestFinished(() => nest.close());
   return nest;
 }
+
+describe("the services an extension asks for in a NestJS app", () => {
+  it("go to who the project chose, with the services of the app, before anything starts", async () => {
+    const sent: unknown[] = [];
+    const receipt = defineRoute({
+      method: "POST",
+      path: "/receipt",
+      access: "public",
+      handle: async () => {
+        await email.send({ to: "ada@example.com", subject: "Receipt", text: "Thank you." });
+        return { status: 204 };
+      },
+    });
+    const answer = email.answer({ send: ({ to }, { settings }) => void sent.push([to, settings]) });
+    class Greets {
+      async onModuleInit() {
+        await email.send({ to: "admin@example.com", subject: "Started", text: "It runs." });
+      }
+    }
+    const nest = await app([
+      demo({
+        routes: [receipt],
+        hooks: [defineHook({ at: "nestjs.imports@1", module: Greets })],
+      }),
+      { slug: "acme--smtp", settings: { from: "shop" }, answers: [answer] },
+    ]);
+    await request(nest.getHttpServer()).post("/receipt").expect(204);
+    expect(sent).toEqual([
+      ["admin@example.com", { from: "shop" }],
+      ["ada@example.com", { from: "shop" }],
+    ]);
+
+    const without = await app([demo({ routes: [receipt] })]);
+    const { body } = await request(without.getHttpServer()).post("/receipt").expect(503);
+    expect(body.code).toBe("service_missing");
+  });
+});
 
 describe("the routes of an extension in a NestJS app", () => {
   let api: string | undefined;

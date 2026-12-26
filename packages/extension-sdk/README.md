@@ -103,6 +103,31 @@ Make a table with `table()` for what only your extension knows, such as a passwo
 
 What installs it does not ask for these columns yet (#1951): nothing is linked outside of the tests.
 
+## What an extension asks of the project
+
+`email`, `files`, `notify` and `ai` (ADR 0104) are services an extension calls and the project has someone
+answer: another extension, or its own code. Each is made by `service(…)` in `src/service/service.ts`, which checks
+what goes in and what comes back.
+
+```ts
+import { email } from "@neithly-com/sdk";
+
+await email.send({ to: "ada@example.com", subject: "Your receipt", text: "Thank you." });
+if (!email.available) return reply(202); // nobody answers it in this project
+
+// smtp.answer.ts
+export default email.answer({ send: async ({ to, subject, text }, { settings }) => { … } });
+
+// in a test
+const sent: string[] = [];
+const answers = [email.answer({ send: ({ to }) => void sent.push(to) })];
+await callRoute(receipt, { body }, { answers });
+```
+
+A call nobody answers throws a 503, `service_missing`. That of who answers goes
+up without what was sent: its message, where the texts of the input are redacted, its code and its
+stack. One made with `error(…)` goes up as it is.
+
 ## Roles and services between extensions
 
 - `defineProvider({ kind: "roles", roleOf, roleRefOf?, setRole? })` (hook point `api.roles@1`) answers which role a person has; the Permissions extension is the one that does.
