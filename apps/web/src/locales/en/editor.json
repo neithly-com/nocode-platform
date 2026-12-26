@@ -558,8 +558,6 @@
     "folders_other": "{{count, number}} folders",
     "folder_one": "{{folder}}, {{count, number}} file",
     "folder_other": "{{folder}}, {{count, number}} files",
-    "fold": "Fold",
-    "unfold": "Unfold",
     "foldAll": "Fold all",
     "unfoldAll": "Unfold all",
     "fileErrors_one": "{{count, number}} error",
