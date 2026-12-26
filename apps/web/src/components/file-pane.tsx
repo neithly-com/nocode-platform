@@ -2069,6 +2069,9 @@ export function FilePane({
         role="status"
         className={cn(
           "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
+          // Its room kept whether it says something or not, so the tabs before it do not move
+          // when a draft appears and the text with it (a click meant for « Code » lost a draft).
+          canWrite && !readOnly && "min-w-24 justify-end",
           retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
         )}
         title={
@@ -2138,14 +2141,17 @@ export function FilePane({
           )}
         </div>
       )}
-      {hasDraft && !readOnly && (
+      {(hasDraft || canWrite) && !readOnly && (
         // Last in the row, away from the tabs of the views, and asked once: a click meant for
-        // « Code » fell on it as the row moved, and lost a draft (test of 2026-12-13). Its icon
+        // « Code » fell on it as the row moved, and lost a draft (test of 2026-12-13). Its room is
+        // kept while there is no draft (`invisible`: out of the focus and of the reading too), or
+        // it appearing would move the tabs under the pointer again (test of 2026-12-26). Its icon
         // alone in a narrow pane, its name kept for a screen reader and on hover: the names beside
         // it get the room.
         <Button
           variant="ghost"
           size="sm"
+          className={hasDraft ? undefined : "invisible"}
           title={t("drafts.discardOne")}
           onClick={() => setAskGiveUp(true)}
         >
