@@ -501,7 +501,7 @@ describe("the icon and the banner an author gives", () => {
     const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
     await expect
       .poll(() => imageOf(card)?.getAttribute("src"))
-      .toBe("/extensions/fastapi/images/icon?v=1.1.0");
+      .toBe("/api/extensions/fastapi/images/icon?v=1.1.0");
     // One that gives none keeps the mark of its type.
     const other = screen.getByRole("listitem").filter({ hasText: "Django" });
     expect(imageOf(other)).toBeNull();
@@ -568,8 +568,8 @@ describe("the icon and the banner an author gives", () => {
     const header = heading.element().closest("header")!;
     const sources = [...header.querySelectorAll("img")].map((image) => image.getAttribute("src"));
     expect(sources).toEqual([
-      "/extensions/fastapi/images/banner?v=1.1.0",
-      "/extensions/fastapi/images/icon?v=1.1.0",
+      "/api/extensions/fastapi/images/banner?v=1.1.0",
+      "/api/extensions/fastapi/images/icon?v=1.1.0",
     ]);
     // The banner is above the title, which the icon overlaps.
     const banner = header.querySelectorAll("img")[0]!.getBoundingClientRect();
