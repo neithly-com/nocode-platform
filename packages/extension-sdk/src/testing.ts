@@ -71,6 +71,14 @@ function answered<T>({ answers = [], ...context }: Pick<TestContext, Lent>, call
     call,
   );
 }
+
+/**
+ * Runs `call` with `answers` to the services, for what is called by itself in a test, as the `run` of
+ * a node: `await withAnswers([email.answer({ send })], () => sendReceipt.run(input, context))`.
+ */
+export const withAnswers = <T>(answers: readonly ServiceAnswer[], call: () => T): T =>
+  answered({ answers }, call);
+
 type Lent = "settings" | "env" | "services" | "emitted" | "answers";
 
 /** A provider that says `user` is who calls, whatever the request. */

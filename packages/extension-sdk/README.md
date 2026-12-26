@@ -122,6 +122,7 @@ export default email.answer({ send: async ({ to, subject, text }, { settings }) 
 const sent: string[] = [];
 const answers = [email.answer({ send: ({ to }) => void sent.push(to) })];
 await callRoute(receipt, { body }, { answers });
+await withAnswers(answers, () => sendReceipt.run(input, context)); // a node, a function
 ```
 
 A call nobody answers throws a 503, `service_missing`. That of who answers goes

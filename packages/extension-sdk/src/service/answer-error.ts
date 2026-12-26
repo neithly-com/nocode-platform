@@ -22,6 +22,8 @@ export function answerError(thrown: unknown, input: unknown): unknown {
   if (thrown instanceof RouteError) return thrown;
   // The longest first: a text may hold another.
   const texts = textsOf(input)
+    // As it is, and as the JSON of a request quotes it.
+    .flatMap((text) => [text, JSON.stringify(text).slice(1, -1)])
     .filter((text) => text.length >= SHORTEST)
     .sort((a, b) => b.length - a.length);
   const said = thrown instanceof Error ? thrown.message : String(thrown);

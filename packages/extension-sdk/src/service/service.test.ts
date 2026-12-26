@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { ai, email, error, files, filesOf, notify, route } from "../index";
-import { callRoute } from "../testing";
+import { callRoute, withAnswers } from "../testing";
 import { answersOf } from "./answers";
 import { lendAnswers, service, type ServiceAnswer } from "./service";
 
@@ -69,18 +69,18 @@ describe("a service", () => {
 
   it("keeps nothing of what was sent in that error", async () => {
     const send = ({ to, text }: { to: string; text?: string | undefined }) => {
-      const said = new Error(`550 <${to}> refused: ${text}`, { cause: { text } });
+      const said = new Error(`550 <${to}> refused: ${JSON.stringify(text)}`, { cause: { text } });
       throw Object.assign(said, { code: "EENVELOPE", config: { data: { to, text } } });
     };
     lendAnswer(email.answer({ send }), notify.answer({ send }));
 
     for (const failed of [
       email.send(mail),
-      notify.send({ to: mail.to, text: "Your code is 402917" }),
+      notify.send({ to: mail.to, text: "Your code is\n402917" }),
     ]) {
       const thrown: unknown = await failed.catch((reason: unknown) => reason);
       expect(thrown).toMatchObject({
-        message: "550 <[redacted]> refused: [redacted]",
+        message: '550 <[redacted]> refused: "[redacted]"',
         code: "EENVELOPE",
         stack: expect.stringContaining("service.test.ts"),
       });
@@ -116,6 +116,12 @@ describe("a service", () => {
     const answer = email.answer({ send: ({ to }) => void sent.push(to) });
     expect(await callRoute(send, {}, { answers: [answer] })).toMatchObject({ status: 200 });
     expect(sent).toEqual(["ada@example.com"]);
+  });
+
+  it("answers what a test calls by itself, for that call only", async () => {
+    const answers = [ai.answer({ ask: () => "Ada" })];
+    expect(await withAnswers(answers, () => ai.ask("Who?"))).toBe("Ada");
+    expect(ai.available).toBe(false);
   });
 
   it("keeps the answers of two tests that run together apart", async () => {
@@ -178,17 +184,23 @@ describe("files", () => {
     });
   });
 
-  it.each(["../acme--shop/logo.txt", "/etc/passwd", "a/../../b", "a//b", "a\\..\\b", "./a", ""])(
-    "never leaves its folder: %j",
-    async (path) => {
-      lendAnswer(memory);
-      const own = filesOf("acme--stripe");
-      await expect(own.save(path, "x")).rejects.toThrow(/with no \.\. in it/);
-      await expect(own.read(path)).rejects.toThrow(/with no \.\. in it/);
-      await expect(own.link(path)).rejects.toThrow(/with no \.\. in it/);
-      await expect(own.remove(path)).rejects.toThrow(/with no \.\. in it/);
-    },
-  );
+  it.each([
+    "../acme--shop/logo.txt",
+    "/etc/passwd",
+    "a/../../b",
+    "a//b",
+    "a\\..\\b",
+    "./a",
+    "%2E%2e/a",
+    "",
+  ])("never leaves its folder: %j", async (path) => {
+    lendAnswer(memory);
+    const own = filesOf("acme--stripe");
+    await expect(own.save(path, "x")).rejects.toThrow(/with no \.\. in it/);
+    await expect(own.read(path)).rejects.toThrow(/with no \.\. in it/);
+    await expect(own.link(path)).rejects.toThrow(/with no \.\. in it/);
+    await expect(own.remove(path)).rejects.toThrow(/with no \.\. in it/);
+  });
 
   it("opens a file for a time, a week at most", async () => {
     lendAnswer(memory);

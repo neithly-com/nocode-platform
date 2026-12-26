@@ -9,8 +9,9 @@ const path = z
   .max(500)
   .refine(
     (each) =>
+      // Nor `.`, `/` and `\` as an address writes them: who keeps the files may make one of the path.
       // oxlint-disable-next-line no-control-regex -- what a path may not hold
-      !/[\\\u0000-\u001f]/.test(each) &&
+      !/[\\\u0000-\u001f]|%(?:2e|2f|5c)/i.test(each) &&
       each.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
     { message: "a path such as receipts/42.pdf, with no .. in it" },
   );
