@@ -19,6 +19,12 @@ A simple route can also come as the five routes of a table at once.
 
 The secret columns of a table are never read nor written by its routes, and such a table cannot be made public.
 
+## Settings
+
+The **Settings** tab of a route holds what is not its code: method and path, who may call it, the status of its answer, and the red bin that removes it. Each is written in the controller.
+
+A path that leaves the controller, changes the `:parameters` or is already taken is refused, and so is a route under a guard of its class.
+
 ## Change a route
 
 The chart works as the [chart of a workflow](visual-editor.md). In a simple route, **+** offers what needs no run: queries, a call to an address, a workflow to run, code, a condition, a switch, a loop, error handling and a transaction.

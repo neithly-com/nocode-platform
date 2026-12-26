@@ -19,6 +19,12 @@ Une route simple peut aussi être créée sous la forme des cinq routes d'une ta
 
 Les colonnes secrètes d'une table ne sont jamais lues ni écrites par ses routes, et une telle table ne peut pas être rendue publique.
 
+## Réglages
+
+L'onglet **Réglages** d'une route tient ce qui n'est pas son code : la méthode et le chemin, qui peut l'appeler, le statut de sa réponse, et la corbeille rouge qui la supprime. Chacun s'écrit dans le contrôleur.
+
+Un chemin qui sort du contrôleur, change les `:paramètres` ou est déjà pris est refusé, de même qu'une route sous une garde de sa classe.
+
 ## Modifier une route
 
 L'organigramme s'utilise comme [celui d'un workflow](visual-editor.md). Dans une route simple, **+** propose ce qui ne demande pas de run : des requêtes, l'appel d'une adresse, un workflow à lancer, du code, une condition, un choix selon une valeur, une boucle, la gestion d'une erreur et une transaction.

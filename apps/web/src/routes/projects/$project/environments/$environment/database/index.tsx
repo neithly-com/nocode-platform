@@ -8,18 +8,12 @@ import type { AdminTablesTablesItem, Environment, Project } from "#src/api/gener
 import { DataView } from "#src/components/database/data-view";
 import { McdView } from "#src/components/database/mcd-view";
 import { OutageCard, useDeploying } from "#src/components/environment-outage";
-import { usePlace } from "#src/components/environment-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { useExtensionTables } from "#src/components/extensions/extension-tag";
-import {
-  LoadError,
-  Loading,
-  MissingEnvironment,
-  StaleNotice,
-  missingPlace,
-} from "#src/components/load-state";
+import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, PageHeader } from "#src/components/page-header";
+import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { PageTabs } from "#src/components/ui/page-tabs";
@@ -174,28 +168,13 @@ function DatabasePage() {
   const params = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.database") },
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.database") }]);
+  const { project, environment, place, crumbs } = page;
   const health = useEnvironmentHealth(place);
   const fromExtensions = useExtensionTables(place?.projectId ?? "", environment?.branch);
 
   if (!project || !environment || !place) {
-    const title = missing ? missingPlace(project) : t("common:nav.database");
-    return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} error={t("failed")} />
-      </>
-    );
+    return <EnvironmentUnread page={page} name={t("common:nav.database")} error={t("failed")} />;
   }
 
   const tab: DatabaseTab = search.tab ?? "data";

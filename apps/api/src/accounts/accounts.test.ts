@@ -893,6 +893,12 @@ describe("the API keys", () => {
     await api().delete(`/account/api-keys/${made.id}`).set(auth).expect(403);
   });
 
+  it("answers an invalid body 400 before it refuses a key", async () => {
+    const made = await makeKey(admin);
+    const auth = { Authorization: `Bearer ${made.key}` };
+    await api().post("/account/api-keys").set(auth).send({}).expect(400);
+  });
+
   it("stops a revoked key at once, and a key that is not one is a 401", async () => {
     const made = await makeKey(admin);
     await api().delete(`/account/api-keys/${made.id}`).set("Cookie", admin).expect(204);

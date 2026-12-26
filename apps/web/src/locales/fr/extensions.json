@@ -312,8 +312,11 @@
       "readmeFailed": "Son README n'a pas pu être lu.",
       "noReadme": "Elle n'a pas de README.",
       "changelog": "Journal des changements",
-      "source": "Depuis {{repository}}, dossier {{path}}"
-    }
+      "source": "Depuis {{repository}}, dossier {{path}}",
+      "installing": "Installation de {{version}}…",
+      "retry": "Réessayer"
+    },
+    "installingTag": "Installation…"
   },
   "tag": {
     "of": "Apportée par l'extension {{name}}"

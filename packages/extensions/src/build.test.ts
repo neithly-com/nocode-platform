@@ -78,6 +78,14 @@ describe("building the plans of a module", () => {
     );
   });
 
+  it("leaves the types of the author's editor in their folder", () => {
+    const built = buildPlans(definition, {
+      ...BASIC_AUTH,
+      "neithly.d.ts": "declare module '@neithly/sdk' {}\n",
+    });
+    expect(built.plans).toEqual(buildPlans(definition, BASIC_AUTH).plans);
+  });
+
   it("gives the plans of Basic Auth as they were written by hand", () => {
     const built = buildPlans(definition, BASIC_AUTH);
     expect(built.problems).toEqual([]);

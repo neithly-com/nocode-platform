@@ -1,8 +1,8 @@
 {
-  "id": "fastapi",
-  "name": "FastAPI",
+  "id": "example-python",
+  "name": "Example Python",
   "version": "1.0.0",
-  "description": "A Python API, for the tests: the real one is in neithly-com/neithly-studio-extensions.",
+  "description": "A Python API, for the tests: a fixture, not a real extension.",
   "type": "app-kind",
   "appKind": {
     "family": "api",
