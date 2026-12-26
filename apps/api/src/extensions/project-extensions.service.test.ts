@@ -315,6 +315,7 @@ function service(
     drafted = {},
     meanwhile,
     protectedBranch,
+    searchDown = false,
     ...searched
   }: {
     downloads?: string[];
@@ -328,6 +329,8 @@ function service(
     protectedBranch?: string;
     timedOut?: boolean;
     truncated?: boolean;
+    /** The executor cannot search the branch. */
+    searchDown?: boolean;
   } = {},
 ) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
@@ -353,7 +356,10 @@ function service(
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    search: async (_: string, query: { query: string }) => searchIn(project, query),
+    search: async (_: string, query: { query: string }) => {
+      if (searchDown) throw new ExecutorError(503, "executor_unavailable", "The search is down");
+      return searchIn(project, query);
+    },
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -521,6 +527,17 @@ describe("adding a module to a project", () => {
       change: "added",
     });
     expect(commits).toEqual([]);
+  });
+
+  it("still shows the preview, without the taken routes, when the executor cannot search (#1993)", async () => {
+    const { extensions } = service(PROJECT, { searchDown: true });
+    const preview = await extensions.preview("p", "alice--hello", {
+      branch: "main",
+      apps: ["api"],
+      settings: {},
+    });
+    expect(preview).toMatchObject({ problems: [], takenRoutes: [] });
+    expect(preview.routes.length).toBeGreaterThan(0);
   });
 
   it("says the hook points it plugs into, with the extensions there by their names", async () => {

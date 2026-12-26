@@ -362,6 +362,11 @@ function Choices({
   const [stay, setStay] = useState(false);
   // The base address the person typed: undefined keeps the one the project has, an empty text takes it away.
   const [typedBase, setTypedBase] = useState<string>();
+  // The same rule as the server's: a wrong address is said at once, under the field.
+  const baseWrong =
+    typedBase !== undefined &&
+    typedBase !== "" &&
+    !addExtensionSchema.shape.baseAddress.safeParse(typedBase).success;
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
   const asked = {
@@ -371,7 +376,8 @@ function Choices({
     ...(tables === undefined ? {} : { tables }),
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
-    ...(typedBase === undefined ? {} : { baseAddress: typedBase }),
+    // A wrong one is not sent: the preview keeps the last it could read while it is corrected.
+    ...(typedBase === undefined || baseWrong ? {} : { baseAddress: typedBase }),
   };
   // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
   const body = useDeferredValue(asked);
@@ -416,13 +422,9 @@ function Choices({
   const here = steps[index]!.id;
   const last = index === steps.length - 1;
   const baseAddress = typedBase ?? shown?.baseAddress ?? "";
-  // The same rule as the server's: a wrong address is said at once, under the field.
-  const baseWrong =
-    typedBase !== undefined &&
-    typedBase !== "" &&
-    !addExtensionSchema.shape.baseAddress.safeParse(typedBase).success;
   const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined && !baseWrong);
   const ready =
+    !baseWrong &&
     // With no application, the preview shown is that of the last one picked.
     apps.length > 0 &&
     shown !== undefined &&

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
 import {
   CONTROLLER_FILE,
   extensionCalls,
@@ -122,6 +122,8 @@ type Shown = { head: string; read: ReadShown };
  */
 @Injectable()
 export class ProjectExtensionsService {
+  private readonly logger = new Logger(ProjectExtensionsService.name);
+
   constructor(
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
@@ -249,7 +251,12 @@ export class ProjectExtensionsService {
           // A warning, not a refusal: an executor that cannot search leaves the preview without it.
           await this.projectRoutes(projectId, body.branch, locked.apps, (path) =>
             this.read(projectId, body.branch, path),
-          ).catch(() => []),
+          ).catch((error: unknown) => {
+            this.logger.warn(
+              `The routes of ${projectId} not read: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            return [];
+          }),
         )
       : [];
     return {
