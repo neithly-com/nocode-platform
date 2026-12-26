@@ -111,6 +111,7 @@ export type InstallInput = {
    * the new version drops stays declared for them. Undefined when it could not be told: it stays.
    */
   eventUsers?: (constant: string) => readonly string[] | undefined;
+  /**
    * Whether the project uses a package anywhere but in its extensions: then its version is the
    * project's to choose. Unknown means it does. The other extensions are read from the project.
    */
