@@ -37,7 +37,7 @@ Write a key, and put the words in one file per language:
 
 ## In the editor
 
-`neithly-studio extension init <folder> --id <owner/name>` writes an example that passes `check`: a
+`neithly-studio extension init <folder> --id <owner/name>` (its model `screens`) writes an example that passes `check`: a
 screen, the document it edits, `locales/en.json` and `fr.json` with the same keys, and
 `screens/screen.schema.json` (kept out of the plans: it is for your editor). Start from it.
 

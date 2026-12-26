@@ -1,6 +1,6 @@
 # Le SDK d'extension
 
-Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts` est obligatoire ; chaque contribution est dans un fichier reconnu à la fin de son nom, et exportée par défaut.
+Ce avec quoi on écrit une extension : `@neithly-com/sdk`, sous licence MIT (`@repo/extension-sdk` est le même, sous le nom qu'il a dans un projet). Seul `extension.ts` est obligatoire ; chaque contribution est dans un fichier reconnu à la fin de son nom, et exportée par défaut.
 
 ## Contributions
 
@@ -52,22 +52,22 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 
 > Une extension qui s'en sert demande `"engines": { "neithly-studio": ">=2026.12.26" }` dans `extension.json` : un Neithly Studio plus ancien ne les a pas.
 
-| Fonction                                          | Importée de                 | Pareil que                                                                              |
-| ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
-| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                           |
-| `node(nom, options, handler)`                     | `@repo/extension-sdk`       | `defineNode`                                                                            |
-| `signIn(nom, handler)`                            | `@repo/extension-sdk`       | `defineProvider({ kind: "auth" })` : qui appelle, ou `null`                             |
-| `hook.beforeRequest`, `.personCreated`            | `@repo/extension-sdk`       | `defineHook` sur `api.request@1`, `api.person-created@1`                                |
-| `hook.nestModule(module)`                         | `@repo/extension-sdk`       | `defineHook` sur `nestjs.imports@1`                                                     |
-| `check(nom, handler)`                             | `@repo/extension-sdk`       | `defineCheck` : le handler dit chaque défaut avec `problem(fichier, message, chemin?)`  |
-| `field(nom, schéma)`                              | `@repo/extension-sdk`       | Un champ d'un nœud, et son nom                                                          |
-| `table(nom, colonnes)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                           |
-| `secret(colonne)`                                 | `@repo/extension-sdk/table` | `privateColumn`                                                                         |
-| `toggle(nom)`, `choice(nom, [...])`               | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                     |
-| `text(nom)`, `number(nom)`, `generated(nom)`      | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
+| Fonction                                          | Importée de              | Pareil que                                                                              |
+| ------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@neithly-com/sdk`       | `defineRoute`                                                                           |
+| `node(nom, options, handler)`                     | `@neithly-com/sdk`       | `defineNode`                                                                            |
+| `signIn(nom, handler)`                            | `@neithly-com/sdk`       | `defineProvider({ kind: "auth" })` : qui appelle, ou `null`                             |
+| `hook.beforeRequest`, `.personCreated`            | `@neithly-com/sdk`       | `defineHook` sur `api.request@1`, `api.person-created@1`                                |
+| `hook.nestModule(module)`                         | `@neithly-com/sdk`       | `defineHook` sur `nestjs.imports@1`                                                     |
+| `check(nom, handler)`                             | `@neithly-com/sdk`       | `defineCheck` : le handler dit chaque défaut avec `problem(fichier, message, chemin?)`  |
+| `field(nom, schéma)`                              | `@neithly-com/sdk`       | Un champ d'un nœud, et son nom                                                          |
+| `table(nom, colonnes)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                           |
+| `secret(colonne)`                                 | `@neithly-com/sdk/table` | `privateColumn`                                                                         |
+| `toggle(nom)`, `choice(nom, [...])`               | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                     |
+| `text(nom)`, `number(nom)`, `generated(nom)`      | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
 
 ```ts
-import { error, route } from "@repo/extension-sdk";
+import { error, route } from "@neithly-com/sdk";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -101,7 +101,7 @@ export default route.get(
 `signIn` dit comment les gens se connectent. Son nom est montré à qui installe l'extension, et le plan le garde en minuscules, `email-and-password` :
 
 ```ts
-import { signIn } from "@repo/extension-sdk";
+import { signIn } from "@neithly-com/sdk";
 
 export default signIn("Email and password", async ({ request, settings, db }) => {
   // L'utilisateur sous la forme { id, roles? }, ou null si la requête n'est pas pour cette connexion.
@@ -135,11 +135,11 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 
 ## Tester
 
-| Fonction, dans `@repo/extension-sdk/testing` | Appelle                                     |
-| -------------------------------------------- | ------------------------------------------- |
-| `callRoute(route, request, context)`         | Une route, avec ses contrôles, sans serveur |
-| `authenticate(provider, headers, context)`   | Un fournisseur : qui appelle                |
-| `callHook(hook, request, context)`           | Une prise sur `api.request@1`               |
-| `testExtension(extension, options)`          | Les routes d'une extension entière          |
+| Fonction, dans `@neithly-com/sdk/testing`  | Appelle                                     |
+| ------------------------------------------ | ------------------------------------------- |
+| `callRoute(route, request, context)`       | Une route, avec ses contrôles, sans serveur |
+| `authenticate(provider, headers, context)` | Un fournisseur : qui appelle                |
+| `callHook(hook, request, context)`         | Une prise sur `api.request@1`               |
+| `testExtension(extension, options)`        | Les routes d'une extension entière          |
 
 Le README du paquet, `packages/extension-sdk/README.md`, contient les exemples.
