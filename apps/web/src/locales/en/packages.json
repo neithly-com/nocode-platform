@@ -20,7 +20,9 @@
       "askedCatalog": "Not in the lockfile yet. Asked by the catalog of pnpm-workspace.yaml: {{range}}",
       "workspace": "Package of this repository ({{range}})",
       "unknown": "Version not resolved: {{range}}"
-    }
+    },
+    "installing": "Installing…",
+    "removing": "Removing…"
   },
   "page": {
     "reading": "Reading the package…",
@@ -95,7 +97,13 @@
       "allowScripts": "Allow its install script",
       "doneNotInstalled": "Added to your changes: commit them when you choose. It could not be installed for the editor yet.",
       "nothing": "Nothing to change: the package is already as asked.",
-      "cancel": "Cancel this change"
+      "cancel": "Cancel this change",
+      "tag": "installing",
+      "adding": "Adding to {{where}}…",
+      "updating": "Updating in {{where}}…",
+      "removing": "Removing…",
+      "slow": "Still going: a large package or a slow network. You can leave this page, the change goes on.",
+      "retry": "Try again"
     },
     "usedIn_one": "Used in {{count}} file",
     "usedIn_other": "Used in {{count}} files",

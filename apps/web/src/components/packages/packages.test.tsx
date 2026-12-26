@@ -696,3 +696,57 @@ it("says the package is in the changes, committed by no one, and gives the chang
   await screen.getByRole("button", { name: "Annuler ce changement" }).click();
   await expect.poll(() => discarded).toEqual(["package.json"]);
 });
+
+it("shows a package being added: ring and tag on its page, a row in the list, until it is done", async () => {
+  sent.length = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  onTestFinished(() => release());
+  worker.use(
+    http.post(`*/projects/${PROJECT}/packages`, async () => {
+      await held;
+      return HttpResponse.json({ drafts: [{ path: "package.json" }], installed: true });
+    }),
+  );
+  const screen = await render(
+    withClient(
+      <>
+        <InstalledBlock projectId={PROJECT} branch="main" chosen={undefined} onChoose={() => {}} />
+        <PackagePage
+          projectId={PROJECT}
+          branch="main"
+          choice={{ name: "necord" }}
+          installed={[{ target: "apps/bot", dependencies: [] }]}
+          blocked={undefined}
+          onClose={() => {}}
+        />
+      </>,
+    ),
+  );
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  // The button says what it does and cannot be pressed again; the page and the list both say it.
+  await expect.element(screen.getByRole("button", { name: "Ajout dans apps/bot…" })).toBeDisabled();
+  await expect.element(screen.getByText("installation en cours")).toBeVisible();
+  const row = screen.getByRole("region", { name: "apps/bot" });
+  await expect.element(row.getByText("necord")).toBeVisible();
+  await expect.element(row.getByText("Installation…")).toBeVisible();
+  release();
+  await expect.element(screen.getByText(/Ajouté à vos changements/)).toBeVisible();
+  await expect.element(screen.getByText("installation en cours")).not.toBeInTheDocument();
+});
+
+it("offers to try again when the change failed, and sends the same request", async () => {
+  sent.length = 0;
+  worker.use(
+    http.post(`*/projects/${PROJECT}/packages`, async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json({ message: "down" }, { status: 503 });
+    }),
+  );
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  await expect.element(screen.getByText(/La modification a échoué/)).toBeVisible();
+  await screen.getByRole("button", { name: "Réessayer" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toEqual(sent[0]);
+});

@@ -22,6 +22,7 @@ import type { InstalledTarget } from "#src/components/packages/use-installed";
 import { PackageVersionDetail } from "#src/components/packages/version-detail";
 import { githubRepository, Readme } from "#src/components/readme";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { BusyBar, Spinner, useLasted } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { PageTabs } from "#src/components/ui/page-tabs";
@@ -112,6 +113,8 @@ export function PackagePage({
   // An alias stands on the version the lockfile resolved: its range is `catalog:` or `npm:...`.
   const standsOn = here === undefined ? undefined : aliased ? here.version : versionOf(here.range);
   const sameVersion = standsOn !== undefined && standsOn === data?.version;
+  const slow = useLasted(running);
+  const action = change.variables?.data.action;
   const discard = useDiscardDraft();
   // The drafts the change wrote: the list of the editor and the packages panel read them again.
   const refreshed = () => {
@@ -207,6 +210,12 @@ export function PackagePage({
                       {data.version}
                     </span>
                   </span>
+                  {running && (
+                    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-status-waiting/10 px-2 align-middle text-xs leading-5 font-medium text-status-waiting">
+                      <Spinner className="size-3" />
+                      {t("page.install.tag")}
+                    </span>
+                  )}
                 </h2>
                 {data.description && <p className="text-sm">{data.description}</p>}
                 {data.deprecated && (
@@ -424,22 +433,33 @@ export function PackagePage({
                       disabled={running || (sameVersion && !(admin && allow))}
                       onClick={() => ask("update", data.version)}
                     >
-                      {sameVersion && !(admin && allow)
-                        ? t("page.install.sameVersion")
-                        : t("page.install.update", { where: chosen })}
+                      {running && action === "update" && <Spinner />}
+                      {running && action === "update"
+                        ? t("page.install.updating", { where: chosen })
+                        : sameVersion && !(admin && allow)
+                          ? t("page.install.sameVersion")
+                          : t("page.install.update", { where: chosen })}
                     </Button>
                     <Button variant="outline" disabled={running} onClick={() => ask("remove")}>
-                      {t("page.install.remove")}
+                      {running && action === "remove" && <Spinner />}
+                      {running && action === "remove"
+                        ? t("page.install.removing")
+                        : t("page.install.remove")}
                     </Button>
                   </>
                 ) : (
                   <Button disabled={running} onClick={() => ask("add", data.version)}>
-                    {t("page.install.add", { where: chosen })}
+                    {running && <Spinner />}
+                    {running
+                      ? t("page.install.adding", { where: chosen })
+                      : t("page.install.add", { where: chosen })}
                   </Button>
                 )}
                 <p role="status" className="text-sm text-muted-foreground">
                   {running
-                    ? t("page.install.running")
+                    ? slow
+                      ? t("page.install.slow")
+                      : t("page.install.running")
                     : change.isError
                       ? `${t("page.install.failed")} ${repositoryRefusal(change.error)}`
                       : change.isSuccess
@@ -450,6 +470,15 @@ export function PackagePage({
                             : t("page.install.doneNotInstalled")
                         : ""}
                 </p>
+                {change.isError && change.variables && (
+                  <Button
+                    variant="outline"
+                    onClick={() => change.mutate(change.variables, { onSettled: refreshed })}
+                  >
+                    {t("page.install.retry")}
+                  </Button>
+                )}
+                {running && <BusyBar className="basis-full" />}
                 {change.isSuccess && change.data.drafts[0] && (
                   <Button
                     variant="ghost"

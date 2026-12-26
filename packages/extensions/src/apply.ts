@@ -22,6 +22,7 @@ import {
 import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
+import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
@@ -66,7 +67,7 @@ export type Change = { path: string; content: string | null };
 export type TargetApp = { folder: string; kind: string };
 
 /** The files of the runtime package of the tool, by their path in it. */
-export type SdkFiles = readonly { path: string; content: string }[];
+export type SdkFiles = readonly RuntimeFile[];
 
 export type InstallInput = {
   extension: Extension;
@@ -353,9 +354,13 @@ function writeRegistries(
   sdkFiles: SdkFiles,
   problems: string[],
 ) {
-  for (const file of sdkFiles) {
+  const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
+  for (const file of projectRuntime(sdkFiles, { database })) {
     const path = `${SDK_FOLDER}/${file.path}`;
-    if (!sameFile(path, changes.get(path), file.content)) changes.set(path, file.content);
+    const now = changes.get(path);
+    if (file.content === null) {
+      if (now !== undefined) changes.set(path, null);
+    } else if (!sameFile(path, now, file.content)) changes.set(path, file.content);
   }
   for (const folder of apps) {
     const { files, problem } = SOCKETS[LOCKED_KIND]!(lock, folder, (path) => changes.get(path));

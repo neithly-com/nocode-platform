@@ -4,7 +4,7 @@
 import "./styles.css";
 import { type Message, messageText } from "@repo/extensions/messages";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import {
@@ -1970,6 +1970,35 @@ describe("the marketplace", () => {
         ref: "v1.3.0",
       },
     ]);
+  });
+
+  it("shows an extension being installed on its page and on its card, and offers to try again", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    onTestFinished(() => release());
+    let fail = true;
+    worker.use(
+      http.get("*/marketplace/:key/docs", () =>
+        HttpResponse.json({ readme: "Basic Auth.", language: "fr", changelog: null }),
+      ),
+      http.post("*/extensions", async () => {
+        if (fail) return HttpResponse.json({ message: "down" }, { status: 503 });
+        await held;
+        return HttpResponse.json(basicAuth);
+      }),
+    );
+    const screen = await renderApp("/extensions/neithly-com--basic-auth");
+    await screen.getByRole("button", { name: "Installer la 1.1.0" }).click();
+    // A failure keeps the button, which now says it tries again.
+    await expect.element(screen.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    fail = false;
+    await screen.getByRole("button", { name: "Réessayer" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Installation de 1.1.0…" }))
+      .toBeDisabled();
+    // The same install is said wherever the extension is shown.
+    await expect.element(screen.getByText("Installation…", { exact: true })).toBeVisible();
+    release();
   });
 
   it("finds an extension by its words and by who stands behind it", async () => {

@@ -45,6 +45,9 @@ const NOT_COPIED = [
   "*.md",
   "package.json",
   "tsconfig.json",
+  // The types of its author's editor: several extensions compile together in a project, and each
+  // would say its own settings (ADR 0096).
+  "neithly.d.ts",
 ];
 
 /** The values each plan setting takes: a boolean both, a choice each of its options. */
