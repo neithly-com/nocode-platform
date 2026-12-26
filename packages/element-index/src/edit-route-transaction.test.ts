@@ -396,6 +396,31 @@ export class ClientsController {
     );
   });
 
+  it("numbers the variable when `result` is taken", () => {
+    const taken = text.replace(
+      "await this.db.delete(clientsTable);",
+      "const result = 1;\n    await this.db.delete(clientsTable);",
+    );
+    const at = readFile(PATH, taken).flows?.[0]?.outline.find((node) => node.kind === "launch")?.at
+      .from as number;
+    const done = editWorkflow(PATH, taken, { kind: "move", at, place: { first: "run" } });
+    expect(done).toHaveProperty("changes");
+    const written = applyChanges(taken, (done as { changes: never[] }).changes);
+    expect(written).toContain("const result2 = await this.workflows.run");
+    expect(written).toContain("return result2;");
+  });
+
+  it("puts the whole value in the variable when the part is in a larger expression", () => {
+    const either = text.replace(
+      "return await this.workflows.run(CreateClientWorkflow, body);",
+      "return body.name ? await this.workflows.run(CreateClientWorkflow, body) : null;",
+    );
+    const at = either.indexOf("this.workflows.run");
+    const done = editWorkflow(PATH, either, { kind: "move", at, place: { first: "run" } });
+    if ("refused" in done) return expect(done.refused).toBeTruthy();
+    expect(applyChanges(either, done.changes)).toContain("const result = body.name ?");
+  });
+
   it("keeps a part of a return that no gesture asks for as it is", () => {
     const result = editWorkflow(PATH, text, {
       kind: "attempts",

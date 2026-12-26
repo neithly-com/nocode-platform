@@ -95,6 +95,8 @@ export function callerless(workflows: readonly IndexedWorkflow[]): Problem[] {
  */
 export function inRouteTransactions(path: string, source: Source): Problem[] {
   const problems: Problem[] = [];
+  // A run in a transaction in a transaction is one mistake, said once.
+  const flagged = new Set<number>();
   const calls = findAll(source.top, (node) => node.name === "CallExpression");
   for (const call of calls) {
     const callee = calleeOf(call);
@@ -110,10 +112,12 @@ export function inRouteTransactions(path: string, source: Source): Problem[] {
     for (const inner of findAll(fn.body, (node) => node.name === "CallExpression")) {
       const target = calleeOf(inner);
       if (
+        !flagged.has(inner.from) &&
         target?.name === "MemberExpression" &&
         source.of(target.lastChild as SyntaxNode) === "run" &&
         thisMember(target.firstChild, source) === "workflows"
       ) {
+        flagged.add(inner.from);
         problems.push({
           severity: "error",
           code: "launch-in-transaction",
@@ -127,7 +131,7 @@ export function inRouteTransactions(path: string, source: Source): Problem[] {
       problems.push({
         severity: "warning",
         code: "http-in-transaction",
-        ...said("problem.httpInBlock", { step: name ? source.of(name) : "The route" }),
+        ...said("problem.httpInBlock", { step: name ? source.of(name) : "route" }),
         path,
         at: source.at(call),
       });
