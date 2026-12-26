@@ -41,7 +41,9 @@ export type RouteReturns =
       /** 200 by default, 201 for a route that makes something. */
       status?: 200 | 201 | 202;
     }
-  | { none: string };
+  | { none: string }
+  /** A navigation of the browser: the handler writes the redirect itself (`@Res()`). */
+  | { redirect: string };
 
 export interface RouteOptions {
   access?: RouteAccess;
@@ -69,6 +71,7 @@ function accessOf(access: RouteAccess | undefined) {
 
 /** The status, the shape and the OpenAPI of the answer of a route. */
 function answerOf(returns: RouteReturns, defaultStatus: 200 | 201) {
+  if ("redirect" in returns) return [ApiResponse({ status: 302, description: returns.redirect })];
   if ("none" in returns) {
     return [HttpCode(204), ApiNoContentResponse({ description: returns.none })];
   }

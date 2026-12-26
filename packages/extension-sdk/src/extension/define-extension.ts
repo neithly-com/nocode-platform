@@ -11,7 +11,7 @@ export const target =
     context.target === kind;
 
 export type ExtensionDefinition<D extends Record<string, SettingDefinition>> = {
-  /** `owner/name`, the owner of its GitHub repository. */
+  /** `owner/name`: the owner of its GitHub repository at the first publication, then fixed for good. */
   id: string;
   name: string;
   version: string;

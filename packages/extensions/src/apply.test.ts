@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   appRegistry,
   catalogOf,
+  type Change,
   type InstallInput,
   LOCK_FILE,
   OLD_LOCK_FILE,
@@ -440,6 +441,158 @@ describe("installing a module", () => {
     expect(install(pinned).warnings).toEqual([
       "@node-rs/argon2: the project's ^2.0.0 is kept, the extension asks ^2.0.2",
     ]);
+  });
+
+  describe("the packages an update asks for (#1958)", () => {
+    const asking = (range: string) => ({
+      ...plan(true),
+      operations: plan(true).operations.map((each) =>
+        each.op === "dependency" ? { ...each, catalog: { "@node-rs/argon2": range } } : each,
+      ),
+    });
+    const installed = () => applied(PROJECT, install(PROJECT).changes);
+    const update = (project: Record<string, string>, more: Partial<InstallInput> = {}) =>
+      install(project, {
+        extension: { ...basicAuth, version: "2.0.0" },
+        plan: asking("^3.0.0"),
+        baseFile: (path) =>
+          path.startsWith("plans/") ? JSON.stringify(plan(true)) : EXTENSION_FILES[path],
+        usedInProject: () => false,
+        ...more,
+      });
+    const rangeAfter = (project: Record<string, string>, result: { changes: Change[] }) =>
+      catalogOf(applied(project, result.changes)["pnpm-workspace.yaml"]!).get("@node-rs/argon2");
+
+    it("raises a package only the extension uses, in place in the catalog", () => {
+      const project = installed();
+      const result = update(project);
+      expect(result.problems).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(rangeAfter(project, result)).toBe("^3.0.0");
+      const lines = applied(project, result.changes)["pnpm-workspace.yaml"]!.split("\n");
+      expect(lines.filter((line) => line.includes("argon2"))).toHaveLength(1);
+      expect(lines).toHaveLength(project["pnpm-workspace.yaml"]!.split("\n").length);
+    });
+
+    const refusal =
+      "@node-rs/argon2: the project uses ^2.0.2 and Basic Auth needs ^3.0.0, another major version: change the project's version first";
+
+    it("refuses another major when the project uses the package, or when that is not known", () => {
+      expect(update(installed(), { usedInProject: () => true }).problems).toEqual([refusal]);
+      expect(install(installed(), { plan: asking("^3.0.0") }).problems).toEqual([refusal]);
+    });
+
+    it("refuses another major at a first install too, unless nothing uses what the catalog has", () => {
+      const older = {
+        ...PROJECT,
+        "pnpm-workspace.yaml": `${PROJECT["pnpm-workspace.yaml"]}  "@node-rs/argon2": ^1.0.0\n`,
+      };
+      expect(install(older, { usedInProject: () => true }).problems).toEqual([
+        "@node-rs/argon2: the project uses ^1.0.0 and Basic Auth needs ^2.0.2, another major version: change the project's version first",
+      ]);
+      // What the removal of an extension leaves in the catalog does not stop the next one.
+      const left = install(older, { usedInProject: () => false });
+      expect([left.problems, left.warnings]).toEqual([[], []]);
+      expect(rangeAfter(older, left)).toBe("^2.0.2");
+    });
+
+    it("keeps a version of the same major the project uses, and says so", () => {
+      const project = installed();
+      const result = update(project, { plan: asking("^2.1.0"), usedInProject: () => true });
+      expect(result.problems).toEqual([]);
+      expect(result.warnings).toEqual([
+        "@node-rs/argon2: the project's ^2.0.2 is kept, the extension asks ^2.1.0",
+      ]);
+      expect(rangeAfter(project, result)).toBe("^2.0.2");
+    });
+
+    it("never touches a range the person changed, even when only the extension uses it", () => {
+      const project = installed();
+      project["pnpm-workspace.yaml"] = project["pnpm-workspace.yaml"]!.replace("^2.0.2", "^2.4.0");
+      expect(update(project).problems).toEqual([refusal.replace("^2.0.2", "^2.4.0")]);
+    });
+
+    it("refuses while another extension still asks for the old major, not when both move together", () => {
+      const project = installed();
+      const lock = readLock(project[LOCK_FILE]);
+      lock.extensions["acme--hash"] = {
+        ...lock.extensions["neithly-com--basic-auth"]!,
+        id: "acme/hash",
+        tables: [],
+        nodes: [],
+        routes: [],
+        apps: [],
+      };
+      project[LOCK_FILE] = JSON.stringify(lock);
+      project["packages/acme--hash/package.json"] = JSON.stringify({
+        dependencies: { "@node-rs/argon2": "catalog:" },
+      });
+      expect(update(project).problems).toEqual([refusal]);
+      const together = new Map([["acme--hash", { "@node-rs/argon2": "^3.0.0" }]]);
+      const both = update(project, { together });
+      expect(both.problems).toEqual([]);
+      expect(rangeAfter(project, both)).toBe("^3.0.0");
+    });
+  });
+
+  it("follows in the lock a table the author renamed, and keeps the name a person gave (#1959)", () => {
+    const table = (name: string) =>
+      `export const users = defineTable(\n  snakeCase.table("${name}", {\n    id: uuid().primaryKey(),\n  }),\n);\n`;
+    const old = { ...EXTENSION_FILES, "src/users.table.ts": table("basic_auth_users") };
+    const next = { ...EXTENSION_FILES, "src/users.table.ts": table("basic_auth_people") };
+    const from = (files: Record<string, string>) => (path: string) => files[path];
+    const newer = plan(true);
+    const update = (project: Record<string, string>) => {
+      const result = install(project, {
+        extension: { ...basicAuth, version: "1.1.0" },
+        plan: {
+          ...newer,
+          operations: newer.operations.map((each) =>
+            each.op === "table" ? { ...each, name: "basic_auth_people" } : each,
+          ),
+        },
+        extensionFile: from(next),
+        baseFile: from(old),
+      });
+      expect(result.problems).toEqual([]);
+      const lock = readLock(applied(project, result.changes)[LOCK_FILE]);
+      return [result.tables[0]?.name, lock.extensions["neithly-com--basic-auth"]?.tables[0]?.name];
+    };
+    const first = applied(PROJECT, install(PROJECT, { extensionFile: from(old) }).changes);
+    expect(update(first)).toEqual(["basic_auth_people", "basic_auth_people"]);
+
+    // Another change of the person in the file is merged with the new name.
+    const file = "packages/neithly-com--basic-auth/src/users.table.ts";
+    const touched = { ...first, [file]: `${first[file]}// mine\n` };
+    expect(update(touched)).toEqual(["basic_auth_people", "basic_auth_people"]);
+
+    const named = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile: from(old),
+        renames: { basic_auth_users: { name: "members" } },
+      }).changes,
+    );
+    expect(update(named)).toEqual(["members", "members"]);
+  });
+
+  it("says a setting that changes in an application the person did not choose (#1960)", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const project = {
+      ...once,
+      "apps/admin/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/admin/src/app.module.ts": APP_MODULE,
+      "apps/admin/.env.example": "",
+    };
+    const off = { plan: plan(false), settings: { registration: false } };
+    const admin = { folder: "admin", kind: "nestjs" };
+    const api = { folder: "api", kind: "nestjs" };
+    expect(install(project, { ...off, apps: [admin] }).warnings).toEqual([
+      "The setting registration goes from true to false in apps/api too: an extension has the same settings in the whole project",
+    ]);
+    // Chosen with the other, or with the same setting: nothing to say.
+    expect(install(project, { ...off, apps: [api, admin] }).warnings).toEqual([]);
+    expect(install(project, { apps: [admin] }).warnings).toEqual([]);
   });
 });
 
