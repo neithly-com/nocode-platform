@@ -146,6 +146,68 @@ describe("a workflow of the project called by an extension", () => {
     expect(await t.allRuns()).toEqual([]);
   });
 
+  it("refuses a workflow that runs one at a time: its turn would end before the commit", async () => {
+    const workflow = defineWorkflow({
+      slug: "serial",
+      trigger: { type: "http" },
+      input: z.object({}),
+      oneAtATime: true,
+      run: async () => 1,
+    });
+    const engine = await engineWith(workflow);
+
+    await expect(
+      t.db.transaction((tx) => engine.callWorkflow("serial", {}, { tx })),
+    ).rejects.toThrow("one at a time");
+
+    const { rows } = await t.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from wf.turns`,
+    );
+    expect(rows[0]?.n).toBe(0);
+  });
+
+  it("undoes the writes of a step that failed half way, even when the extension catches the error", async () => {
+    const workflow = defineWorkflow({
+      slug: "half",
+      trigger: { type: "http" },
+      input: z.object({}),
+      run: async (ctx) => {
+        await ctx.step("one", async () => recordEffect(ctx.db, "half-way"));
+        await ctx.step("two", async () => {
+          throw new Error("boom");
+        });
+      },
+    });
+    const engine = await engineWith(workflow);
+
+    await t.db.transaction(async (tx) => {
+      await recordEffect(tx, "extension");
+      await engine.callWorkflow("half", {}, { tx }).catch(() => undefined);
+    });
+
+    expect(await t.effectsOf("extension")).toHaveLength(1);
+    expect(await t.effectsOf("half-way")).toHaveLength(0);
+  });
+
+  it("counts a call that failed, though its transaction rolled back", async () => {
+    const engine = await engineWith(
+      newPerson(async () => {
+        throw new WorkflowError(409, "Already known");
+      }),
+    );
+
+    await t.db
+      .transaction((tx) =>
+        engine.callWorkflow("new-person", { email: "g@x.io", name: "G" }, { tx }),
+      )
+      .catch(() => undefined);
+
+    const { rows } = await t.db.execute<{ refused: number }>(
+      sql`select coalesce(sum(refused), 0)::int as refused from wf.sync_counts where slug = 'new-person'`,
+    );
+    expect(rows[0]?.refused).toBe(1);
+  });
+
   describe("what a workflow of the project may not do while the extension waits", () => {
     const calling = (slug: string, run: (ctx: WorkflowContext) => Promise<unknown>) =>
       defineWorkflow({ slug, trigger: { type: "http" }, input: z.object({}), run });

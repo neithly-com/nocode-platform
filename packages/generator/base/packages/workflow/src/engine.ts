@@ -605,15 +605,21 @@ export function createEngine(options: EngineOptions): Engine {
             ...(scope === undefined ? {} : { scope }),
           });
     },
-    callWorkflow: async (slug, input, { tx, onRun }) =>
-      runSync(
-        syncDeps,
-        registry.latest(slug) as WorkflowDefinition<never>,
-        input,
-        onRun,
-        undefined,
-        { tx, exact: true },
-      ),
+    callWorkflow: async (slug, input, { tx, onRun }) => {
+      const workflow = registry.latest(slug) as WorkflowDefinition<never>;
+      // The turn is released when the call returns, before the caller's transaction commits: it
+      // would guarantee nothing, and it writes its value (taken from the input) in `wf.turns`.
+      if (workflow.oneAtATime !== undefined && workflow.oneAtATime !== false) {
+        throw new Error(
+          `The workflow ${slug} runs one at a time: an extension cannot call it in its transaction`,
+        );
+      }
+      // A savepoint around the whole call: a step outside a `transaction` block that fails half
+      // way leaves nothing, even if the extension catches the error and commits its own work.
+      return tx.transaction((inner) =>
+        runSync(syncDeps, workflow, input, onRun, undefined, { tx: inner, exact: true }),
+      );
+    },
     countStopped: (slug, status, message) =>
       countStoppedCall(syncDeps, slug, problemOfAnswer(status, message)),
     dispatchOnce: () => dispatcher.dispatchOnce(),
