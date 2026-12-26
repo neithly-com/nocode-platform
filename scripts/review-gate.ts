@@ -139,15 +139,22 @@ async function all<T>(path: string) {
   }
 }
 
+/** What the repository said of a login, kept for the run: the same few people review every pull request. */
+const permissions = new Map<string, string>();
+
 /** Those who can push to the repository. A login GitHub does not know is trusted with nothing. */
 async function trustedAmong(repository: string, logins: ReadonlySet<string>) {
   const trusted = new Set<string>();
   for (const login of logins) {
     if (login === REVIEW_BOT) trusted.add(login);
     else if (!login.endsWith("[bot]")) {
-      const { permission } = await github<{ permission: string }>(
-        `repos/${repository}/collaborators/${login}/permission`,
-      );
+      let permission = permissions.get(login);
+      if (permission === undefined) {
+        ({ permission } = await github<{ permission: string }>(
+          `repos/${repository}/collaborators/${login}/permission`,
+        ));
+        permissions.set(login, permission);
+      }
       if (permission === "admin" || permission === "write") trusted.add(login);
     }
   }
@@ -208,15 +215,20 @@ async function main() {
     );
     for (const { object } of branches) await report(repository, pull, object.sha);
   } else {
-    // A push to dev: the open pull requests that have no status, which makes up for a missed event.
-    // One read of the status each: a dev that takes ten merges an hour read every review of every
-    // pull request ten times over, and used up the quota of the token for all the other runs.
+    // A push to dev: every open pull request, which makes up for a missed event, except those whose
+    // status already refuses: a refusal blocks and is never stale in the dangerous way, and the next
+    // review of the pull request, or the run of the queue, settles it. Reading every review of every
+    // pull request after each of ten merges an hour used up the quota of the token (#2031); the
+    // approvals are kept in sight, a review taken back whose event was missed must still turn a
+    // success into a refusal.
     for (const pull of await all<PullRequest>(`repos/${repository}/pulls?state=open&base=dev`)) {
       try {
-        const { statuses } = await github<{ statuses: { context: string }[] }>(
+        const { statuses } = await github<{ statuses: { context: string; state: string }[] }>(
           `repos/${repository}/commits/${pull.head.sha}/status?per_page=100`,
         );
-        if (statuses.some((status) => status.context === CONTEXT)) continue;
+        if (statuses.some((status) => status.context === CONTEXT && status.state === "failure")) {
+          continue;
+        }
         await report(repository, pull);
       } catch (error) {
         // The others are still read; the run ends in error.

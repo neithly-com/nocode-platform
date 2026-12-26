@@ -50,6 +50,8 @@ export function bodyFor(event: SignEvent, source: string | undefined) {
 
 type PullRequest = {
   number: number;
+  state?: string;
+  base?: { ref: string };
   head: { sha: string; repo: { full_name: string } | null };
 };
 
@@ -104,8 +106,10 @@ async function adminsAmong(token: string, repository: string, logins: ReadonlySe
 }
 
 async function sign(read: string, write: string, repository: string, pull: PullRequest) {
-  // A fork gets no signature: its branch is not the owner's.
+  // A fork gets no signature: its branch is not the owner's. Nor a pull request that is closed or
+  // aimed elsewhere than `dev`, which the list of the open ones never held and one read may.
   if (pull.head.repo?.full_name !== repository) return;
+  if (pull.state !== undefined && (pull.state !== "open" || pull.base?.ref !== "dev")) return;
   const commit = pull.head.sha;
   const reviews = await all<FullReview>(read, `repos/${repository}/pulls/${pull.number}/reviews`);
   const authors = new Set(
