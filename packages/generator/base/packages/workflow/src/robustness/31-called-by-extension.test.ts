@@ -7,7 +7,7 @@ import { WorkflowError } from "../errors";
 import { defineWorkflow, type WorkflowDefinition } from "../registry";
 import { step, stepAwareDb, transaction } from "../steps";
 import { recordEffect, testEvent } from "../testing/fixtures";
-import { useHarness } from "../testing/harness";
+import { useHarness, waitUntil } from "../testing/harness";
 
 // An extension runs a workflow of the project in its own transaction and waits for the answer:
 // the row of the workflow and what the extension writes commit together, or not at all.
@@ -189,6 +189,37 @@ describe("a workflow of the project called by an extension", () => {
     expect(await t.effectsOf("half-way")).toHaveLength(0);
   });
 
+  it("does not hang when as many sign-ups as the pool has connections run at once", async () => {
+    // The pool of the tests has 10 connections, and each caller holds one for its transaction: a
+    // call that asked the pool for another one (its counters) would wait for a caller that waits
+    // for it (#1966).
+    const engine = await engineWith();
+    const callers = 12;
+    const gate = Promise.withResolvers<void>();
+    let inside = 0;
+
+    const all = Promise.all(
+      Array.from({ length: callers }, (_, n) =>
+        t.db.transaction(async (tx) => {
+          inside += 1;
+          if (inside >= 10) {
+            gate.resolve();
+          }
+          // Every connection of the pool is held before any call starts.
+          await gate.promise;
+          return engine.callWorkflow("new-person", { email: `p${n}@x.io`, name: "P" }, { tx });
+        }),
+      ),
+    );
+
+    const outcome = await Promise.race([
+      all.then(() => "done"),
+      new Promise((resolve) => setTimeout(resolve, 8000, "hung")),
+    ]);
+
+    expect(outcome).toBe("done");
+  });
+
   it("counts a call that failed, though its transaction rolled back", async () => {
     const engine = await engineWith(
       newPerson(async () => {
@@ -202,10 +233,13 @@ describe("a workflow of the project called by an extension", () => {
       )
       .catch(() => undefined);
 
-    const { rows } = await t.db.execute<{ refused: number }>(
-      sql`select coalesce(sum(refused), 0)::int as refused from wf.sync_counts where slug = 'new-person'`,
-    );
-    expect(rows[0]?.refused).toBe(1);
+    // Written once the pool has a connection to spare, so a moment after the call (#1966).
+    await waitUntil("the refusal to be counted", async () => {
+      const { rows } = await t.db.execute<{ refused: number }>(
+        sql`select coalesce(sum(refused), 0)::int as refused from wf.sync_counts where slug = 'new-person'`,
+      );
+      return rows[0]?.refused === 1;
+    });
   });
 
   describe("what a workflow of the project may not do while the extension waits", () => {

@@ -97,6 +97,7 @@
       "allowScripts": "Allow its install script",
       "doneNotInstalled": "Added to your changes: commit them when you choose. It could not be installed for the editor yet.",
       "nothing": "Nothing to change: the package is already as asked.",
+      "restored": "Back as committed: nothing is left to commit.",
       "cancel": "Cancel this change",
       "tag": "installing",
       "adding": "Adding to {{where}}…",

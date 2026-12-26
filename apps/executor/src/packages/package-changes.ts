@@ -1,4 +1,5 @@
 import { buildDecisions } from "@repo/schemas/builds";
+import { parse as parseYaml } from "yaml";
 
 import { InvalidRequest, repoPath } from "#src/names";
 import { packageName, packageVersion } from "#src/packages/package-rules";
@@ -33,6 +34,79 @@ export type PackagesChange = {
   dev: boolean;
   allowScripts: string[];
 };
+
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+] as const;
+
+/** The value with its object keys sorted, so that two texts of one document compare equal. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .toSorted(([x], [y]) => x.localeCompare(y))
+        .map(([key, item]) => [key, canonical(item)]),
+    );
+  }
+  return value;
+}
+
+function objectOf(text: string, parse: (text: string) => unknown) {
+  try {
+    const parsed = parse(text);
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether two texts of a package.json are the same manifest: every field, scripts and the rest
+ * included, so that a hand edit is never taken for a change that came back. Only a dependency field
+ * with nothing in it is read as missing (pnpm leaves `"dependencies": {}` once the last package is
+ * removed). Text that is not a JSON object is never the same.
+ */
+export function sameManifest(a: string, b: string) {
+  const [left, right] = [objectOf(a, JSON.parse), objectOf(b, JSON.parse)];
+  if (left === undefined || right === undefined) return false;
+  const bare = (manifest: Record<string, unknown>) => {
+    const kept = { ...manifest };
+    for (const field of DEPENDENCY_FIELDS) {
+      const value = kept[field];
+      if (value !== null && typeof value === "object" && Object.keys(value).length === 0) {
+        delete kept[field];
+      }
+    }
+    return JSON.stringify(canonical(kept));
+  };
+  return bare(left) === bare(right);
+}
+
+/**
+ * Whether two texts of a pnpm-workspace.yaml are the same, apart from what the tool writes for the
+ * packages (the decisions on install scripts, which pnpm drops once a package is gone). A missing
+ * file is an empty one.
+ */
+export function sameWorkspace(a: string | null, b: string | null) {
+  const read = (text: string | null) => {
+    if (text === null || text.trim() === "") return {};
+    const found = objectOf(text, (source) => parseYaml(source) as unknown);
+    if (found === undefined) return undefined;
+    const kept = { ...found };
+    delete kept.permissions;
+    delete kept.allowBuilds;
+    return kept;
+  };
+  const [left, right] = [read(a), read(b)];
+  if (left === undefined || right === undefined) return false;
+  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+}
 
 export function packagesChange(input: PackagesInput): PackagesChange {
   const target = input.target === "." ? "." : repoPath(input.target);

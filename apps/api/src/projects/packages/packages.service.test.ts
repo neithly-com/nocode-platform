@@ -25,9 +25,11 @@ function setup({ protectedBranch = false } = {}) {
       return files.map((file) => ({ path: file.path })) as never[];
     },
   );
+  const discardPackageDrafts = vi.fn(async () => {});
   const drafts = {
     packageDrafts: vi.fn(async () => held),
     savePackageFiles,
+    discardPackageDrafts,
   } as unknown as DraftsService;
   const repositories = { existing: vi.fn(async () => ({})) } as unknown as RepositoryService;
   const branchCommits = {
@@ -41,7 +43,7 @@ function setup({ protectedBranch = false } = {}) {
     branchCommits,
     drafts,
   );
-  return { service, executor, saved, held, savePackageFiles };
+  return { service, executor, saved, held, savePackageFiles, discardPackageDrafts };
 }
 
 /** A project whose workspace has its branch main. */
@@ -94,8 +96,39 @@ describe("PackagesService", () => {
     expect(await service.change("p", body, { admin: false })).toEqual({
       drafts: [],
       installed: true,
+      restored: false,
     });
     expect(savePackageFiles).not.toHaveBeenCalled();
+  });
+
+  it("gives the drafts up when the change brings the files back to the branch's (#2036)", async () => {
+    const { service, executor, held, savePackageFiles, discardPackageDrafts } = setup();
+    await withMain(executor);
+    executor.packageFilesRestored = true;
+    for (const file of executor.packageFiles) held.push(file);
+
+    expect(await service.change("p", { ...body, action: "remove" }, { admin: false })).toEqual({
+      drafts: [],
+      installed: true,
+      restored: true,
+    });
+    expect(discardPackageDrafts).toHaveBeenCalledWith("p", "main");
+    expect(savePackageFiles).not.toHaveBeenCalled();
+  });
+
+  it("keeps a draft the change did not write, whatever the files say (#2036)", async () => {
+    const { service, executor, held, saved, discardPackageDrafts } = setup();
+    await withMain(executor);
+    executor.packageFilesRestored = true;
+    // Another change's manifest is still a draft: it is not among the files of this one.
+    held.push({ path: "package.json", content: '{"devDependencies":{"socle":"1.0.0"}}\n' });
+    executor.packageFiles = [{ path: "apps/bot/package.json", content: "{}\n" }];
+
+    const result = await service.change("p", { ...body, action: "remove" }, { admin: false });
+
+    expect(result.restored).toBe(false);
+    expect(discardPackageDrafts).not.toHaveBeenCalled();
+    expect(saved).toEqual([executor.packageFiles]);
   });
 
   it("lets an admin allow an install script", async () => {
