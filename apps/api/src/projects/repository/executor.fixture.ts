@@ -1296,6 +1296,13 @@ export class FakeExecutor implements Public<ExecutorClient> {
   /** The logos the tests have, by package name; a package not here has none. */
   readonly logos = new Map<string, string>();
 
+  /** The pictures of the collaborators the tests have, by `package/name`; one not here has none. */
+  readonly avatars = new Map<string, string>();
+
+  async packageAvatar(name: string, maintainer: string) {
+    return { avatar: this.avatars.get(`${name}/${maintainer}`) ?? null };
+  }
+
   async packageLogo(name: string) {
     return { logo: this.logos.get(name) ?? null };
   }
@@ -1322,10 +1329,11 @@ export class FakeExecutor implements Public<ExecutorClient> {
   }
 
   /** What `packageDownloads` answers the tests, by package name. */
-  readonly downloadsOfRegistry: Record<string, { day: string; downloads: number }[]> = {};
+  readonly downloadsOfRegistry: Record<string, { from: string; to: string; downloads: number }[]> =
+    {};
 
   async packageDownloads(name: string) {
-    return { days: this.downloadsOfRegistry[name] ?? null };
+    return { weeks: this.downloadsOfRegistry[name] ?? null };
   }
 
   async packageDetails(name: string) {

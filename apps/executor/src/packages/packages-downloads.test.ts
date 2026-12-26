@@ -1,31 +1,39 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { InvalidRequest } from "#src/names";
-import { PackagesService } from "#src/packages/packages.service";
+import { PackagesService, weeksOf } from "#src/packages/packages.service";
 
 const service = (registry = "https://registry.npmjs.org") =>
   new PackagesService({ NPM_REGISTRY: registry } as never);
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("the downloads of each day (docs/test-plan: npm packages)", () => {
-  it("reads the last month of the public service, one entry per day", async () => {
-    const fetched = vi.fn(async (_url: string) =>
-      Response.json({
-        downloads: [
-          { day: "2026-12-01", downloads: 10 },
-          { day: "2026-12-02", downloads: 12 },
-        ],
-      }),
-    );
+/** `count` days from 2026-12-01, each with its own number of downloads. */
+const days = (count: number, downloads = (index: number) => index + 1) =>
+  Array.from({ length: count }, (_, index) => ({
+    day: new Date(Date.UTC(2026, 11, 1 + index)).toISOString().slice(0, 10),
+    downloads: downloads(index),
+  }));
+
+describe("the downloads of each week (docs/test-plan: npm packages)", () => {
+  it("reads the last year of the public service, one entry per week", async () => {
+    const fetched = vi.fn(async (_url: string) => Response.json({ downloads: days(14) }));
     vi.stubGlobal("fetch", fetched);
     expect(await service().dailyDownloads("@nestjs/core")).toEqual([
-      { day: "2026-12-01", downloads: 10 },
-      { day: "2026-12-02", downloads: 12 },
+      { from: "2026-12-01", to: "2026-12-07", downloads: 28 },
+      { from: "2026-12-08", to: "2026-12-14", downloads: 77 },
     ]);
     expect(fetched.mock.calls[0]?.[0]).toBe(
-      "https://api.npmjs.org/downloads/range/last-month/@nestjs%2Fcore",
+      "https://api.npmjs.org/downloads/range/last-year/@nestjs%2Fcore",
     );
+  });
+
+  it("cuts the weeks from the latest day, keeps 52 of them, and leaves a part of a week out", () => {
+    const weeks = weeksOf(days(3 + 53 * 7, () => 1));
+    expect(weeks).toHaveLength(52);
+    // The last week ends on the last day npm counted.
+    expect(weeks.at(-1)).toEqual({ from: "2027-12-03", to: "2027-12-09", downloads: 7 });
+    expect(weeksOf(days(6))).toEqual([]);
   });
 
   it("says nothing instead of failing when npm does not answer or answers badly", async () => {
@@ -57,9 +65,7 @@ describe("the downloads of each day (docs/test-plan: npm packages)", () => {
   it("asks npm once an hour for a package, and not at all for a page opened again", async () => {
     vi.useFakeTimers();
     try {
-      const fetched = vi.fn(async (_url: string) =>
-        Response.json({ downloads: [{ day: "2026-12-01", downloads: 1 }] }),
-      );
+      const fetched = vi.fn(async (_url: string) => Response.json({ downloads: days(7) }));
       vi.stubGlobal("fetch", fetched);
       const instance = service();
       await instance.dailyDownloads("necord");
