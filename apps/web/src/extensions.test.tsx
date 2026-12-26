@@ -1274,6 +1274,46 @@ describe("adding a module to a project", () => {
       .toBeVisible();
   });
 
+  it("shows the base address of an installed extension and keeps it: an update does not change it (#1993)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: { registration: false, session: "token" },
+              tables: [],
+              routes: [],
+            },
+          ],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...preview,
+          installed: "1.0.0",
+          baseAddress: "/auth",
+          globalPrefix: "/api",
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog");
+    const field = dialog.getByRole("textbox", { name: "Adresse de base" });
+    await expect.element(field).toHaveValue("/auth");
+    await expect.element(field).toBeDisabled();
+    await expect
+      .element(dialog.getByText(/Conservée depuis l'ajout : une mise à jour ne la change pas/))
+      .toBeVisible();
+  });
+
   const withOneApplication = (kinds: Record<string, string>) => {
     const only = { ...read, applications: read.applications.slice(0, 1), kinds };
     worker.use(

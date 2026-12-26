@@ -6,3 +6,4 @@
 | B     | Opened at a line, it shows its code.                                                                                                                                                              | covered: `web/event-form.test.tsx` |
 | I     | A documentation written in code is shown as it is.                                                                                                                                                | covered: `web/event-form.test.tsx` |
 | E     | A schema that cannot be read field by field says so.                                                                                                                                              | covered: `web/event-form.test.tsx` |
+| N     | An event of an extension opens on its code, with no form.                                                                                                                                         | covered: `web/event-form.test.tsx` |

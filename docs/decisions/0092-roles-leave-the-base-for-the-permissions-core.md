@@ -1,6 +1,6 @@
 # 0092. The roles of an application leave the sign-in base for the Permissions core
 
-Date: 24 December 2026. Status: accepted, built (core, SDK, project check). Changes 0069 on one point: where the roles live.
+Date: 24 December 2026. Status: accepted, built (core, SDK, project check). Changes 0069 on one point: where the roles live. ADR 0100, being built, changes how a role points at a person.
 
 ## Context
 

@@ -11,6 +11,9 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
+  engineFile,
+  eventConstant,
+  eventName,
   type InstallInput,
   type InstallResult,
   importsPackage,
@@ -40,7 +43,7 @@ import {
 import { type Extension, extensionSchema } from "@repo/extensions/extension";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
-import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
@@ -498,7 +501,10 @@ export class ProjectExtensionsService {
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
-    const warnings = [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))];
+    const warnings = [
+      ...result.warnings,
+      ...(await this.callsLeft(projectId, body.branch, slug, lock.extensions[slug])),
+    ];
     return {
       neededBy,
       removes,
@@ -573,7 +579,12 @@ export class ProjectExtensionsService {
    * The code of the applications that still calls the module of `slug`: it stays after the
    * removal, and the branch no longer type checks.
    */
-  private async callsLeft(projectId: string, branch: string, slug: string) {
+  private async callsLeft(
+    projectId: string,
+    branch: string,
+    slug: string,
+    locked: LockedExtension | undefined,
+  ) {
     const lock = await this.lockOf(projectId, branch);
     const apps = lock.extensions[slug]?.apps ?? [];
     const lists = await Promise.all(
@@ -616,7 +627,18 @@ export class ProjectExtensionsService {
       ({ path, method, call }) =>
         `${path}${method === undefined ? "" : `, step ${method},`} still calls ${call}: it fails without the extension`,
     );
-    return searches.some((search) => search.timedOut || search.truncated)
+    const usersOf = await this.eventUsers(projectId, branch, slug, locked);
+    let unknown = false;
+    for (const { file } of locked?.events ?? []) {
+      const users = usersOf(eventConstant(slug, file));
+      unknown ||= users === undefined;
+      left.push(
+        ...(users ?? []).map((path) =>
+          messageText({ code: "stillUses", path, event: eventName(file) }),
+        ),
+      );
+    }
+    return unknown || searches.some((search) => search.timedOut || search.truncated)
       ? [...left, "some calls may not be listed: the search of the project was cut short"]
       : left;
   }
@@ -704,6 +726,51 @@ export class ProjectExtensionsService {
       }),
     );
     return (name: string) => found.get(name);
+  }
+
+  /**
+   * The files of the applications of an extension that name each event `plan` no longer has, by the
+   * constant they have for it (ADR 0097), drafts included. A search cut short, or that fails, tells
+   * nothing: the event is then kept.
+   */
+  private async eventUsers(
+    projectId: string,
+    branch: string,
+    slug: string,
+    before: Pick<LockedExtension, "apps" | "events"> | undefined,
+    plan?: Plan,
+  ) {
+    const sent = new Set(
+      (plan?.operations ?? []).flatMap((each) =>
+        each.op === "event" ? [eventName(each.file)] : [],
+      ),
+    );
+    const found = new Map<string, readonly string[]>();
+    await Promise.all(
+      (before?.events ?? []).map(async ({ file }) => {
+        if (sent.has(eventName(file))) return;
+        const constant = eventConstant(slug, file);
+        try {
+          const search = await this.drafts.search(projectId, {
+            branch,
+            query: constant,
+            caseSensitive: true,
+            wholeWord: true,
+            regex: false,
+          });
+          if (search.timedOut || search.truncated) return;
+          const users = search.files
+            .map((each) => each.path)
+            .filter((path) => before!.apps.some((app) => path.startsWith(`apps/${app}/`)))
+            // The list the tool writes, where the constant is made.
+            .filter((path) => !path.endsWith("/src/extensions.ts"));
+          found.set(constant, users.toSorted());
+        } catch {
+          // Nothing is told: it is kept.
+        }
+      }),
+    );
+    return (constant: string) => found.get(constant);
   }
 
   private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {
@@ -827,6 +894,7 @@ export class ProjectExtensionsService {
       const before = lock.extensions[step.key];
       const base = before ? await this.baseOf(stored, before) : undefined;
       if (before && !base) unread.push(`${stored.extension.name} ${before.version}`);
+      const eventUsers = await this.eventUsers(projectId, body.branch, step.key, before, stepPlan);
       installs.push({
         extension: stored.extension,
         plan: stepPlan,
@@ -838,6 +906,7 @@ export class ProjectExtensionsService {
         sdkFiles: sdkFiles(),
         ...(base ? { baseFile: (path: string) => base(path) } : {}),
         ...(here ? { renames: body.tables } : {}),
+        eventUsers,
         ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
         reason: step.reason,
       });
@@ -1181,6 +1250,8 @@ export class ProjectExtensionsService {
           "src/extensions.ts",
         ].map((file) => `apps/${folder}/${file}`),
       ),
+      // Whether the application has the engine the events of an extension go to.
+      ...[...folders].map(engineFile),
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

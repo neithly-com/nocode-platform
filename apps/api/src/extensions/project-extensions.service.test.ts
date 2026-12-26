@@ -89,6 +89,7 @@ function instance() {
   hashModule(join(dir, "hash"));
   hookModule(join(dir, "audit"), "audit", "Audit");
   hookModule(join(dir, "guard"), "guard", "Guard");
+  bellModule(join(dir, "bell"));
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
   relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
   officialModule(join(dir, "scope"), "scope");
@@ -177,6 +178,29 @@ function hashModule(folder: string) {
       operations: [
         { op: "files", paths: ["src/hash-text.node.ts"] },
         { op: "node", file: "src/hash-text.node.ts", category: "text" },
+      ],
+    }),
+  );
+}
+
+const eventFile = (name: string) =>
+  `import { event } from "@neithly-com/sdk";\nimport { z } from "zod";\n\nexport default event("${name}", { at: z.string() });\n`;
+
+/** A module that sends an event, `rung` (ADR 0097). */
+function bellModule(folder: string) {
+  relatedModule(folder, "bell", {
+    permissions: { events: ["rung"] },
+    engines: { "neithly-studio": ">=2026.12.27" },
+  });
+  writeFileSync(join(folder, "src/rung.event.ts"), eventFile("Rung"));
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: ["src/rung.event.ts"] },
+        { op: "event", file: "src/rung.event.ts", label: "Rung" },
       ],
     }),
   );
@@ -272,6 +296,10 @@ function github(downloads: string[] = [], down = false) {
       const root = join(into, "files");
       mkdirSync(join(root, "hello/src"), { recursive: true });
       writeFileSync(join(root, "hello/src/hello.route.ts"), "export default 0;\n");
+      // The one before: it sent `muted` too.
+      mkdirSync(join(root, "bell/src"), { recursive: true });
+      writeFileSync(join(root, "bell/src/rung.event.ts"), eventFile("Rung"));
+      writeFileSync(join(root, "bell/src/muted.event.ts"), eventFile("Muted"));
       relatedModule(join(root, "pay"), "pay", {}, "1.0.0", { stripe: "^14.0.0" });
       writeFileSync(join(into, "secret.txt"), "not for the project\n");
       return root;
@@ -336,10 +364,15 @@ function service(
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
   const formatted: string[] = [];
-  const searchIn = (files: Record<string, string>, { query }: { query: string }) => ({
+  const searchIn = (
+    files: Record<string, string>,
+    { query, wholeWord }: { query: string; wholeWord?: boolean },
+  ) => ({
     ...searched,
     files: Object.keys(files)
-      .filter((path) => files[path]!.includes(query))
+      .filter((path) =>
+        wholeWord ? new RegExp(`\\b${query}\\b`).test(files[path]!) : files[path]!.includes(query),
+      )
       .map((path) => ({
         path,
         lines: files[path]!.split("\n")
@@ -356,7 +389,7 @@ function service(
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    search: async (_: string, query: { query: string }) => {
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) => {
       if (searchDown) throw new ExecutorError(503, "executor_unavailable", "The search is down");
       return searchIn(project, query);
     },
@@ -410,7 +443,7 @@ function service(
       };
     },
     // The files of the branch, the drafts over them.
-    search: async (_: string, query: { query: string }) =>
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
       searchIn({ ...project, ...drafted }, query),
     saveMany: async (
       _: string,
@@ -460,7 +493,7 @@ function service(
         },
       } as unknown as BranchCommits,
       marketplace as unknown as MarketplaceService,
-      { TOOL_VERSION: "2026.12.24" },
+      { TOOL_VERSION: "2026.12.27" },
     ),
   };
 }
@@ -1277,5 +1310,93 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
       commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!,
     );
     expect(lock.extensions).toEqual({});
+  });
+});
+
+describe("an extension that sends events (ADR 0097)", () => {
+  const WITH_ENGINE: Record<string, string> = {
+    ...PROJECT,
+    "apps/api/src/workflows/workflows.module.ts":
+      "export class WorkflowsModule {\n  static forFeature({ events }) {}\n}\n",
+  };
+  const USER = "apps/api/src/ring/on-muted.workflow.ts";
+  const USES = "@Workflow({ trigger: { event: bellMutedEvent.name } })\n";
+  const add = { branch: "main", apps: ["api"], settings: {} };
+  const remove = { branch: "main", deleteTables: false, withDependants: false };
+
+  async function withBell() {
+    const { extensions, commits } = service(WITH_ENGINE);
+    await extensions.add("p", "alice--bell", add);
+    const project = { ...WITH_ENGINE };
+    for (const { path, content } of commits[0]!.changes) {
+      if (content !== null) project[path] = content;
+    }
+    return project;
+  }
+
+  /** The project where the version before went in, which sent `muted` too. */
+  async function withOldBell() {
+    const project = await withBell();
+    const lock = JSON.parse(project[LOCK_FILE]!);
+    const bell = lock.extensions["alice--bell"];
+    bell.version = "0.9.0";
+    bell.source.commit = "b".repeat(40);
+    bell.files.push("src/muted.event.ts");
+    bell.events.push({ file: "src/muted.event.ts", label: "Muted" });
+    project[LOCK_FILE] = JSON.stringify(lock);
+    // As the tool writes it, for the packages of the project.
+    project["packages/alice--bell/src/muted.event.ts"] = project[
+      "packages/alice--bell/src/rung.event.ts"
+    ]!.replace("Rung", "Muted");
+    return project;
+  }
+
+  it("goes in an application that has the engine, and says it needs it in one that has not", async () => {
+    const without = await service().extensions.preview("p", "alice--bell", add);
+    expect(without.problems).toEqual([expect.stringContaining("engine")]);
+    const project = await withBell();
+    expect(project["apps/api/src/extensions.ts"]).toContain(
+      'export const bellRungEvent = engineEvent("alice--bell.rung"',
+    );
+  });
+
+  it("keeps an event a new version no longer sends while a file uses it, a draft included", async () => {
+    const old = await withOldBell();
+    const kept = "packages/alice--bell/kept/muted.event.ts";
+    const used = service(old, { drafted: { [USER]: USES } });
+    expect((await used.extensions.preview("p", "alice--bell", add)).warnings).toEqual([
+      expect.stringContaining(USER),
+    ]);
+    await used.extensions.add("p", "alice--bell", add);
+    expect(used.commits[0]!.changes.map((change) => change.path)).toContain(kept);
+
+    // No file names it: it goes.
+    const free = service(old);
+    expect((await free.extensions.preview("p", "alice--bell", add)).warnings).toEqual([]);
+    await free.extensions.add("p", "alice--bell", add);
+    expect(free.commits[0]!.changes.map((change) => change.path)).not.toContain(kept);
+  });
+
+  it("keeps it too when the search was cut short: no one knows whether it is used", async () => {
+    const { extensions, commits } = service(await withOldBell(), { timedOut: true });
+    await extensions.add("p", "alice--bell", add);
+    expect(commits[0]!.changes.map((change) => change.path)).toContain(
+      "packages/alice--bell/kept/muted.event.ts",
+    );
+  });
+
+  it("names, before a removal, the files that still use its events", async () => {
+    const project = await withBell();
+    expect(
+      (await service(project).extensions.previewRemoval("p", "alice--bell", remove)).warnings,
+    ).toEqual([]);
+    project[USER] = USES.replace("Muted", "Rung");
+    const preview = await service(project).extensions.previewRemoval("p", "alice--bell", remove);
+    expect(preview.warnings).toEqual([
+      `${USER} still uses the event rung: it fails without the extension`,
+    ]);
+    expect(preview.said).toEqual([
+      expect.objectContaining({ message: { code: "stillUses", path: USER, event: "rung" } }),
+    ]);
   });
 });

@@ -4,25 +4,15 @@ import {
   Catch,
   Controller,
   type ExceptionFilter,
-  HttpCode,
   Inject,
   Param,
-  Post,
-  Put,
   Query,
   Req,
   Res,
-  SerializeOptions,
   StreamableFile,
   UseFilters,
 } from "@nestjs/common";
-import {
-  ApiConflictResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiProduces,
-  ApiTags,
-} from "@nestjs/swagger";
+import { ApiProduces, ApiTags } from "@nestjs/swagger";
 import { APP_KINDS } from "@repo/extensions";
 import { ExtensionStore } from "@repo/extensions/store";
 import {
@@ -278,16 +268,12 @@ export class ExtensionsController {
   }
 
   /** Adds a module to applications on a branch of its own, to merge from the editor. */
-  // The three routes below answer 201 but the document says 200: moving them to `Route` would
-  // change the document, so they keep their decorators until that is settled (#1842).
-  @Post("projects/:projectId/extensions/:extensionId")
-  @HttpCode(201)
-  @SerializeOptions({ schema: addedExtensionSchema })
-  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
-  @ApiNotFoundResponse({ description: "No such extension in the instance" })
-  @ApiConflictResponse({
-    description:
-      "It cannot be added as asked: the problems say why, or the branch is protected (branch_protected)",
+  @Route.post("projects/:projectId/extensions/:extensionId", {
+    returns: { schema: addedExtensionSchema, id: "AddedExtension", status: 200 },
+    errors: {
+      404: "No such extension in the instance",
+      409: "It cannot be added as asked: the problems say why, or the branch is protected (branch_protected)",
+    },
   })
   addProjectExtension(
     @Param({ schema: projectExtensionParams })
@@ -314,13 +300,11 @@ export class ExtensionsController {
    * Removes a module on a branch of its own, to merge from the editor: its tables kept, unless
    * `deleteTables` with its name typed again in `confirm`.
    */
-  @Post("projects/:projectId/extensions/:extensionId/removal")
-  @HttpCode(201)
-  @SerializeOptions({ schema: addedExtensionSchema })
-  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
-  @ApiConflictResponse({
-    description:
-      "It cannot be removed as asked: the problems say why, or the branch is protected (branch_protected)",
+  @Route.post("projects/:projectId/extensions/:extensionId/removal", {
+    returns: { schema: addedExtensionSchema, id: "AddedExtension", status: 200 },
+    errors: {
+      409: "It cannot be removed as asked: the problems say why, or the branch is protected (branch_protected)",
+    },
   })
   removeProjectExtension(
     @Param({ schema: projectExtensionParams })
@@ -335,13 +319,11 @@ export class ExtensionsController {
    * Changes the path, access or rate limit of routes of a module, on a branch of its own to merge
    * from the editor: kept in `neithly-studio.extensions.json`, so its updates keep them.
    */
-  @Put("projects/:projectId/extensions/:extensionId/overrides")
-  @HttpCode(201)
-  @SerializeOptions({ schema: addedExtensionSchema })
-  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
-  @ApiConflictResponse({
-    description:
-      "A route it does not have, two routes on one path, or a protected branch (branch_protected)",
+  @Route.put("projects/:projectId/extensions/:extensionId/overrides", {
+    returns: { schema: addedExtensionSchema, id: "AddedExtension", status: 200 },
+    errors: {
+      409: "A route it does not have, two routes on one path, or a protected branch (branch_protected)",
+    },
   })
   setProjectExtensionOverrides(
     @Param({ schema: projectExtensionParams })

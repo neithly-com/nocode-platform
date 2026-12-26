@@ -65,7 +65,7 @@ export class ExtensionSimulationService {
       servesAdmin,
     );
     // The apps of Dev that serve it: the first that holds a simulator of this extension answers.
-    const { person, role, profiles } = body;
+    const { person, group, role, profiles } = body;
     for (const app of deployed) {
       const target = await app.target();
       const meta = await this.admin.meta(target);
@@ -75,7 +75,12 @@ export class ExtensionSimulationService {
         answer = await this.admin.simulate(
           target,
           body.extension,
-          { role, profiles, ...(person === undefined ? {} : { person }) },
+          {
+            role,
+            profiles,
+            ...(person === undefined ? {} : { person }),
+            ...(group === undefined ? {} : { group }),
+          },
           appAnswer,
         );
       } catch (error) {

@@ -562,7 +562,8 @@ function Choices({
                   className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
                   placeholder="/billing"
                   autoComplete="off"
-                  disabled={busy}
+                  // An update keeps the base address it was added with (mockup 06).
+                  disabled={busy || installed !== undefined}
                   value={baseAddress}
                   onChange={(event) => setTypedBase(event.target.value.trim())}
                 />
@@ -573,9 +574,11 @@ function Choices({
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  {shown?.globalPrefix != null
-                    ? t("add.baseHintPrefix", { prefix: shown.globalPrefix })
-                    : t("add.baseHint")}
+                  {installed !== undefined
+                    ? t("add.baseKept")
+                    : shown?.globalPrefix != null
+                      ? t("add.baseHintPrefix", { prefix: shown.globalPrefix })
+                      : t("add.baseHint")}
                 </p>
               )}
               {!baseWrong && shown !== undefined && shown.takenRoutes.length > 0 && (
