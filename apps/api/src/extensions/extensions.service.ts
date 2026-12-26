@@ -72,6 +72,7 @@ export class ExtensionRefused extends ConflictException {
       | "invalid_extension"
       | "kind_taken"
       | "links"
+      | "registry_unavailable"
       | "tool_too_old",
     message: string,
   ) {
@@ -333,7 +334,13 @@ export class ExtensionsService {
   ): Promise<
     | {
         ok: false;
-        problem: "invalid_extension" | "built_in" | "id_taken" | "kind_taken" | "tool_too_old";
+        problem:
+          | "invalid_extension"
+          | "built_in"
+          | "id_taken"
+          | "kind_taken"
+          | "registry_unavailable"
+          | "tool_too_old";
         message: string;
       }
     | { ok: true; extension: Extension; installed: InstalledExtension | undefined }
@@ -389,7 +396,7 @@ export class ExtensionsService {
     ) {
       return {
         ok: false,
-        problem: "invalid_extension",
+        problem: "registry_unavailable",
         message: "The registry does not answer now: try again in a moment",
       };
     }

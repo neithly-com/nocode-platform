@@ -580,7 +580,7 @@ describe("the extensions of the instance", () => {
       const first = install("alice/django", "down");
       await expect(
         first.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" }),
-      ).rejects.toMatchObject({ problem: "invalid_extension" });
+      ).rejects.toMatchObject({ problem: "registry_unavailable" });
       expect(first.store.find("alice--django")).toBeUndefined();
       const installed = temporary();
       const held = install("alice/django", {}, installed);
