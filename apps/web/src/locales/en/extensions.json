@@ -216,7 +216,8 @@
       "routes": "Routes",
       "env": "Variables",
       "packages": "Packages"
-    }
+    },
+    "updateTitle": "Update {{name}} from {{from}} to {{to}}"
   },
   "remove": {
     "open": "Remove from {{project}}",
@@ -328,7 +329,8 @@
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",
-      "dependencies": "Dependencies"
+      "dependencies": "Dependencies",
+      "settings": "Settings"
     },
     "noDocs": "The marketplace does not list it, so it has no documentation here: open its repository on the Source tab.",
     "bringsKind": "A type of application for “New application”.",
@@ -483,5 +485,85 @@
     "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",
     "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",
     "noRoute": "{{key}} has no route {{route}}."
+  },
+  "services": {
+    "title": "Services",
+    "name": {
+      "email": "E-mails",
+      "files": "Files",
+      "notify": "Notifications",
+      "ai": "AI model"
+    },
+    "does": {
+      "email": "Send an e-mail",
+      "files": "Keep a file and read it again",
+      "notify": "Tell a person something",
+      "ai": "Ask a model a question"
+    },
+    "allows": {
+      "email": "Send an e-mail from your address",
+      "files": "Keep a file and read it again",
+      "notify": "Tell a person something through your messaging service",
+      "ai": "Ask your model, at your expense"
+    },
+    "refused": {
+      "email": "Refused: its e-mails will not leave, and the error will point to this setting.",
+      "files": "Refused: it can neither keep nor read a file.",
+      "notify": "Refused: its messages will not leave, and the error will point to this setting.",
+      "ai": "Refused: its questions to the model will fail."
+    },
+    "nobody": {
+      "email": "No one sends the e-mails of this project. You can add {{name}} all the same, but what needs an e-mail will fail, with a message that points to this setting.",
+      "files": "No one keeps the files of this project. You can add {{name}} all the same, but what needs a file will fail, with a message that points to this setting.",
+      "notify": "No one sends the notifications of this project. You can add {{name}} all the same, but what needs to tell a person something will fail, with a message that points to this setting.",
+      "ai": "No AI model answers in this project. You can add {{name}} all the same, but what needs a model will fail, with a message that points to this setting."
+    },
+    "before": {
+      "email": "Version {{version}} sent no e-mail.",
+      "files": "Version {{version}} kept no file.",
+      "notify": "Version {{version}} sent no notification.",
+      "ai": "Version {{version}} did not use your AI model."
+    },
+    "intro": "What {{name}} may do with the services of the project.",
+    "introMany": "What {{names}} may do with the services of the project.",
+    "more_one": "{{name}} {{version}} asks for one more service",
+    "more_other": "{{name}} {{version}} asks for {{count}} more services",
+    "new": "New",
+    "by": "By {{name}}",
+    "byProject": "By the code of the project",
+    "byNobody": "No one answers",
+    "forExtension": "for {{name}}",
+    "allow": "{{name}}: {{service}}",
+    "answers": "{{service}}: who answers",
+    "nobodyChoice": "No one",
+    "projectChoice": "Code of the project",
+    "elsewhere": "{{name}} answers, but is not in {{apps}}: add it to this application, or choose who answers.",
+    "projectFile": "Your code answers: fill in {{file}}, added as a draft.",
+    "page": {
+      "intro": "What the extensions ask of the project. Choose once who answers: every extension goes through this choice.",
+      "branch": "Branch",
+      "service": "Service",
+      "who": "Who answers",
+      "askedBy": "Asked for by",
+      "refused": "Refused",
+      "loading": "Reading the services…",
+      "failed": "The services could not be read.",
+      "none": "No extension of {{branch}} asks for a service.",
+      "saved": "Written as drafts on {{branch}}: nothing is committed.",
+      "open": "Review in the editor",
+      "notSaved": "The choice was not written: {{reason}}",
+      "nobody": "No one answers: each call fails."
+    }
+  },
+  "settingsTab": {
+    "installedVersion": "This branch has version {{installed}}, and this tool has {{version}}: update it on the branch to change its applications and its settings.",
+    "absent": "{{name}} is not on {{branch}}: add it to an application to set it.",
+    "reading": "Reading the branch…",
+    "unread": "The extensions of the branch could not be read.",
+    "services": "Allowed services",
+    "kept": "To take it out of an application, remove it from the project, then add it to those that keep it.",
+    "apply": "Apply as drafts",
+    "applying": "Writing…",
+    "failed": "The settings were not applied: {{reason}}"
   }
 }

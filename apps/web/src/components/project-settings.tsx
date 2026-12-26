@@ -12,6 +12,7 @@ import {
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
+import { ProjectServices } from "#src/components/extensions/services/project-services";
 import { FormError } from "#src/components/form";
 import { ProjectBannerField, ProjectIconImageField } from "#src/components/project-image-field";
 import {
@@ -41,7 +42,7 @@ import { useCanWrite, useIsAdmin } from "#src/lib/rights";
 
 /**
  * The settings of a project, in tabs: « Général » (the project, its deletion),
- * « Dépôt » and « Mise à jour ». The tabs of the mockup with nothing behind them yet (Variables, IA,
+ * « Dépôt », « Services » and « Mise à jour ». The tabs of the mockup with nothing behind them yet (Variables, IA,
  * Journal) are left out.
  */
 export function ProjectSettings({
@@ -157,6 +158,11 @@ export function ProjectSettings({
       value: "repository",
       label: t("settings.tabs.repository"),
       content: <RepositorySection project={project} />,
+    },
+    {
+      value: "services",
+      label: t("settings.tabs.services"),
+      content: <ProjectServices project={project} />,
     },
     // The code the tool wrote in the project, brought up to date: a tab of its own (RG-4).
     {

@@ -19,6 +19,7 @@ export type ApplicationTab = (typeof APPLICATION_TABS)[number];
 export const EXTENSION_PAGE_TABS = [
   "docs",
   "brings",
+  "settings",
   "dependencies",
   "versions",
   "uses",
@@ -31,5 +32,5 @@ export const ADMIN_TABS = ["people", "activity"] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
-export const PROJECT_SETTINGS_TABS = ["general", "repository", "update"] as const;
+export const PROJECT_SETTINGS_TABS = ["general", "repository", "services", "update"] as const;
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];

@@ -1566,7 +1566,9 @@ describe("adding a module to a project", () => {
     const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    const dialog = screen.getByRole("dialog", {
+      name: "Mettre à jour Basic Auth de 0.9.0 à 1.0.0",
+    });
     // Picked already: its chip is in the field.
     await expect
       .element(dialog.getByRole("button", { name: "Retirer API principale" }))

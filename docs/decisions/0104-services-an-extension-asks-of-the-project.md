@@ -48,7 +48,9 @@ of the kind `service` (ADR 0076) does not help: whoever asks has to name the ext
   of who answers goes up to the extension: a call never succeeds when they failed.
   It goes without what was sent, which a log would keep: the texts of the input are redacted from its message.
 - **The project agrees to each service of each extension**, as it is added and when an update asks for one more.
-  `allows` keeps it in the lock file, and it may be taken back at any time. Without it, a call throws a 503 whose
+  `allows` keeps it in the lock file, and it may be taken back at any time. Confirming the add dialog,
+  where each new service starts allowed, is that agreement; an add made another way (MCP) says nothing of it and
+  the service waits. Without it, a call throws a 503 whose
   code is `service_not_allowed`, and `available` is false. The code of the project needs none.
 - **Each call says which extension makes it.** The tool writes it in the code it installs, as it does the start
   of the name of a table (ADR 0096): `const email = projectEmail.of("acme--stripe")`, where a person reads it. The

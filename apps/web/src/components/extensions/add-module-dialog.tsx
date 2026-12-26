@@ -31,6 +31,14 @@ import {
   useServerMessages,
 } from "#src/components/extensions/server-messages";
 import {
+  type AskedService,
+  NO_CHOICE,
+  type ServiceChoice,
+  type ServiceChoices,
+  servicesSent,
+  ServicesStep,
+} from "#src/components/extensions/services/services-step";
+import {
   DraftBranchField,
   NoDraftBranch,
   useDraftBranch,
@@ -188,14 +196,16 @@ type FormProps = {
   project: Project;
   busy: boolean;
   failure: string | undefined;
-  onAdd: (body: {
-    branch: string;
-    apps: string[];
-    settings: Settings;
-    tables?: Renames;
-    use?: Record<string, string>;
-    allowDeclared?: boolean;
-  }) => Promise<void>;
+  onAdd: (
+    body: {
+      branch: string;
+      apps: string[];
+      settings: Settings;
+      tables?: Renames;
+      use?: Record<string, string>;
+      allowDeclared?: boolean;
+    } & ServiceChoices,
+  ) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
 };
@@ -230,7 +240,17 @@ function AddForm(props: FormProps) {
     { query: { enabled: branch !== undefined, retry: false } },
   );
   const installed = there.data?.extensions.find((each) => each.slug === extension.id);
-  const title = <Title>{t("add.title", { name: extension.name, project: project.name })}</Title>;
+  const title = (
+    <Title>
+      {installed === undefined || installed.version === extension.version
+        ? t("add.title", { name: extension.name, project: project.name })
+        : t("add.updateTitle", {
+            name: extension.name,
+            from: installed.version,
+            to: extension.version,
+          })}
+    </Title>
+  );
   if (read.data === undefined || (repository.data === undefined && !repository.isError)) {
     return (
       <>
@@ -324,6 +344,9 @@ function Choices({
   // What the person gave to a capability that needs a choice, and an incompatibility passed (ADR 0091).
   const [use, setUse] = useState<Record<string, string>>({});
   const [allowDeclared, setAllowDeclared] = useState(false);
+  // The services asked for as the last preview said them, and what the person chose of them.
+  const [asks, setAsks] = useState<AskedService[]>([]);
+  const [choice, setChoice] = useState<ServiceChoice>(NO_CHOICE);
   // An update the person gives up when it drags others along (mockup 5): nothing is written.
   const [stay, setStay] = useState(false);
   // Only a first add takes names: an update keeps the ones the project's files have.
@@ -335,6 +358,7 @@ function Choices({
     ...(tables === undefined ? {} : { tables }),
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
+    ...servicesSent(asks, choice),
   };
   // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
   const body = useDeferredValue(asked);
@@ -360,6 +384,8 @@ function Choices({
   if (shown !== undefined && shown.renamable.length > 0 && shown.renamable !== known) {
     setKnown(shown.renamable);
   }
+  // Absent from an API older than this console, as the desktop's may be.
+  if (shown?.services !== undefined && shown.services !== asks) setAsks(shown.services);
   // A step is there only when it has something to ask: the settings, the tables, when the module has some to name
   // (a first add; an update keeps the names its files have).
   const steps = [
@@ -370,6 +396,7 @@ function Choices({
     ...(installed === undefined && known.length > 0
       ? [{ id: "tables", label: t("add.steps.tables") }]
       : []),
+    ...(asks.length > 0 ? [{ id: "services", label: t("services.title") }] : []),
     { id: "brings", label: t("add.steps.brings") },
   ];
   const [at, setAt] = useState(0);
@@ -450,6 +477,17 @@ function Choices({
             <TableNames tables={known} renames={renames} onRename={setRenames} />
             {shown !== undefined && <Problems preview={shown} extensionName={extension.name} />}
           </>
+        )}
+
+        {here === "services" && (
+          <ServicesStep
+            extension={extension}
+            installed={installed?.version}
+            asks={asks}
+            choice={choice}
+            onChoice={setChoice}
+            disabled={busy}
+          />
         )}
 
         {here === "brings" &&

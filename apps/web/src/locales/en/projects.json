@@ -204,7 +204,8 @@
       "general": "General",
       "repository": "Repository",
       "label": "Sections of the project settings",
-      "update": "Update"
+      "update": "Update",
+      "services": "Services"
     },
     "slug": "Identifier",
     "sections": {
