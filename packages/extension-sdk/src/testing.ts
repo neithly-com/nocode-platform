@@ -1,7 +1,9 @@
+import { RECEIVER, type Receiver } from "./event/emit";
 import { contextOf } from "./extension/installed";
 import { answerBefore } from "./hook/run-hooks";
 import type {
   AuthUser,
+  ExtensionEvent,
   ExtensionHook,
   ExtensionProvider,
   ExtensionRoute,
@@ -39,7 +41,22 @@ export type TestContext = {
   user?: AuthUser | null;
   /** The same limiter across calls, to see the rate limit at work. */
   limiter?: RateLimiter;
+  /** Filled with the events sent, in order: `const emitted: Emitted[] = []`. */
+  emitted?: Emitted[];
 };
+
+/** An event a test has seen sent: the one its file exports, and its content as its schema gives it. */
+export type Emitted = { event: ExtensionEvent; content: unknown };
+
+/** The services of a test, with what receives the events in place of the engine. */
+function servicesOf({ services, emitted }: Pick<TestContext, "services" | "emitted">) {
+  const receive: Receiver = (event, content) => {
+    // The engine refuses a content that is not the one the event says: a test sees it too.
+    const read: unknown = event.schema.parse(content);
+    emitted?.push({ event, content: read });
+  };
+  return Object.defineProperty({ ...services }, RECEIVER, { value: receive });
+}
 
 /** A provider that says `user` is who calls, whatever the request. */
 const signedIn = (user: AuthUser): ExtensionProvider => ({
@@ -79,7 +96,7 @@ export function callRoute(
       params: request.params ?? {},
     },
     [extension],
-    context.services ?? {},
+    servicesOf(context),
     context.limiter ?? new RateLimiter(),
     env,
   );
@@ -89,7 +106,7 @@ export function callRoute(
 export function callHook(
   hook: ExtensionHook,
   request: { method?: string; path: string } & Pick<TestRequest, "headers" | "ip">,
-  context: Pick<TestContext, "settings" | "env" | "services"> = {},
+  context: Pick<TestContext, "settings" | "env" | "services" | "emitted"> = {},
 ): Promise<RouteResult | undefined> {
   const env = context.env ?? {};
   return answerBefore(
@@ -107,7 +124,7 @@ export function callHook(
         hooks: [hook],
       },
     ],
-    context.services ?? {},
+    servicesOf(context),
     env,
   );
 }
@@ -116,7 +133,7 @@ export function callHook(
 export function authenticate(
   provider: ExtensionProvider,
   headers: Record<string, string | undefined>,
-  context: Pick<TestContext, "settings" | "env" | "services"> = {},
+  context: Pick<TestContext, "settings" | "env" | "services" | "emitted"> = {},
 ): Promise<AuthUser | null> {
   const env = context.env ?? {};
   const extension = {
@@ -128,7 +145,7 @@ export function authenticate(
   return userOf(
     { method: "GET", path: "/", headers, ip: "127.0.0.1" },
     [extension],
-    context.services ?? {},
+    servicesOf(context),
     env,
   );
 }

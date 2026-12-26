@@ -168,3 +168,30 @@ describe("building the plans of a module", () => {
     ]);
   });
 });
+
+describe("the events of an extension", () => {
+  const built = (text: string) => buildPlans({ id: "acme/stripe" }, { "src/paid.event.ts": text });
+  const PAID = `import { event } from "@neithly/sdk";
+import { z } from "zod";
+export default event("Payment received", { label: z.string() });
+`;
+
+  it("are in the plan with the text shown", () => {
+    const { plans, problems } = built(PAID);
+    expect(problems).toEqual([]);
+    expect(plans[0]!.plan.operations).toContainEqual({
+      op: "event",
+      file: "src/paid.event.ts",
+      label: "Payment received",
+    });
+  });
+
+  it("are said when they cannot be read, or lean on another file", () => {
+    expect(built(PAID.replace('"Payment received"', "TITLE")).problems).toEqual([
+      expect.stringMatching(/^src\/paid\.event\.ts: no export default event/),
+    ]);
+    expect(built(`import { money } from "./money";\n${PAID}`).problems).toEqual([
+      expect.stringMatching(/^src\/paid\.event\.ts: it imports \.\/money/),
+    ]);
+  });
+});

@@ -1,8 +1,10 @@
 /**
  * The names a workflow calls the nodes of an extension by (ADR 0068): `hash-password.node.ts` of
- * `neithly-com--basic-auth` is `BasicAuth.hashPassword`. The only place that makes them: the
+ * `neithly-com--basic-auth` is `BasicAuth.hashPassword`; and its events (ADR 0097). The only place that makes them: the
  * readers take them from the `src/extensions.ts` the tool writes.
  */
+
+import { eventName } from "./event-files";
 
 const camel = (text: string) =>
   text.replace(/[^A-Za-z0-9]+(.)?/g, (_, next: string | undefined) => (next ?? "").toUpperCase());
@@ -55,3 +57,7 @@ export function nodesObject(key: string) {
   const object = safe(name.charAt(0).toUpperCase() + name.slice(1));
   return TAKEN.has(object) ? `${object}Extension` : object;
 }
+
+/** What the code of an application calls an event of an extension: `stripePaymentReceivedEvent`. */
+export const eventConstant = (key: string, file: string) =>
+  safe(camel(`${key.split("--").at(-1)!}-${eventName(file)}-event`));

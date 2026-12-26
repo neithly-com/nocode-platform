@@ -1,5 +1,6 @@
 import { matchesGlob } from "node:path";
 
+import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
 import { withTablePrefix } from "./short-writing";
@@ -236,6 +237,14 @@ export function buildPlans(
       } else {
         operations.push({ op: "route", method: method as "GET", path, file });
       }
+    }
+    for (const file of of(".event.ts")) {
+      const label = eventLabel(files[file]!);
+      const problem = eventFileProblem(file, files[file]!);
+      if (label === undefined || label === "") {
+        problems.push(`${file}: no export default event("…", …), its text written as a string`);
+      } else operations.push({ op: "event", file, label });
+      if (problem !== undefined) problems.push(problem);
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {

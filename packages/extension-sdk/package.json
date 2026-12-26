@@ -9,7 +9,8 @@
     "./nestjs": "./src/nestjs/index.ts",
     "./table": "./src/table/index.ts",
     "./table-types": "./src/table/table-types.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./workflow": "./src/workflow/index.ts"
   },
   "scripts": {
     "build": "node build.ts",

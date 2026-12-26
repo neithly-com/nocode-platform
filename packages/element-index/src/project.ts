@@ -3,7 +3,7 @@ import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
 import { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
-import { placeOf, withoutExtension } from "./places";
+import { placeOf, placesOf, withoutExtension } from "./places";
 import { EXTENSIONS_FILE, readFile } from "./read-file";
 import { type KnownElement, resolveWorkflow } from "./resolve";
 import { rolesOf, ROLES_PATH } from "./roles";
@@ -192,7 +192,14 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   };
   // What only the project knows in an outline: events given by their definition, function slugs.
   const nodeFunctions = read.flatMap((file) => file.nodeFunctions ?? []);
+  const eventConstants = read.flatMap((file) => file.eventConstants ?? []);
   const known = found.map((element) => {
+    if (element.kind === "event" && element.extension !== undefined) {
+      const constants = eventConstants
+        .filter((each) => each.event === element.name)
+        .map(({ app, constant }) => ({ app, name: constant }));
+      return constants.length > 0 ? { ...element, constants } : element;
+    }
     if (element.kind !== "node") return element;
     const calledAs = nodeFunctions
       .filter((each) => each.extension === element.extension && each.node === element.slug)
@@ -225,9 +232,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
 
   // Triggers: `orderCreatedEvent.name` becomes the name of that event.
   const eventsByPlace = new Map(
-    events.flatMap((event) =>
-      event.declaredAs ? [[`${withoutExtension(event.path)}#${event.declaredAs}`, event]] : [],
-    ),
+    events.flatMap((event) => placesOf(event).map((place) => [place, event] as const)),
   );
   for (const workflow of workflows) {
     const { trigger } = workflow;
@@ -347,7 +352,7 @@ const placeOfElement = (element: { path: string; declaredAs?: string }) =>
  */
 export function withDrafts<Element extends KnownElement & { modules?: string[] }>(
   elements: readonly Element[],
-  /** Each draft of an element file or a module, read. */
+  /** Each draft of an element file, a module or a list of extensions, read. */
   drafts: readonly IndexedFile[],
   /** The files drafts delete. */
   deleted: readonly string[] = [],
@@ -387,20 +392,39 @@ export function withDrafts<Element extends KnownElement & { modules?: string[] }
     ];
     return modules.length > 0 ? { modules } : {};
   };
-  const kept = elements.filter((element) => !touched.has(element.path));
   // A node read again from its draft is called as on the branch: another file says it.
   const calledAs = new Map(elements.map((element) => [element.path, element.calledAs]));
+  // An event of an extension has a constant in each application that has it: as the draft of its
+  // list says, which adding the extension writes, or else as on the branch.
+  const onBranch = new Map(elements.map((element) => [element.path, element.constants]));
+  const written = drafts.flatMap((file) => file.eventConstants ?? []);
+  const withConstants = <Known extends KnownElement>(element: Known): Known => {
+    if (element.kind !== "event" || element.extension === undefined) return element;
+    const { constants: _was, ...rest } = element;
+    const constants = [
+      ...(onBranch.get(element.path) ?? []).filter(
+        ({ app }) => !touched.has(`apps/${app}/src/extensions.ts`),
+      ),
+      ...written
+        .filter((each) => each.event === element.name)
+        .map(({ app, constant }) => ({ app, name: constant })),
+    ];
+    return (constants.length > 0 ? { ...rest, constants } : rest) as Known;
+  };
+  const kept = elements.filter((element) => !touched.has(element.path)).map(withConstants);
   const read = drafts
     .flatMap((file) => file.elements)
     .map((element) => {
+      if (element.kind === "event") return withConstants(element);
       const names = element.kind === "node" ? calledAs.get(element.path) : undefined;
       return names ? { ...element, calledAs: [...names] } : element;
     });
   const found: readonly KnownElement[] = [...kept, ...read];
   const events = new Map(
     found.flatMap((element) => {
-      const place = placeOfElement(element);
-      return element.kind === "event" && place !== undefined ? [[place, element.name]] : [];
+      return element.kind === "event"
+        ? placesOf(element).map((place) => [place, element.name] as const)
+        : [];
     }),
   );
   return [
