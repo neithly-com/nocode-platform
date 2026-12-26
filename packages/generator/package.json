@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./starter-raw": "./src/starter-raw.ts",
-    "./monorepo": "./src/monorepo.ts"
+    "./starter-raw": "./src/starter-raw.ts"
   },
   "scripts": {
     "blocks": "node --import ./src/loader.ts src/cli.ts blocks",

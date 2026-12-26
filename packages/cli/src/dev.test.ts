@@ -104,6 +104,14 @@ describe("extension dev", () => {
     const missing = fakeInput(folder);
     await expect(startDev(missing.input)).rejects.toThrow(/requires ada\/other.*--with/);
 
+    // Two folders beside it with the id it requires: which one is told, not picked by chance.
+    for (const name of ["other", "other-copy"]) {
+      await initExtension(join(folder, "..", name), "ada/other", "nodes");
+    }
+    await expect(startDev(fakeInput(folder).input)).rejects.toThrow(/in two folders/);
+    await rm(join(folder, "..", "other-copy"), { recursive: true });
+    await rm(join(folder, "..", "other"), { recursive: true });
+
     const other = join(folder, "..", "other");
     await initExtension(other, "ada/other", "nodes");
     const { input, err } = fakeInput(folder);
@@ -112,6 +120,17 @@ describe("extension dev", () => {
     const lock = await readFile(join(dev!.project, "neithly-studio.extensions.json"), "utf8");
     expect(lock).toContain("ada--other");
     expect(lock).toContain("ada--my-extension");
+  });
+
+  it("says a bootstrap that fails, and tries it again the next time", async () => {
+    const folder = await extension();
+    const failing: Command = async (program, args) => args[0] !== "bootstrap";
+    const first = fakeInput(folder, { command: failing });
+    expect(await startDev(first.input)).toBeUndefined();
+    expect(first.err.join("")).toMatch(/pnpm bootstrap failed/);
+    const second = fakeInput(folder);
+    expect(await startDev(second.input)).toBeDefined();
+    expect(second.commands).toContain("pnpm bootstrap");
   });
 
   it("refuses an extension with tables, for now", async () => {

@@ -109,14 +109,22 @@ async function required(main: Loaded, given: readonly string[]): Promise<Loaded[
     }
   };
   const byId = new Map<string, string>();
+  const twice = new Set<string>();
   for (const folder of candidates.values()) {
     const id = await idOf(folder);
-    if (id !== undefined && folder !== main.folder) byId.set(id, folder);
+    if (id === undefined || folder === main.folder) continue;
+    if (byId.has(id)) twice.add(id);
+    byId.set(id, folder);
   }
   const visit = async (extension: Extension, from: string) => {
     for (const requirement of extension.requires ?? []) {
       if (!("extension" in requirement) || found.has(requirement.extension)) continue;
       const folder = byId.get(requirement.extension);
+      if (twice.has(requirement.extension)) {
+        throw new ExtensionError(
+          `${requirement.extension} is in two folders beside ${from}: give the one to use with --with <folder> and move the other`,
+        );
+      }
       if (folder === undefined) {
         throw new ExtensionError(
           `${from} requires ${requirement.extension}, which is not beside it: give its folder with --with <folder>`,
@@ -349,7 +357,9 @@ export async function startDev(input: DevInput): Promise<Dev | undefined> {
     return true;
   };
   if (!(await refresh())) return undefined;
-  if (first && !(await input.command("pnpm", ["bootstrap"], project))) {
+  // Bootstrap writes the .env of the API: where it is missing, an earlier run failed before it.
+  const bootstrapped = existsSync(join(project, "apps/api/.env"));
+  if (!bootstrapped && !(await input.command("pnpm", ["bootstrap"], project))) {
     input.err("✗ pnpm bootstrap failed in the test project\n");
     return undefined;
   }

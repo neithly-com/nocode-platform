@@ -20,7 +20,7 @@ export type { ProjectShape };
  * The files of a project with no part of its own yet: its core, its pieces and its applications
  * (ADR 0025). With no piece, the core alone: what an empty TypeScript repository needs.
  */
-export async function projectFiles(
+export function projectFiles(
   title: string,
   shape: ProjectShape,
   options?: BaseOptions,
