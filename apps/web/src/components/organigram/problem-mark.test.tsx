@@ -117,7 +117,7 @@ test("(#1955) a step that lacks required columns names each of them, unless the 
   await expect
     .element(
       page.getByRole("img", {
-        name: "Erreur : Colonnes obligatoires sans valeur : client, total_cents. Le tiroir les ajoute.",
+        name: "Erreur : Colonnes obligatoires sans valeur : client, total_cents. Ouvrez l'étape pour les remplir.",
       }),
     )
     .toBeVisible();
