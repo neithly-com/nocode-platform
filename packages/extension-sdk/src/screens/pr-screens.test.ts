@@ -2,11 +2,14 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { data, declarationOf } from "./data";
 import { compared } from "./fixtures/compare";
 import * as matrix from "./fixtures/ts/matrix";
 import * as named from "./fixtures/ts/named";
 import * as profiles from "./fixtures/ts/profiles";
 import * as scope from "./fixtures/ts/scope";
+import { boolean, integer, list, shape, string } from "./index";
+import { DOCUMENT } from "./refs";
 
 /**
  * The screens of the first extensions of permissions, written by hand in JSON (extensions PRs 23
@@ -61,5 +64,33 @@ describe("the screens of extensions PR 23 to 26, written in TypeScript", () => {
     // What the format of dev does not know yet: both forms lose it, until its own PR lands.
     expect(both.dropped).toEqual([".body[0].tabs[3].body[1].choose"]);
     expect(JSON.stringify(matrix.page.screen)).toContain('"choose"');
+  });
+
+  it("the document of Permissions: its first content, its size limit and its sharing", () => {
+    const place = data(
+      "permissions",
+      {
+        version: integer(),
+        adminBypass: boolean(),
+        defaultRole: string(),
+        tables: list(string()),
+        roles: list(shape({ id: string(), name: string(), system: boolean() })),
+      },
+      {
+        shared: true,
+        maxBytes: 100000,
+        initial: {
+          version: 1,
+          adminBypass: true,
+          defaultRole: "r_user",
+          roles: [
+            { id: "r_admin", name: "Admin", system: true },
+            { id: "r_user", name: "User" },
+          ],
+        },
+      },
+    );
+    const document = place[DOCUMENT];
+    expect(declarationOf(document)).toEqual(read("permissions.document.json"));
   });
 });
