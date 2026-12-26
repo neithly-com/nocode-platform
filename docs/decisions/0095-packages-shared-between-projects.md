@@ -55,7 +55,8 @@ ext4, in a container of the image's Node:
   before each install, with a race against the project's own commands, and a list of settings forced
   off. The view needs none of this: what the project writes is written by its own user.
 - **When the store does not serve, the project's own store does.** An install that resolves
-  (`--no-frozen-lockfile`, `--lockfile-only`), a lockfile that is not a plain file or is out of
+  (`--lockfile-only`; `--no-frozen-lockfile` is first tried frozen through the store, which refuses a
+  lockfile that is out of date, so the checks over drafts whose lockfile the preview wrote link from the store, #1924), a lockfile that is not a plain file or is out of
   date, a dependency from a file, a link or a URL that the store user cannot read, a package whose
   allowed install script must run (it is built in a folder the project cannot create in the
   store: tested, the script did not run), a failed link: the install is the project's, with its own

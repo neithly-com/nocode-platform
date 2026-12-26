@@ -36,8 +36,10 @@ export function columnRenames(path: string, before: string, after: string): Colu
     const { name } = table;
     if (name === undefined || now?.name !== name) return [];
     if (now.columns.length !== table.columns.length) return [];
-    // `snakeCase.table` writes the names itself, `pgTable` takes them as they are.
-    const snake = /\bsnakeCase\b/.test(before.slice(table.at.from, table.at.to).split("{")[0]!);
+    // `snakeCase.table` and the `table` of the SDK write the names themselves, `pgTable` takes them as they are.
+    const snake = /\bsnakeCase\b|(?<![.\w$])table\(/.test(
+      before.slice(table.at.from, table.at.to).split("{")[0]!,
+    );
     const named = (key: string) => (snake ? snakeCased(key) : key);
     return table.columns.flatMap((column, index) => {
       const next = now.columns[index]!;

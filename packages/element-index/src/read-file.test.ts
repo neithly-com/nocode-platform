@@ -625,6 +625,72 @@ export default defineNode({
     // Written otherwise than as a default export of defineNode: nothing to offer.
     expect(readFile(path, "export const node = 1;\n").elements).toEqual([]);
   });
+
+  it("reads a node written in short functions as the same one written with defineNode", () => {
+    const path = "packages/ada--auth/src/hash-password.node.ts";
+    const inputOf = (text: string) => {
+      const { elements, problems } = readFile(path, text);
+      expect(problems).toEqual([]);
+      return elements.map((element) => {
+        if (element.kind !== "node") throw new Error("Not a node");
+        const { at: _, schema, ...node } = element;
+        return { ...node, fields: schema?.fields.map(({ at: _at, ...field }) => field) };
+      });
+    };
+    const short = inputOf(`import { field, node } from "@repo/extension-sdk";
+import { z } from "zod";
+export default node(
+  "Hash a password",
+  {
+    description: "Gives the hash to keep.",
+    category: "auth",
+    icon: "key-round",
+    input: { password: field("Password", z.string().min(8)), rounds: field("Rounds", z.number().optional()) },
+  },
+  async ({ input }) => ({ hash: input.password }),
+);
+`);
+    const long = inputOf(`import { defineNode } from "@repo/extension-sdk";
+import { z } from "zod";
+export default defineNode({
+  name: "Hash a password",
+  description: "Gives the hash to keep.",
+  category: "auth",
+  icon: "key-round",
+  input: z.object({ password: z.string().min(8), rounds: z.number().optional() }),
+  fields: {
+    password: { label: { en: "Password", fr: "Password" } },
+    rounds: { label: { en: "Rounds", fr: "Rounds" } },
+  },
+  run: async ({ password }) => ({ hash: password }),
+});
+`);
+
+    expect(short).toEqual(long);
+    expect(short[0]!.fields).toHaveLength(2);
+  });
+
+  it("lists a short node that says no category under the name of its extension", () => {
+    const path = "packages/ada--basic-auth/src/hash.node.ts";
+    const text = `import { node } from "@repo/extension-sdk";
+export default node("Hash", { input: {} }, () => ({}));
+`;
+    expect(readFile(path, text).elements).toEqual([
+      expect.objectContaining({ extension: "ada--basic-auth", category: "basic-auth" }),
+    ]);
+    const long = text.replace(
+      'node("Hash", { input: {} }, () => ({}))',
+      "defineNode({ input: {} })",
+    );
+    expect(readFile(path, long).elements[0]).not.toHaveProperty("category");
+  });
+
+  it("does not take a function of the project called node for that of the SDK", () => {
+    const text = `import { node } from "./tree";
+export default node("Hash", { input: {} }, () => ({}));
+`;
+    expect(readFile("packages/ada--auth/src/hash.node.ts", text).elements).toEqual([]);
+  });
 });
 
 describe("indexProject", () => {

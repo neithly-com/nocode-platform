@@ -1,6 +1,6 @@
 # 0096. Writing an extension in short functions
 
-Date: 26 December 2026. Status: accepted (writing approved on 25 December 2026), built in part
+Date: 26 December 2026. Status: accepted (writing approved on 25 December 2026)
 (feature #1849). Completes 0051 and 0068.
 
 ## Context
@@ -53,6 +53,13 @@ flowchart LR
 
 - The runtime of a project loses `src/runtime.ts`, `src/nestjs.ts` and `src/openapi.ts` at the next
   change of its extensions: the tool removes them, since they would no longer compile.
-- The tool reads sources without running them: `build`, the install and the editor learn the new
-  calls apart (#1852). Until then only `define…()` can be published.
-- An extension in the new writing does not run on an older tool: its `engines` has to say so.
+- The tool reads sources without running them: `build`, the install and the editor read both
+  writings, and make the same plan of the same extension.
+- Two things change in a file as it enters a project: `table("users")` takes its whole name,
+  `basic_auth_users`, and `@neithly/sdk`, the name an author installs the SDK by, becomes
+  `@repo/extension-sdk`, the copy the project has. An alias of the package was rejected: the
+  applications bundle `@repo/*` only, and would look for the other name once running.
+- The lock says how to read the settings kept in a variable (`variables`, version 5 of the lock). An
+  extension in the older writing has none, and its lock does not change.
+- An extension in the new writing does not run on an older tool: its `engines` has to say so, which
+  `extension check` asks.

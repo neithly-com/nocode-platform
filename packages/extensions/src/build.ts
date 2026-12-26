@@ -1,6 +1,8 @@
 import { matchesGlob } from "node:path";
 
+import { slugOf } from "./extension";
 import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import { withTablePrefix } from "./short-writing";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -124,14 +126,35 @@ function ownKeys(text: string, call: string) {
     // Inside the parenthesis of the call, then the brace of its object.
     if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
     if (/^[([{]$/.test(token)) depth += 1;
-    if (depth === 0 && own !== "") break;
+    // Its object ends: what follows, the handler of a short function, says nothing of it.
+    if (depth <= 1 && own !== "") break;
   }
   return own;
 }
 
 /** The name of the table a `*.table.ts` declares: `snakeCase.table("basic_auth_users", …)`. */
 const tableName = (text: string) =>
-  /\b(?:pgTable|\.table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
+  /\b(?:pgTable|table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
+
+/**
+ * What `export default route.post("/orders", …)` says: its method and its path. No path when it is not
+ * written there: what its handler holds (`{ path: "/elsewhere" }`) is never taken for it.
+ */
+function shortRoute(text: string) {
+  const found =
+    /\bexport\s+default\s+route\s*\.\s*(get|post|put|patch|delete)\s*\(\s*(?:["'`]([^"'`]+)["'`])?/.exec(
+      text,
+    );
+  return found ? { method: found[1]!.toUpperCase(), path: found[2] } : undefined;
+}
+
+/** The category of a node: in `node("…", { … })` it may be left out, for that of the extension. */
+function categoryOf(text: string, slug: string) {
+  const short = /\bexport\s+default\s+node\s*\(/.exec(text)?.[0];
+  return short === undefined
+    ? given(text, "category")
+    : (given(ownKeys(text, short), "category") ?? slug);
+}
 
 /** A licence file at the root of a module, whatever its extension. */
 const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
@@ -145,6 +168,7 @@ export function buildPlans(
 ): { plans: BuiltPlan[]; problems: string[] } {
   const problems: string[] = [];
   const target = definition.targets?.[0] ?? "";
+  const slug = slugOf(definition.id);
   const sources = Object.keys(files)
     .filter(
       (path) => LICENCE.test(path) || !NOT_COPIED.some((pattern) => matchesGlob(path, pattern)),
@@ -167,7 +191,7 @@ export function buildPlans(
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
     for (const file of of(".table.ts")) {
-      const name = tableName(files[file]!);
+      const name = tableName(withTablePrefix(files[file]!, slug));
       if (name === undefined) problems.push(`${file}: no table name written as a string`);
       else operations.push({ op: "table", name, file });
     }
@@ -191,13 +215,15 @@ export function buildPlans(
       } else operations.push({ op: "provider", kind, name, file });
     }
     for (const file of of(".node.ts")) {
-      const category = given(files[file]!, "category");
+      const category = categoryOf(files[file]!, slug);
       if (category === undefined) problems.push(`${file}: its category is not written as a string`);
       else operations.push({ op: "node", file, category });
     }
     for (const file of of(".route.ts")) {
-      const method = given(files[file]!, "method");
-      const path = given(files[file]!, "path");
+      const { method, path } = shortRoute(files[file]!) ?? {
+        method: given(files[file]!, "method"),
+        path: given(files[file]!, "path"),
+      };
       if (method === undefined || path === undefined) {
         problems.push(`${file}: its method and its path are not written as strings`);
       } else {

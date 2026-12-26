@@ -39,7 +39,7 @@ if ($LASTEXITCODE -eq 0) {
 
 | How you run it  | Replace the last two lines (`docker pull` and `docker rm -f`) by |
 | --------------- | ---------------------------------------------------------------- |
-| Compose         | `docker compose pull && docker compose up -d`                    |
+| Compose         | `docker compose pull`, then `docker compose up -d`               |
 | `docker run`    | Keep them, then run the same `docker run` as at the start        |
 | Image you built | `git pull`, then `docker build -t neithly-studio .`              |
 
@@ -61,10 +61,7 @@ To add one to a tool started with `docker run`:
 ```bash
 docker network create neithly-studio-net
 docker network connect neithly-studio-net neithly-studio
-docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net \
-  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
-  -e UPDATER_SECRET=<a secret of 16 characters or more> \
-  --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
+docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups -e UPDATER_SECRET=<a secret of 16 characters or more> --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
 ```
 
 Then give the tool the same secret and the address of the updater, and make its container again with
@@ -88,7 +85,7 @@ An update stops the tool for a few minutes:
 
 > **The database is not restored by itself**: the new version may have changed it, and the backup is yours to use.
 
-A version that moves the repositories of the projects apart from their folders does it at its first start: a previous version put back over it does not find them until the backup is restored. The button does not update the updater: run `docker compose pull updater && docker compose up -d updater` from time to time.
+A version that moves the repositories of the projects apart from their folders does it at its first start: a previous version put back over it does not find them until the backup is restored. The button does not update the updater: run `docker compose pull updater`, then `docker compose up -d updater`, from time to time.
 
 ### Restore a backup of the button
 
@@ -99,14 +96,11 @@ folder that holds `backups`:
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
-  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null \
-    && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' \
-  && docker start neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null && find /data -mindepth 1 -delete && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data'
+docker start neithly-studio
 ```
 
-Put the name of your copy, twice. It is listed before anything is removed, which stops most damaged copies. If the second command fails, the tool stays stopped: do not start it on a volume half
+Put the name of your copy, twice. It is listed before anything is removed, which stops most damaged copies. If the second command fails, the tool stays stopped: do not run `docker start`, and do not start it on a volume half
 restored, run the command again, with another copy if need be. Without Compose, `backups` is the
 folder you gave the updater, such as `/srv/neithly-studio-backups`.
 
@@ -133,8 +127,7 @@ volume stays as it was, to go back to:
 ```bash
 docker stop nocode
 docker volume create neithly-studio-data
-docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to \
-  ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
+docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
 docker rm nocode
 ```
 
@@ -148,10 +141,7 @@ the new version is not healthy and the updater puts the previous one back. Give 
 the previous version running:
 
 ```bash
-docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
-  -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' \
-  -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' \
-  -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
+docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
 docker restart nocode
 ```
 
@@ -182,18 +172,14 @@ without what it can make again:
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar czf /backup/neithly-studio-data.tar.gz \
-  --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' \
-  --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
 docker start neithly-studio
 ```
 
 To restore it, on an empty volume, with the tool stopped:
 
 ```bash
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
 ```
 
 The backup holds your secrets: keep it where you would keep passwords. If you only copy the

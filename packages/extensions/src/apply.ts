@@ -24,6 +24,7 @@ import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
+import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
@@ -391,6 +392,20 @@ export function generatedBytes(extension: Extension, env: string) {
   return undefined;
 }
 
+/** The settings of the extension kept in a variable, by name, as the SDK reads them. */
+function variablesOf(extension: Extension): NonNullable<LockedExtension["variables"]> {
+  if (extension.kind !== "module") return {};
+  return Object.fromEntries(
+    Object.entries(extension.settings ?? {}).flatMap(([name, setting]) => {
+      if (!("env" in setting)) return [];
+      const { env, type } = setting;
+      const said =
+        setting.type === "secret" ? { length: setting.generate } : { default: setting.default };
+      return [[name, { env, type, ...said }]];
+    }),
+  );
+}
+
 /** What installing `input.extension` writes, or why it cannot. */
 export function planInstall(input: InstallInput): InstallResult {
   const { extension, plan, apps, settings } = input;
@@ -450,16 +465,21 @@ export function planInstall(input: InstallInput): InstallResult {
   const files: string[] = [];
   const merges: FileMerge[] = [];
   const shown: { original: string; file: string; content: string }[] = [];
-  const base = (path: string) => (previous ? input.baseFile?.(path) : undefined);
+  const inProject = (path: string, text: string | undefined) =>
+    text === undefined ? undefined : asInstalled(path, text, extension.slug);
+  const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
+  let short = false;
   for (const operation of plan.operations) {
     if (operation.op !== "files" || !forApps(operation.target, apps)) continue;
     for (const path of operation.paths) {
-      let theirs = input.extensionFile(path);
+      const given = input.extensionFile(path);
+      let theirs = inProject(path, given);
       if (theirs === undefined) {
         problems.push(`The extension lacks ${path}, which its plan copies`);
         continue;
       }
       files.push(path);
+      short ||= path.endsWith(".ts") && isShortWriting(given ?? "");
       const target = `${folder}/${path}`;
       const ours = input.projectFile(target);
       const ancestor = base(path);
@@ -702,6 +722,7 @@ export function planInstall(input: InstallInput): InstallResult {
       };
     }),
     ...(extension.secretColumns ? { secretColumns: extension.secretColumns } : {}),
+    ...(short && Object.keys(variables).length > 0 ? { variables: variablesOf(extension) } : {}),
     routes,
     providers: plan.operations.flatMap((each) =>
       each.op === "provider" ? [{ kind: each.kind, name: each.name, file: each.file }] : [],

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { tablePrefix } from "./short-writing";
+
 /**
  * The plan of an extension (ADR 0051): what installing it does to a project, for one combination
  * of its plan settings. A closed list of operations, each one the tool knows how to show, apply and
@@ -115,7 +117,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
  */
 export function problemsOfPlan(plan: Plan, slug: string): string[] {
   const problems: string[] = [];
-  const tablePrefix = `${slug.replaceAll("-", "_")}_`;
+  const prefix = tablePrefix(slug);
   const envPrefix = `${slug.toUpperCase().replaceAll("-", "_")}_`;
   const copied = new Set(
     plan.operations.flatMap((each) => (each.op === "files" ? each.paths : [])),
@@ -138,8 +140,8 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
     }
     switch (operation.op) {
       case "table":
-        if (!operation.name.startsWith(tablePrefix)) {
-          problems.push(`${at}.name: a table of the extension starts with ${tablePrefix}`);
+        if (!operation.name.startsWith(prefix)) {
+          problems.push(`${at}.name: a table of the extension starts with ${prefix}`);
         }
         once(`table ${operation.name}`, `The table ${operation.name}`);
         break;

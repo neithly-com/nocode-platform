@@ -58,6 +58,13 @@ const body = {
 };
 
 describe("PackagesService", () => {
+  it("gives the alias of the manifest to the executor, which changes the package under it (#1788)", async () => {
+    const { service, executor } = setup();
+    await withMain(executor);
+    await service.change("p", { ...body, name: "typescript", alias: "native" }, { admin: false });
+    expect(executor.packageChanges[0]).toMatchObject({ name: "typescript", alias: "native" });
+  });
+
   it("saves what the change writes as drafts, and commits nothing", async () => {
     const { service, executor, saved } = setup();
     await withMain(executor);

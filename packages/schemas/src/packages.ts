@@ -116,6 +116,11 @@ export const changePackageSchema = z.object({
   branch: branchNameSchema,
   action: z.enum(["add", "update", "remove"]),
   name: z.string().min(1).max(214),
+  /**
+   * The name the manifest gives the package when it is an alias (`"native": "npm:typescript@^7"`):
+   * `name` is then the one of the registry. A change keeps the alias and its `npm:` specification.
+   */
+  alias: z.string().min(1).max(214).optional(),
   version: z.string().max(64).optional(),
   target: z.string().min(1).max(200),
   dev: z.boolean().optional(),
