@@ -3,8 +3,12 @@ import { join, relative } from "node:path";
 
 import type { RuntimeFile } from "./project-runtime";
 
-/** What the runtime makes the tables of the extensions with: only where the project has a database. */
-const WITH_DRIZZLE = "src/table/index.ts";
+/**
+ * What the runtime makes the tables of the extensions with: only where the project has a database.
+ * All of its folder but `define-table.ts`, which the entry of the runtime gives and needs no Drizzle.
+ */
+const needsDrizzle = (path: string) =>
+  path.startsWith("src/table/") && path !== "src/table/define-table.ts";
 
 /**
  * The files a project receives of the runtime of the extensions, `packages/extension-sdk` in `root`:
@@ -21,7 +25,7 @@ export function runtimeFiles(root: string): RuntimeFile[] {
         files.push({
           path,
           content: readFileSync(full, "utf8"),
-          ...(path === WITH_DRIZZLE ? { needs: "drizzle-orm" as const } : {}),
+          ...(needsDrizzle(path) ? { needs: "drizzle-orm" as const } : {}),
         });
       }
     }

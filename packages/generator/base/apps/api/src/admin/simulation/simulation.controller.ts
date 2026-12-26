@@ -42,6 +42,7 @@ const simulateBody = z.strictObject({
   role: z.string().min(1).max(100),
   profiles: z.array(z.string().min(1).max(100)).max(50),
   person: z.string().min(1).max(200).optional(),
+  group: z.string().min(1).max(200).optional(),
 });
 
 /**
@@ -92,6 +93,7 @@ export class SimulationController {
       role: body.role,
       profiles: body.profiles,
       person: body.person,
+      group: body.group,
     };
     const signal = AbortSignal.timeout(SIMULATION_TIMEOUT_MS);
     const stopped = new Promise<never>((_resolve, reject) => {

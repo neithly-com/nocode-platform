@@ -100,6 +100,8 @@ export const simulateExtensionSchema = z.object({
   role: z.string().min(1).max(100),
   profiles: z.array(z.string().min(1).max(100)).max(50),
   person: z.string().min(1).max(200).optional(),
+  /** A group instead of a person: the rows of its members are the ones counted. */
+  group: z.string().min(1).max(200).optional(),
 });
 
 const simulatedAnswerSchema = z.enum(["yes", "no", "depends"]);
@@ -107,8 +109,11 @@ const simulatedAnswerSchema = z.enum(["yes", "no", "depends"]);
 /** The numbers the app of Dev gives back for one table, and the words of a closed list. */
 export const simulatedRowSchema = z.strictObject({
   table: z.string().min(1).max(100),
-  /** `depends`: their own rows or their group's turn on the person, not on a role and profiles. */
-  count: z.enum(["exact", "approximate", "too-long", "depends"]),
+  /**
+   * `depends`: their own rows or their group's turn on the person, not on a role and profiles.
+   * `at-most`: `visible` is the most the read could reach (the rows of a group, for their own).
+   */
+  count: z.enum(["exact", "approximate", "too-long", "depends", "at-most"]),
   visible: z.int().min(0).nullable(),
   total: z.int().min(0).nullable(),
   /** What the count cost, when the extension's simulator measures it: an index that serves it, and ms. */
@@ -125,6 +130,15 @@ export const simulatedRowSchema = z.strictObject({
       create: z.string().min(1).max(100).optional(),
       update: z.string().min(1).max(100).optional(),
       delete: z.string().min(1).max(100).optional(),
+    })
+    .optional(),
+  /** Per action, the scope that narrows it, when one does: a group, or the person's own rows. */
+  scopes: z
+    .strictObject({
+      read: z.enum(["group", "own"]).optional(),
+      create: z.enum(["group", "own"]).optional(),
+      update: z.enum(["group", "own"]).optional(),
+      delete: z.enum(["group", "own"]).optional(),
     })
     .optional(),
   /** The actions the role turns down (what a profile would grant is not given). */

@@ -9,6 +9,7 @@
     "./nestjs": "./src/nestjs/index.ts",
     "./screens": "./src/screens/index.ts",
     "./table": "./src/table/index.ts",
+    "./table-types": "./src/table/table-types.ts",
     "./testing": "./src/testing.ts",
     "./reading": "./src/workflow/reading.ts",
     "./workflow": "./src/workflow/index.ts"
@@ -17,7 +18,7 @@
     "build": "node build.ts",
     "lint": "oxlint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author && tsc --noEmit -p fixtures/tables"
   },
   "dependencies": {
     "zod": "catalog:"
