@@ -61,9 +61,9 @@
     "downloads": "{{count}} téléchargements par semaine",
     "info": {
       "version": "Version",
-      "published": "Publié",
+      "published": "Publié le",
       "license": "Licence",
-      "maintainers": "Mainteneurs"
+      "created": "Créé le"
     },
     "unknown": "inconnue",
     "dependenciesHeading": "Dépendances",
@@ -172,13 +172,18 @@
     },
     "backTo": "Retour à {{name}}",
     "chart": {
-      "title": "Téléchargements, 30 jours",
+      "title": "Téléchargements",
       "loading": "Chargement…",
       "error": "Les téléchargements n'ont pas pu être chargés.",
       "empty": "Pas encore de données.",
-      "label": "Téléchargements des 30 derniers jours : {{count}} au total",
-      "caption": "{{total}} en 30 jours, jusqu'à {{peak}} par jour",
-      "day": "{{day}} : {{count}} téléchargements"
+      "label": "Téléchargements par semaine sur l'année : {{count}} la dernière semaine",
+      "week": "{{from}} au {{to}}"
+    },
+    "collaborators": {
+      "title": "Collaborateurs · {{count}}",
+      "more_one": "et {{count}} autre",
+      "more_many": "et {{count}} autres",
+      "more_other": "et {{count}} autres"
     }
   },
   "popular": {

@@ -15,6 +15,10 @@ Ce avec quoi on écrit une extension : `@neithly-com/sdk`, sous licence MIT (`@r
 | `defineCheck`     | `*.check.ts`    | Un contrôle des règles que l'extension garde dans le projet, lancé avec les contrôles du projet et montré avec ses problèmes                              |
 | `privateColumn`   |                 | Une colonne que la console cache par défaut                                                                                                               |
 
+## Paquets npm
+
+Les `dependencies` de votre `package.json` sont les paquets dont votre code a besoin dans un projet : `"nodemailer": "^7.0.0"`. `build` les écrit dans les plans, et l'installation les ajoute au projet, qui garde sa version d'un paquet qu'il a déjà. Écrivez les versions `^7.0.0`, `~7.1.0` ou `7.1.2`. Ce que vous êtes seul à utiliser, le SDK compris, reste dans `devDependencies`.
+
 ## Réglages demandés à l'installation
 
 | Fonction                            | Demande                                      |
@@ -81,7 +85,8 @@ export default route.get(
 ```
 
 - Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`.
-- `throw error(statut, message, { code })` répond `{ message, code }`. Sans `code`, c'est celui du statut : `not_found`.
+- `throw error(statut, message, { code })` répond `{ statusCode, error, message, code }`, la forme des erreurs du projet plus un `code` qui reste quand le message change. Sans `code`, c'est celui du statut : `not_found`. Les refus de l'outil en ont un aussi : `invalid_input` (400, avec `issues`), `sign_in_required`, `api_key_required` (401), `role_required` (403), `too_many_requests` (429).
+- Les routes d'une extension suivent le projet : sous son préfixe global (`/api/orders` quand le projet sert tout sous `/api`), derrière les gardes et les intercepteurs qu'il a donnés à toutes ses routes, et listées à leur vraie adresse dans le document de l'API. Une garde du projet lit qui laisse entrer une route sur son handler : `Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler())` (de `@repo/extension-sdk/nestjs`) donne `{ extension, method, path, access }`. Une garde ou un intercepteur limité à la requête (`Scope.REQUEST`) empêche l'application de démarrer quand une extension a des routes. Les pipes et les filtres du projet ne s'y appliquent pas.
 - Ce que rend la route est vérifié et réduit à `output`. `status` change son statut, 200 sinon.
 - `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
 - `errors` liste les statuts qu'elle lève, pour le document OpenAPI.

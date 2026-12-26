@@ -17,6 +17,7 @@ import { ExtensionRoutes, type Request, requestOf } from "./extension-routes";
 export type { InstalledExtension, RouteOverride } from "../extension/installed";
 export { NodeError, nodeCalls, nodeRunner } from "../node/run-node";
 export type { PersonCheck, SignedIn } from "../provider/sign-in";
+export { EXTENSION_ROUTE, type ExtensionRouteInfo } from "./project-rules";
 
 /**
  * The extensions in a NestJS application (ADR 0051). The tool writes their list in

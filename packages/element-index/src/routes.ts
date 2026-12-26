@@ -19,6 +19,9 @@ import { outlineOf } from "./workflow";
 /** A controller file: the routes Nest registers, in the order of its methods. */
 export const CONTROLLER_FILE = /\.controller\.ts$/;
 
+/** A service file: read for the methods that call over HTTP, which a route's transaction may call. */
+export const SERVICE_FILE = /\.service\.ts$/;
+
 /**
  * The files the index reads: element files, modules, controllers for their routes, and what the
  * tool lists of the extensions in each application.
@@ -26,6 +29,7 @@ export const CONTROLLER_FILE = /\.controller\.ts$/;
 export const isIndexSource = (path: string) =>
   kindOfPath(path) !== undefined ||
   CONTROLLER_FILE.test(path) ||
+  SERVICE_FILE.test(path) ||
   EXTENSIONS_FILE.test(path) ||
   // The rules of the Permissions extension, and the roles of the code they are read against (ADR 0092).
   path === "packages/neithly-com--permissions/data/permissions.json" ||
