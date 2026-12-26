@@ -25,8 +25,15 @@ import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
-import { asInstalled, isShortWriting } from "./short-writing";
+import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
+import {
+  exportLine,
+  nameInKey,
+  type TableExport,
+  tableExports,
+  writtenExports,
+} from "./table-names";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
 /**
@@ -61,6 +68,8 @@ export const lockSource = (projectFile: (path: string) => string | undefined) =>
   projectFile(LOCK_FILE) ?? projectFile(OLD_LOCK_FILE);
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
+/** What `packages/db` exports of the tables of the extensions. */
+const DB_EXTENSIONS = "packages/db/src/extensions.ts";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
 export const SDK_FOLDER = "packages/extension-sdk";
 
@@ -108,6 +117,8 @@ export type InstallInput = {
    * project's to choose. Unknown means it does. The other extensions are read from the project.
    */
   usedInProject?: (name: string) => boolean;
+  /** The file of the project that declares a table of this name, but those of the extensions. */
+  tableInProject?: (name: string) => string | undefined;
   /** What the extensions written with this one ask for, by key: they change version together. */
   together?: ReadonlyMap<string, Record<string, string>>;
 };
@@ -207,18 +218,36 @@ function withDependencies(text: string, dependencies: Record<string, string>) {
   return json(manifest);
 }
 
-/** The tables of the extensions, exported by the schema of `packages/db`. */
-export function dbRegistry(lock: Lock) {
+/**
+ * The tables of the extensions, exported by the schema of `packages/db`, each under a name no other
+ * extension has (`table-names.ts`). `exportsOf`: what a table file exports. Unknown for the files of
+ * an extension that does not change here, whose lines stay as `registry`, the file so far, has them.
+ */
+function dbRegistry(
+  lock: Lock,
+  exportsOf: (path: string, slug: string) => readonly TableExport[] | undefined,
+  registry: string,
+) {
+  const written = writtenExports(registry);
+  const line = (from: string, path: string, key: string) => {
+    const exports = exportsOf(path, nameInKey(key));
+    if (exports !== undefined) return exportLine(from, exports) ?? [];
+    return written.get(from) ?? `export * from "${from}";`;
+  };
   const lines = [
     ...Object.entries(lock.extensions)
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .flatMap(([slug, locked]) =>
-        locked.tables.map((table) => `export * from "${moduleOf(slug, table.file)}";`),
+      .flatMap(([key, locked]) =>
+        locked.tables.flatMap(({ file }) =>
+          line(moduleOf(key, file), `packages/${key}/${file}`, key),
+        ),
       ),
     ...Object.entries(lock.kept ?? {})
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .flatMap(([slug, kept]) =>
-        kept.tables.map((table) => `export * from "./kept/${slug}/${keptName(table.file)}";`),
+      .flatMap(([key, kept]) =>
+        kept.tables.flatMap(({ file }) =>
+          line(`./kept/${key}/${keptName(file)}`, keptPath(key, file), key),
+        ),
       ),
   ];
   return [
@@ -341,6 +370,7 @@ function writeRegistries(
   apps: Iterable<string>,
   sdkFiles: SdkFiles,
   problems: string[],
+  merges: readonly FileMerge[] = [],
 ) {
   const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
   for (const file of projectRuntime(sdkFiles, { database })) {
@@ -358,8 +388,22 @@ function writeRegistries(
   const anyTable =
     Object.values(lock.extensions).some((locked) => locked.tables.length > 0) ||
     Object.keys(lock.kept ?? {}).length > 0;
-  if (anyTable || changes.get("packages/db/src/extensions.ts") !== undefined) {
-    changes.set("packages/db/src/extensions.ts", dbRegistry(lock));
+  if (anyTable || changes.get(DB_EXTENSIONS) !== undefined) {
+    const exportsOf = (path: string, slug: string) => {
+      const content = changes.get(path);
+      if (content === undefined) return undefined;
+      const merge = merges.find((each) => each.path === path);
+      const exports = tableExports(path, content, slug);
+      if (merge === undefined) return exports;
+      // The merge comes after: what the person exports of their own is still in the file then.
+      const known = new Set(
+        [...exports, ...tableExports(path, merge.ancestor, slug)].map(({ name }) => name),
+      );
+      const own = tableExports(path, merge.ours, slug).filter(({ name }) => !known.has(name));
+      return [...exports, ...own];
+    };
+    const registry = changes.get(DB_EXTENSIONS) ?? "";
+    changes.set(DB_EXTENSIONS, dbRegistry(lock, exportsOf, registry));
   }
 }
 
@@ -445,8 +489,15 @@ export function planInstall(input: InstallInput): InstallResult {
   const files: string[] = [];
   const merges: FileMerge[] = [];
   const shown: { original: string; file: string; name: string; content: string }[] = [];
+  // The names of its enums and indexes the database has already, its kept tables included.
+  const named = new Set(
+    [
+      ...(previous?.files ?? []).map((path) => input.projectFile(`${folder}/${path}`)),
+      ...kept.values(),
+    ].flatMap((text) => (text === undefined ? [] : databaseNames(text))),
+  );
   const inProject = (path: string, text: string | undefined) =>
-    text === undefined ? undefined : asInstalled(path, text, extension.slug);
+    text === undefined ? undefined : asInstalled(path, text, extension.slug, named);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
   let short = false;
   for (const operation of plan.operations) {
@@ -481,6 +532,12 @@ export function planInstall(input: InstallInput): InstallResult {
         );
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
+          shown.push({
+            original: table.name,
+            file: path,
+            name: tableNameOf(theirs) ?? table.name,
+            content: theirs,
+          });
         } else {
           theirs = renamed.content;
           // On an update, a name the person gave stays; one they left alone follows the author's.
@@ -662,8 +719,10 @@ export function planInstall(input: InstallInput): InstallResult {
     shown.find((each) => each.file === file)?.name ?? original;
   // Two tables of one name in a database: the second would fail at the migration.
   const takenBy = new Map(
-    Object.entries(lock.extensions).flatMap(([key, locked]) =>
-      key === slug ? [] : locked.tables.map((table) => [table.name, key] as const),
+    // Those of an extension removed without its data are still in the database.
+    [...Object.entries(lock.kept ?? {}), ...Object.entries(lock.extensions)].flatMap(
+      ([key, { tables: theirs }]) =>
+        key === slug ? [] : theirs.map((table) => [table.name, key] as const),
     ),
   );
   const seen = new Set<string>();
@@ -672,6 +731,12 @@ export function planInstall(input: InstallInput): InstallResult {
     const other = takenBy.get(now);
     if (other !== undefined) problems.push(`The table ${now} is the table of ${other} already`);
     else if (seen.has(now)) problems.push(`Two tables of the module are named ${now}`);
+    else {
+      const path = input.tableInProject?.(now);
+      if (path !== undefined) {
+        problems.push(messageText({ code: "tableInProject", table: now, path }));
+      }
+    }
     seen.add(now);
   }
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
@@ -729,7 +794,7 @@ export function planInstall(input: InstallInput): InstallResult {
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
   if (input.checkRelations !== false) problems.push(...lockProblems(lock));
   saveLock(changes, input.projectFile, lock);
-  writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
+  writeRegistries(changes, lock, appFolders, input.sdkFiles, problems, merges);
 
   return {
     changes: changes.list(),
@@ -1086,16 +1151,17 @@ export function planInstallSet(
     });
     problems.push(...result.problems);
     warnings.push(...result.warnings);
+    tables.push(...result.tables);
     if (result.problems.length > 0) break;
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
-    tables.push(...result.tables);
     lock = result.lock;
   }
   if (problems.length === 0) {
     problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
   }
-  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+  // The tables stay: a name that is taken is changed there.
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables };
   return {
     changes: [...done].map(([path, content]) => ({ path, content })),
     lock,

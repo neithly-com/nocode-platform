@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { columnsOf, renameTable, tableNameOf } from "./tables";
+import { columnsOf, declaresTable, renameTable, tableNameOf } from "./tables";
 
 const users = `export const basicAuthUsers = defineTable(
   snakeCase.table("basic_auth_users", {
@@ -101,5 +101,19 @@ describe("the table of a module file", () => {
     const renamed = renameTable(hidden, { columns: { passwordHash: "secret" } });
     if (!("content" in renamed)) throw new Error(renamed.problems.join());
     expect(renamed.content).toContain('passwordHash: privateColumn(text("secret").notNull()),');
+  });
+});
+
+describe("a line that declares a table of the project", () => {
+  it.each([
+    [`export const usersTable = snakeCase.table("users", {`, true],
+    [`export const usersTable = pgTable('users', {`, true],
+    [`export const users = table("users", {`, true],
+    [`export const usersTable = snakeCase.table("users_old", {`, false],
+    // In a schema of its own, it meets no table of `public`.
+    [`export const users = wf.table("users", {`, false],
+    [`const label = "users";`, false],
+  ])("%s: %s", (line, expected) => {
+    expect(declaresTable(line, "users")).toBe(expected);
   });
 });

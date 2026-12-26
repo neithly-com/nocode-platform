@@ -160,7 +160,7 @@ describe("installing a module", () => {
     );
     expect(after["packages/db/src/schema.ts"]).toContain(`export * from "./extensions";`);
     expect(after["packages/db/src/extensions.ts"]).toContain(
-      `export * from "@repo/neithly-com--basic-auth/src/users.table";`,
+      `export { users as basicAuthUsers } from "@repo/neithly-com--basic-auth/src/users.table";`,
     );
     expect(after["apps/api/src/extensions.ts"]).toContain(
       `import neithlyComBasicAuth0 from "@repo/neithly-com--basic-auth/src/login.route";`,
@@ -1080,7 +1080,7 @@ describe("removing a module", () => {
       EXTENSION_FILES["src/users.table.ts"],
     );
     expect(after["packages/db/src/extensions.ts"]).toContain(
-      `export * from "./kept/neithly-com--basic-auth/users.table";`,
+      `export { users as basicAuthUsers } from "./kept/neithly-com--basic-auth/users.table";`,
     );
     expect(after["packages/db/src/extensions.ts"]).not.toContain("@repo/neithly-com--basic-auth");
     expect(JSON.parse(after["packages/db/package.json"]!).dependencies).toEqual({
