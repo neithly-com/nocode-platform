@@ -136,6 +136,17 @@ describe("building an extension in short functions", () => {
   });
 });
 
+describe("a route whose path is not written in its call", () => {
+  it("is said, and never given the path of something in its handler", () => {
+    const text = SHORT["src/login.route.ts"]!.replace('"/auth/login"', "PATH");
+    const { plans, problems } = buildPlans(definition, { "src/login.route.ts": text });
+    expect(problems).toEqual([
+      "src/login.route.ts: its method and its path are not written as strings",
+    ]);
+    expect(plans[0]!.plan.operations.filter(({ op }) => op === "route")).toEqual([]);
+  });
+});
+
 describe("the prefix of a table", () => {
   const from = `import { table } from "@neithly/sdk/table";\n`;
 

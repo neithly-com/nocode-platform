@@ -136,10 +136,13 @@ function ownKeys(text: string, call: string) {
 const tableName = (text: string) =>
   /\b(?:pgTable|table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
 
-/** What `export default route.post("/orders", …)` says: its method and its path. */
+/**
+ * What `export default route.post("/orders", …)` says: its method and its path. No path when it is not
+ * written there: what its handler holds (`{ path: "/elsewhere" }`) is never taken for it.
+ */
 function shortRoute(text: string) {
   const found =
-    /\bexport\s+default\s+route\s*\.\s*(get|post|put|patch|delete)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(
+    /\bexport\s+default\s+route\s*\.\s*(get|post|put|patch|delete)\s*\(\s*(?:["'`]([^"'`]+)["'`])?/.exec(
       text,
     );
   return found ? { method: found[1]!.toUpperCase(), path: found[2] } : undefined;
