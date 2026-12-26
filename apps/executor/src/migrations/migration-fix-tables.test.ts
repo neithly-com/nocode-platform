@@ -172,6 +172,22 @@ export const peopleTable = snakeCase.table("people", {
     expect(text).toContain("code: text(),");
   });
 
+  it("takes off both a .unique() and a lower() index over one column, refused as one choice", () => {
+    const both = people(
+      "email: text().unique(),",
+      ', (table) => [uniqueIndex("people_email_lower_unique").on(sql`lower(${table.email})`)]',
+    );
+    const text = fixTableFile(
+      path,
+      both,
+      people("email: text(),"),
+      [undo(["email"])],
+      [duplicate(["email"], true)],
+    );
+    expect(text).not.toContain("lower");
+    expect(text).toContain("email: text(),");
+  });
+
   it("takes off an index that ignores letter case, or puts back the case-sensitive one Dev had", () => {
     const lowered = people(
       "email: text(),",

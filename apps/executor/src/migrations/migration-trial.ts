@@ -285,6 +285,30 @@ const statementsOf = (migrations: Migration[]) =>
   );
 
 /**
+ * One line for each uniqueness over the same columns: a `UNIQUE(email)` and a `lower(email)` index
+ * both refused are one choice (undoing takes off both), counted by the larger of the two.
+ */
+function mergeDuplicates(blockers: Blocker[]): Blocker[] {
+  const out: Blocker[] = [];
+  for (const one of blockers) {
+    const twin =
+      one.kind === "duplicate"
+        ? out.find(
+            (each) =>
+              each.kind === "duplicate" && each.table === one.table && each.column === one.column,
+          )
+        : undefined;
+    if (twin?.kind !== "duplicate" || one.kind !== "duplicate") {
+      out.push(one);
+      continue;
+    }
+    twin.rows = Math.max(twin.rows, one.rows);
+    if (one.ignoreCase) twin.ignoreCase = true;
+  }
+  return out;
+}
+
+/**
  * Tries the migrations of `pending`, in the order of their names, on the database of `client`
  * as a deploy would, then undoes all of it. A migration written by hand, or that holds a statement
  * a transaction cannot hold, is not tried: nothing of it runs (`untried`).
@@ -384,5 +408,6 @@ export async function tryMigrations(client: pg.Client, pending: Migration[]): Pr
       // The connection is gone: Postgres undid the transaction with it.
     });
   }
-  return blockers.length === 0 ? { state: "passed" } : { state: "blocked", blockers };
+  const merged = mergeDuplicates(blockers);
+  return merged.length === 0 ? { state: "passed" } : { state: "blocked", blockers: merged };
 }

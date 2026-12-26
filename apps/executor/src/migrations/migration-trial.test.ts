@@ -148,23 +148,15 @@ describe("the trial of the migrations Dev has not applied", { timeout: 60_000 },
       expect(trial).toEqual({
         state: "blocked",
         blockers: [
-          // bob three times; the two empty emails are shared with none.
+          // bob three times, and ann twice without case; the empty emails are shared with none.
           {
             kind: "duplicate",
             migration: file,
             table: "members",
             column: "email",
             columns: ["email"],
-            tableRows: 7,
-            rows: 3,
-          },
-          // The pair (Lyon, c) and (Lyon, d) differ: no row shares both; empties are shared with none.
-          {
-            kind: "duplicate",
-            migration: file,
-            table: "members",
-            column: "email",
-            columns: ["email"],
+            // The lower() index refuses 5 rows: one line for both, counted by the larger, which
+            // ignores case; undoing takes off both.
             ignoreCase: true,
             tableRows: 7,
             rows: 5,

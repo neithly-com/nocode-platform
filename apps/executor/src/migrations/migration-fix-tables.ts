@@ -87,15 +87,16 @@ function undoDuplicate(path: string, text: string, previous: string | null, one:
   const same = (names: string[]) =>
     names.length === one.columns.length &&
     names.every((name) => one.columns.includes(snakeCased(name)) || one.columns.includes(name));
-  const index = table.indexes?.find(
-    (each) =>
-      each.kind === "unique" &&
-      same(each.columns) &&
-      (each.ignoreCase === true) === Boolean(one.ignoreCase),
-  );
   let result = text;
-  if (index)
-    result = edited(path, result, { kind: "index-remove", table: owner, at: index.at.from });
+  // Every uniqueness over these columns, with or without case: they may be refused as one choice.
+  for (let again = true; again;) {
+    const current = tablesOf(path, result)[owner];
+    const index = current?.indexes?.find((each) => each.kind === "unique" && same(each.columns));
+    again = index !== undefined;
+    if (index) {
+      result = edited(path, result, { kind: "index-remove", table: owner, at: index.at.from });
+    }
+  }
   const [name] = one.columns;
   const column = find(tablesOf(path, result), one.table, name!).found;
   if (one.columns.length === 1 && column) {
