@@ -46,7 +46,7 @@ of the kind `service` (ADR 0076) does not help: whoever asks has to name the ext
 - **When nobody answers**, the install says so and goes on, as does what removes the one who did. A call throws
   a 503 whose code is `service_missing`, and says where to choose. `email.available` lets an extension do without. An error
   of who answers goes up to the extension: a call never succeeds when they failed.
-  It goes without what was sent, which the texts of its message may quote, so that no log keeps a message.
+  It goes without what was sent, which a log would keep: the texts of the input are redacted from its message.
 - **The files of an extension are its own.** The tool writes its key in the code it installs
   (`filesOf("acme--stripe")` in place of `files`), as it does the start of the name of a table (ADR 0096), and
   each path given to who keeps them starts with it. A path has no `..`. A link lasts seven days at most.
@@ -81,6 +81,8 @@ flowchart LR
 
 ## Limits
 
-- What an extension asks for is read from `import { … }`: `import * as sdk` is not seen, so nothing is said at
-  the install, and its files are not set apart.
+- What an extension asks for is read from `import { … }`, in each file that uses it: `build` refuses
+  `import * as sdk` and a service handed on by `export { files } from`.
+- The error of who answers is redacted of the texts of the input as they are and as JSON quotes them, not of what
+  the answerer made of them.
 - In a project of several APIs, each has its own `<service>.answer.ts`.
