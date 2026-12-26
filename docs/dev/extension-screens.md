@@ -235,6 +235,9 @@ registry, the lock and the files are read by their own keys, so a folder or vers
   that the database no longer has stays in the list, so that nothing is dropped unsaid.
 - A column made by `each` may carry `badges` (shown where the element holds `true` at `when`), and
   `startsGroup` draws a line before it, where roles end and profiles begin.
+  `bypass: { when, text, with? }` replaces its cells with a sentence where the element holds `true` at
+  `when` (a role that passes every rule); `with` names a field of the root of the same document that
+  must hold `true` too (`adminBypass`), so that switching the option off draws the cells again.
 
 - A `tree` with `views: true` offers a switch between the tree and a flat list of the same cards.
 

@@ -22,6 +22,7 @@
     "noBranch": "This node has no branch {{branch}}.",
     "groupExpression": "The function of this group is an expression: change it in the code.",
     "groupInRoute": "A group is a step of a workflow: a route has none. Use a Transaction block, or a workflow.",
+    "routeLaunch": "A workflow cannot be launched in a transaction: it is not undone with it. Put the block after the transaction.",
     "routeLock": "A route has no lock: that is for workflows.",
     "connectionTaken": "These blocks already use the name {{name}}, which the transaction gives its connection: rename it first.",
     "noConnection": "This controller has no database to open a transaction on: add the Db it injects.",
