@@ -343,6 +343,7 @@ function service(
     drafted = {},
     meanwhile,
     protectedBranch,
+    searchDown = false,
     ...searched
   }: {
     downloads?: string[];
@@ -356,6 +357,8 @@ function service(
     protectedBranch?: string;
     timedOut?: boolean;
     truncated?: boolean;
+    /** The executor cannot search the branch. */
+    searchDown?: boolean;
   } = {},
 ) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
@@ -386,8 +389,10 @@ function service(
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
-      searchIn(project, query),
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) => {
+      if (searchDown) throw new ExecutorError(503, "executor_unavailable", "The search is down");
+      return searchIn(project, query);
+    },
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -555,6 +560,68 @@ describe("adding a module to a project", () => {
       change: "added",
     });
     expect(commits).toEqual([]);
+  });
+
+  it("still shows the preview, without the taken routes, when the executor cannot search (#1993)", async () => {
+    const { extensions } = service(PROJECT, { searchDown: true });
+    const preview = await extensions.preview("p", "alice--hello", {
+      branch: "main",
+      apps: ["api"],
+      settings: {},
+    });
+    expect(preview).toMatchObject({ problems: [], takenRoutes: [] });
+    expect(preview.routes.length).toBeGreaterThan(0);
+  });
+
+  it("says the prefix the application gives to its routes, to be shown before the base address (#1993)", async () => {
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const prefixed = service({
+      ...PROJECT,
+      "apps/api/src/main.ts": 'app.setGlobalPrefix("api");\n',
+    });
+    expect(await prefixed.extensions.preview("p", "alice--hello", body)).toMatchObject({
+      globalPrefix: "/api",
+    });
+    expect(await service().extensions.preview("p", "alice--hello", body)).toMatchObject({
+      globalPrefix: null,
+    });
+  });
+
+  it("names the routes of the project that answer where the extension would, under its base address (#1992)", async () => {
+    const { extensions } = service({
+      ...PROJECT,
+      "apps/api/src/hello/hello.controller.ts":
+        'import { Controller, Get } from "@nestjs/common";\n@Controller("billing")\nexport class HelloController {\n  @Get("hello")\n  hello() {}\n}\n',
+    });
+    const preview = await extensions.preview("p", "alice--hello", {
+      branch: "main",
+      apps: ["api"],
+      settings: {},
+      baseAddress: "/billing",
+    });
+    expect(preview.baseAddress).toBe("/billing");
+    expect(preview.takenRoutes).toEqual([
+      {
+        method: "GET",
+        path: "/billing/hello",
+        project: {
+          method: "GET",
+          path: "/billing/hello",
+          file: "apps/api/src/hello/hello.controller.ts",
+        },
+      },
+    ]);
+    // Under another base address nothing is taken.
+    expect(
+      (
+        await extensions.preview("p", "alice--hello", {
+          branch: "main",
+          apps: ["api"],
+          settings: {},
+          baseAddress: "/stripe",
+        })
+      ).takenRoutes,
+    ).toEqual([]);
   });
 
   it("says the hook points it plugs into, with the extensions there by their names", async () => {

@@ -225,7 +225,21 @@
       "routes": "Routes",
       "env": "Variables",
       "packages": "Packages"
-    }
+    },
+    "baseAddress": "Base address",
+    "baseHint": "Every route of the extension answers under this address, after the prefix of the project. The address of a single route can still be changed afterwards.",
+    "baseWrong": "A base address starts with a slash and holds letters, digits, dashes, underscores and slashes between them, for example /billing.",
+    "alerts_one": "{{count}} to look at",
+    "alerts_other": "{{count}} to look at",
+    "taken": {
+      "title_one": "A route of the project already answers at this address",
+      "title_other": "Routes of the project already answer at these addresses",
+      "line": "{{route}} is already served by the project, in {{file}}: the one of the extension would never be called. Change the base address, for example /stripe.",
+      "tag": "Taken",
+      "note": "Already served by {{file}}"
+    },
+    "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards.",
+    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed."
   },
   "remove": {
     "open": "Remove from {{project}}",

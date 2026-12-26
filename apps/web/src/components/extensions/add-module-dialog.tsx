@@ -1,4 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { normalRoute } from "@repo/element-index";
+import { addExtensionSchema } from "@repo/schemas";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
@@ -31,6 +33,7 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
 import { TYPE_NAMES } from "#src/components/column-type";
+import { Consequence } from "#src/components/confirmation";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import {
@@ -383,6 +386,13 @@ function Choices({
   const [allowDeclared, setAllowDeclared] = useState(false);
   // An update the person gives up when it drags others along (mockup 5): nothing is written.
   const [stay, setStay] = useState(false);
+  // The base address the person typed: undefined keeps the one the project has, an empty text takes it away.
+  const [typedBase, setTypedBase] = useState<string>();
+  // The same rule as the server's: a wrong address is said at once, under the field.
+  const baseWrong =
+    typedBase !== undefined &&
+    typedBase !== "" &&
+    !addExtensionSchema.shape.baseAddress.safeParse(typedBase).success;
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
   const asked = {
@@ -392,6 +402,8 @@ function Choices({
     ...(tables === undefined ? {} : { tables }),
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
+    // A wrong one is not sent: the preview keeps the last it could read while it is corrected.
+    ...(typedBase === undefined || baseWrong ? {} : { baseAddress: typedBase }),
   };
   // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
   const body = useDeferredValue(asked);
@@ -441,8 +453,10 @@ function Choices({
   const index = Math.min(at, steps.length - 1);
   const here = steps[index]!.id;
   const last = index === steps.length - 1;
-  const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined);
+  const baseAddress = typedBase ?? shown?.baseAddress ?? "";
+  const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined && !baseWrong);
   const ready =
+    !baseWrong &&
     // With no application, the preview shown is that of the last one picked.
     apps.length > 0 &&
     shown !== undefined &&
@@ -527,6 +541,61 @@ function Choices({
                   value={apps}
                   onValueChange={setApps}
                 />
+              )}
+            </Group>
+
+            <Group title={t("add.baseAddress")}>
+              <div
+                className={cn(
+                  "flex h-8 w-full min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 font-mono text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/14 pointer-coarse:h-11",
+                  baseWrong && "border-destructive ring-3 ring-destructive/20",
+                )}
+              >
+                {shown?.globalPrefix != null && (
+                  <span aria-hidden className="shrink-0 text-muted-foreground">
+                    {shown.globalPrefix}
+                  </span>
+                )}
+                <input
+                  aria-label={t("add.baseAddress")}
+                  aria-invalid={baseWrong}
+                  className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+                  placeholder="/billing"
+                  autoComplete="off"
+                  // An update keeps the base address it was added with (mockup 06).
+                  disabled={busy || installed !== undefined}
+                  value={baseAddress}
+                  onChange={(event) => setTypedBase(event.target.value.trim())}
+                />
+              </div>
+              {baseWrong ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("add.baseWrong")}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {installed !== undefined
+                    ? t("add.baseKept")
+                    : shown?.globalPrefix != null
+                      ? t("add.baseHintPrefix", { prefix: shown.globalPrefix })
+                      : t("add.baseHint")}
+                </p>
+              )}
+              {!baseWrong && shown !== undefined && shown.takenRoutes.length > 0 && (
+                <Consequence
+                  tone="warning"
+                  alert
+                  title={t("add.taken.title", { count: shown.takenRoutes.length })}
+                >
+                  {shown.takenRoutes.map(({ method, path, project }) => (
+                    <span key={`${method} ${path}`}>
+                      {t("add.taken.line", {
+                        route: `${method} ${normalRoute(shown.globalPrefix ?? "", path)}`,
+                        file: project.file,
+                      })}
+                    </span>
+                  ))}
+                </Consequence>
               )}
             </Group>
 
@@ -780,12 +849,27 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
       label: t("add.brings.routes"),
       icon: ArrowLeftRight,
       color: "blue",
-      items: preview.routes.map(({ method, path }) => ({
-        key: `${method} ${path}`,
-        name: path,
-        method,
-        code: true,
-      })),
+      // Where each answers, under the base address; the ones a route of the project answers first are marked.
+      items: preview.routes.map(({ method, path }) => {
+        const address = normalRoute(preview.baseAddress ?? "", path);
+        const taker = preview.takenRoutes.find(
+          (taken) => taken.method === method && taken.path === address,
+        );
+        return {
+          key: `${method} ${path}`,
+          name: address,
+          ...(preview.globalPrefix === null ? {} : { prefix: normalRoute(preview.globalPrefix) }),
+          method,
+          code: true,
+          ...(taker === undefined
+            ? {}
+            : {
+                tag: t("add.taken.tag"),
+                alert: true,
+                note: t("add.taken.note", { file: taker.project.file }),
+              }),
+        };
+      }),
     },
     {
       id: "env",

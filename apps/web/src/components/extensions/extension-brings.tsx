@@ -1,6 +1,7 @@
 import type { PlaceColor } from "@repo/schemas";
-import type { LucideIcon } from "lucide-react";
+import { type LucideIcon, TriangleAlert } from "lucide-react";
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 
 import { MethodPill } from "#src/components/routes";
 import { Summary } from "#src/components/ui/disclosure";
@@ -18,6 +19,10 @@ export type BringsItem = {
   note?: string;
   /** Where it is written in the extension, said over the line. */
   origin?: string;
+  /** Something to look at: its group says so in its heading, folded or not. */
+  alert?: boolean;
+  /** The prefix of the project, said before the name in a lighter colour (`/api`). */
+  prefix?: string;
   /** An HTTP method, drawn as the routes of the console draw it, before the name. */
   method?: string;
   /** A short tag at the right of the line ("Starts by itself"). */
@@ -51,11 +56,17 @@ export const brought = (kinds: BringsKind[]) =>
  * the others folded, one open at a time (the `name` of the `<details>` does it, with no script).
  */
 export function BringsList({ kinds }: { kinds: BringsKind[] }) {
+  const { t } = useTranslation("extensions");
   const group = useId();
   const shown = kinds.filter((kind) => kind.items.length > 0);
   const total = brought(shown);
   const together = total <= ALL_OPEN_UP_TO;
-  const firstOpen = shown.findIndex((kind) => kind.folded !== true);
+  // The one open when not all are: the first with something to look at, else the first not folded.
+  const firstOpen = Math.max(
+    0,
+    shown.findIndex((kind) => kind.folded !== true && kind.items.some((item) => item.alert)),
+    shown.findIndex((kind) => kind.folded !== true),
+  );
   return (
     <ul className="flex flex-col gap-2">
       {shown.map((kind, index) => (
@@ -71,7 +82,23 @@ export function BringsList({ kinds }: { kinds: BringsKind[] }) {
                 className={cn("size-4 shrink-0", PLACE_COLOR[kind.color].text)}
               />
               <span className="font-medium">{kind.label}</span>
-              <span className="ml-auto text-muted-foreground tabular-nums">
+              {kind.items.some((item) => item.alert) && (
+                <span
+                  className="ml-auto flex items-center gap-1 text-status-waiting tabular-nums"
+                  aria-label={t("add.alerts", {
+                    count: kind.items.filter((item) => item.alert).length,
+                  })}
+                >
+                  <TriangleAlert aria-hidden className="size-3.5" />
+                  {kind.items.filter((item) => item.alert).length}
+                </span>
+              )}
+              <span
+                className={cn(
+                  "text-muted-foreground tabular-nums",
+                  !kind.items.some((item) => item.alert) && "ml-auto",
+                )}
+              >
                 {kind.items.length}
               </span>
             </Summary>
@@ -89,7 +116,12 @@ export function BringsList({ kinds }: { kinds: BringsKind[] }) {
 
 function BringsRow({ item, kind }: { item: BringsItem; kind: BringsKind }) {
   return (
-    <li className="border-b py-2 pr-3 pl-9 last:border-b-0">
+    <li
+      className={cn(
+        "border-b py-2 pr-3 pl-9 last:border-b-0",
+        item.alert && "bg-status-waiting/10",
+      )}
+    >
       <Tooltip content={item.origin}>
         <div className="flex min-w-0 items-center gap-2.5">
           <kind.icon aria-hidden className={cn("size-4 shrink-0", PLACE_COLOR[kind.color].text)} />
@@ -97,6 +129,9 @@ function BringsRow({ item, kind }: { item: BringsItem; kind: BringsKind }) {
             <span className="flex min-w-0 items-center gap-2">
               {item.method !== undefined && <MethodPill method={item.method} />}
               <span className={cn("truncate text-sm", item.code && "font-mono text-xs", item.tone)}>
+                {item.prefix !== undefined && (
+                  <span className="text-muted-foreground">{item.prefix}</span>
+                )}
                 {item.name}
               </span>
             </span>
@@ -105,7 +140,12 @@ function BringsRow({ item, kind }: { item: BringsItem; kind: BringsKind }) {
             )}
           </div>
           {item.tag !== undefined && (
-            <span className="shrink-0 rounded-full border px-2 text-xs leading-5 text-muted-foreground">
+            <span
+              className={cn(
+                "shrink-0 rounded-full border px-2 text-xs leading-5 text-muted-foreground",
+                item.alert && "border-status-waiting/40 text-status-waiting",
+              )}
+            >
               {item.tag}
             </span>
           )}
