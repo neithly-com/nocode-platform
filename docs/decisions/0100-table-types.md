@@ -83,7 +83,11 @@ tasks of that package in `turbo.json`.
 - Removing an extension removes its matches. It never drops a column without asking. When its tables are
   kept, the tool writes the real foreign key in place of `link()`, since the file it came from is gone.
 - An extension can bring a type of its own, named by its key (`neithly-com/scope:groups`), and use
-  that of another. Two types of the same name stay apart.
+  that of another. Two types of the same name
+  stay apart, even when they ask for the same columns: a type is its extension and its name. Where a type is
+  chosen, the extension is written beside its name; the list of tables shows it on hover.
+- The guide for authors has them ask for a type before they make a table of their own, which is for what
+  only the extension knows.
 
 ### What an author writes
 

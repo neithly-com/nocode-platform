@@ -82,16 +82,21 @@ export const passwords = table("passwords", { person: people.link().primaryKey()
 
 - `find` takes the id or one unique column. An empty value, two values or an optional column linked to
   nothing throws, as does a value two rows have: it never gives any row of the table. An id of the wrong
-  form is that of nobody.
+  form is that of nobody; writing one in a column that points at a row throws.
 - `list` takes values and a limit, `update` an id and values, `has` says whether an optional column is
-  linked. `people.columns.email` and `people.table` are for a query of your own.
+  linked. Reading a row while a required column is linked to nothing throws `NotLinked`. `people.columns.email` and `people.table` are for a query of your own.
 - An id is a text, whatever its type is in the project, and a value may be `null`: a table that had rows has
   some with nothing in a new column. `name` may be several columns: it is only read.
 - `link()` makes a column that points at the row, and goes with it.
 - Give the transaction in place of `db`, and all of it is in the transaction.
 
 An extension brings a type of its own with `tableType("Groups", { unique: true, columns: { … } })`, for one
-table of the project, or with `unique: false` for as many as it wants (`.tables()`).
+table of the project, or with `unique: false` for as many as it wants (`.tables()`). Two extensions may each
+bring a type of the same name: they are two types, told apart by the extension.
+
+Ask for a type before you make a table of your own. What the project may already hold, or wants to show
+and edit (people, groups, products), is a type: the project keeps its table, or lets the tool create one.
+Make a table with `table()` for what only your extension knows, such as a password or the state of a sync.
 
 What installs it does not ask for these columns yet (#1951): nothing is linked outside of the tests.
 
