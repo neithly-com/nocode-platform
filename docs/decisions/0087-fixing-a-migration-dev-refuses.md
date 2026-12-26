@@ -98,7 +98,7 @@ flowchart LR
   end
 ```
 
-Limits: a name of a column with a comma is not read in a unique group, and a group that mixes
+A uniqueness refused twice over the same columns (a plain one and one without case) is one line, undone together. Limits, kept in issue #2025: a name of a column with a comma is not read in a unique group, and a group that mixes
 `lower()` with a plain column undoes as one index only if the table file declares it as one.
 
 ## Rejected
