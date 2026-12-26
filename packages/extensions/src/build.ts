@@ -1,6 +1,16 @@
 import { matchesGlob } from "node:path";
 
-import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import { slugOf } from "./extension";
+import {
+  HOOK_POINT,
+  npmName,
+  npmRange,
+  type Plan,
+  PLAN_VERSION,
+  type PlanOperation,
+  planKey,
+} from "./plan";
+import { providerName, withTablePrefix } from "./short-writing";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -45,6 +55,9 @@ const NOT_COPIED = [
   "*.md",
   "package.json",
   "tsconfig.json",
+  // The types of its author's editor: several extensions compile together in a project, and each
+  // would say its own settings (ADR 0096).
+  "neithly.d.ts",
 ];
 
 /** The values each plan setting takes: a boolean both, a choice each of its options. */
@@ -121,14 +134,100 @@ function ownKeys(text: string, call: string) {
     // Inside the parenthesis of the call, then the brace of its object.
     if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
     if (/^[([{]$/.test(token)) depth += 1;
-    if (depth === 0 && own !== "") break;
+    // Its object ends: what follows, the handler of a short function, says nothing of it.
+    if (depth <= 1 && own !== "") break;
   }
   return own;
 }
 
 /** The name of the table a `*.table.ts` declares: `snakeCase.table("basic_auth_users", …)`. */
 const tableName = (text: string) =>
-  /\b(?:pgTable|\.table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
+  /\b(?:pgTable|table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
+
+/**
+ * What `export default route.post("/orders", …)` says: its method and its path. No path when it is not
+ * written there: what its handler holds (`{ path: "/elsewhere" }`) is never taken for it.
+ */
+function shortRoute(text: string) {
+  const found =
+    /\bexport\s+default\s+route\s*\.\s*(get|post|put|patch|delete)\s*\(\s*(?:["'`]([^"'`]+)["'`])?/.exec(
+      text,
+    );
+  return found ? { method: found[1]!.toUpperCase(), path: found[2] } : undefined;
+}
+
+/** The category of a node: in `node("…", { … })` it may be left out, for that of the extension. */
+function categoryOf(text: string, slug: string) {
+  const short = /\bexport\s+default\s+node\s*\(/.exec(text)?.[0];
+  return short === undefined
+    ? given(text, "category")
+    : (given(ownKeys(text, short), "category") ?? slug);
+}
+
+/**
+ * What `export default signIn("Email and password", …)` (or `roles(…)`) says: the kind of provider
+ * and its name.
+ */
+function shortSignIn(text: string) {
+  const name = /\bexport\s+default\s+(signIn|roles)\s*\(\s*(?:["'`]([^"'`]+)["'`])?/.exec(text);
+  return name
+    ? {
+        kind: name[1] === "roles" ? "roles" : "auth",
+        name: name[2] === undefined ? undefined : providerName(name[2]),
+      }
+    : undefined;
+}
+
+/** The hook point each function of `hook` is for. */
+const SHORT_HOOKS: Record<string, string> = {
+  beforeRequest: "api.request@1",
+  personCreated: "api.person-created@1",
+  nestModule: "nestjs.imports@1",
+};
+
+/**
+ * What `export default hook.beforeRequest({ order: "first" }, …)` says: its point, and the object of
+ * its own keys, the one the call is given (not what its handler holds).
+ */
+function shortHook(text: string) {
+  const call = /\bexport\s+default\s+hook\s*\.\s*(\w+)\s*\(/.exec(text);
+  if (!call) return undefined;
+  // A handler as the only argument is no options object: its body would be read as one.
+  const rest = text.slice(call.index + call[0].length);
+  const options = call[1] === "nestModule" || /^\s*\{/.test(rest);
+  return { at: SHORT_HOOKS[call[1]!], own: options ? ownKeys(text, call[0]) : "" };
+}
+
+/** The names the SDK has: a project holds its own copy, which an install links by itself. */
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@neithly/sdk", "@repo/extension-sdk"]);
+
+/**
+ * The npm packages the code of an extension needs in a project: the `dependencies` of its author's
+ * `package.json`. What only the author uses is in the `devDependencies`.
+ */
+function neededPackages(text: string | undefined, problems: string[]) {
+  if (text === undefined) return {};
+  let dependencies: unknown;
+  try {
+    ({ dependencies } = JSON.parse(text) as { dependencies?: unknown });
+  } catch {
+    problems.push("package.json cannot be read");
+    return {};
+  }
+  const needed = Object.entries((dependencies ?? {}) as Record<string, unknown>)
+    .filter(([name]) => !SDK_PACKAGES.has(name))
+    .sort(([a], [b]) => byPath(a, b));
+  for (const [name, asked] of needed) {
+    if (!npmName.safeParse(name).success) {
+      problems.push(`package.json: ${name} is not the name of an npm package`);
+    } else if (!npmRange.safeParse(asked).success) {
+      problems.push(
+        `package.json: ${name} is asked as ${JSON.stringify(asked)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
+      );
+    }
+  }
+  return Object.fromEntries(needed.map(([name, asked]) => [name, String(asked)]));
+}
 
 /** A licence file at the root of a module, whatever its extension. */
 const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
@@ -142,6 +241,7 @@ export function buildPlans(
 ): { plans: BuiltPlan[]; problems: string[] } {
   const problems: string[] = [];
   const target = definition.targets?.[0] ?? "";
+  const slug = slugOf(definition.id);
   const sources = Object.keys(files)
     .filter(
       (path) => LICENCE.test(path) || !NOT_COPIED.some((pattern) => matchesGlob(path, pattern)),
@@ -154,6 +254,7 @@ export function buildPlans(
     }
   }
 
+  const catalog = neededPackages(files["package.json"], problems);
   const plans = planCombinations(definition.settings).map((combination): BuiltPlan => {
     const settings = settingsFor(definition.settings, combination);
     const copied = sources.filter((path) =>
@@ -163,8 +264,9 @@ export function buildPlans(
     );
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
+    if (Object.keys(catalog).length > 0) operations.push({ op: "dependency", catalog });
     for (const file of of(".table.ts")) {
-      const name = tableName(files[file]!);
+      const name = tableName(withTablePrefix(files[file]!, slug));
       if (name === undefined) problems.push(`${file}: no table name written as a string`);
       else operations.push({ op: "table", name, file });
     }
@@ -181,20 +283,23 @@ export function buildPlans(
       }
     }
     for (const file of of(".provider.ts")) {
-      const kind = given(files[file]!, "kind");
-      const name = given(files[file]!, "name");
+      const short = shortSignIn(files[file]!);
+      const kind = short ? short.kind : given(files[file]!, "kind");
+      const name = short ? short.name : given(files[file]!, "name");
       if (kind === undefined || name === undefined) {
         problems.push(`${file}: its kind and its name are not written as strings`);
       } else operations.push({ op: "provider", kind, name, file });
     }
     for (const file of of(".node.ts")) {
-      const category = given(files[file]!, "category");
+      const category = categoryOf(files[file]!, slug);
       if (category === undefined) problems.push(`${file}: its category is not written as a string`);
       else operations.push({ op: "node", file, category });
     }
     for (const file of of(".route.ts")) {
-      const method = given(files[file]!, "method");
-      const path = given(files[file]!, "path");
+      const { method, path } = shortRoute(files[file]!) ?? {
+        method: given(files[file]!, "method"),
+        path: given(files[file]!, "path"),
+      };
       if (method === undefined || path === undefined) {
         problems.push(`${file}: its method and its path are not written as strings`);
       } else {
@@ -203,8 +308,9 @@ export function buildPlans(
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {
-      const text = ownKeys(files[file]!, "defineHook(");
-      const at = given(text, "at");
+      const short = shortHook(files[file]!);
+      const text = short ? short.own : ownKeys(files[file]!, "defineHook(");
+      const at = short ? short.at : given(text, "at");
       const order = given(text, "order");
       if (at === undefined || !HOOK_POINT.test(at)) {
         problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);

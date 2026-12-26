@@ -2,6 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 
 import type { TextChange } from "./edit";
 import { kindOfPath, type WorkflowIn, workflowsIn } from "./read-file";
+import type { KnownElement } from "./resolve";
 import { CONTROLLER_FILE, routeWorkflowsIn } from "./routes";
 import { say } from "./say";
 import { children, parseErrors, Source, sourceOf } from "./syntax";
@@ -28,6 +29,11 @@ export class Writer {
   /** What one level of the file indents by: what `run` is indented by in its class or object. */
   readonly unit: string;
   readonly changes: TextChange[] = [];
+  /**
+   * The elements of the branch the caller knows, for what an edit needs of other files: the secret
+   * columns of a table, so that a step never reads them (#1622). Empty when it knows none.
+   */
+  elements: readonly KnownElement[] = [];
   /**
    * What the values of the edit pass from `run` (edit-pass.ts), written once after them: `run`
    * to give its input or the signed-in user, and each step method with the call that gives it the names.

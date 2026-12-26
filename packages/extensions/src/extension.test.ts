@@ -255,6 +255,18 @@ describe("what an extension is known by", () => {
       key: "alice--django",
     });
   });
+
+  it("keeps the owner of the id when the repository has moved to another account", () => {
+    const moved = extensionSchema.parse({
+      manifest: 2,
+      kind: "module",
+      id: "Alice/basic-auth",
+      name: "Basic Auth",
+      version: "1.0.0",
+      targets: ["nestjs"],
+    });
+    expect(ownedBy(moved, "acme/basic-auth").key).toBe("alice--basic-auth");
+  });
 });
 
 describe("the version of the tool an extension needs", () => {

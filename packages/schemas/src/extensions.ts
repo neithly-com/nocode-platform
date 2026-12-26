@@ -108,6 +108,12 @@ export const extensionItemSchema = z.object({
   /** The tools its applications need, downloaded on first need. */
   tools: z.array(z.object({ name: z.string(), version: z.string() })),
   uses: z.array(extensionUseSchema),
+  /**
+   * The icon and the banner its author gives, as the address that serves them; null when it has
+   * none, or when the file is not one the tool may show.
+   */
+  icon: z.string().nullable(),
+  banner: z.string().nullable(),
 });
 export type ExtensionItem = z.infer<typeof extensionItemSchema>;
 
@@ -177,6 +183,14 @@ export const marketplaceVersionSchema = z.object({
   targets: z.array(z.string()),
   permissions: z.record(z.string(), z.array(z.string())),
   engines: z.record(z.string(), z.string()),
+  /**
+   * What an application type is made in, copied from its manifest by the registry: absent for a
+   * module and while the registry does not publish them (an older index). Loose strings, so that a
+   * family this tool does not know yet never drops the whole listing.
+   */
+  family: z.string().optional(),
+  language: z.string().optional(),
+  tools: z.array(z.object({ name: z.string(), version: z.string() })).optional(),
   /**
    * How the version knows other extensions (ADR 0091), copied from its manifest by the registry.
    * Absent while the registry does not publish them: the version is then taken to need nothing.
@@ -334,12 +348,8 @@ export type AddExtension = z.infer<typeof addExtensionSchema>;
 const saidSchema = z.array(
   z.object({
     text: z.string(),
-    message: z.discriminatedUnion("code", [
-      z.object({ code: z.literal("neededBy"), needers: z.array(z.string()), needed: z.string() }),
-      z.object({ code: z.literal("brokenPlan"), extension: z.string() }),
-      z.object({ code: z.literal("missingPackage"), package: z.string(), extension: z.string() }),
-      z.object({ code: z.literal("noDatabase") }),
-    ]),
+    /** The code, and the values of the sentence by name. */
+    message: z.object({ code: z.string() }).catchall(z.union([z.string(), z.array(z.string())])),
   }),
 );
 

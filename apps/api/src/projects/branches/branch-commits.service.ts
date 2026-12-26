@@ -80,6 +80,20 @@ export class BranchCommits {
   }
 
   /**
+   * A merge that would bring conflict marks into the target is refused: the code would not parse
+   * there, and the format check refuses it afterwards (#1462). The files are listed.
+   */
+  refuseMarked({ source, marked }: BranchComparison) {
+    if (marked === undefined || marked.length === 0) return;
+    throw new ExecutorError(
+      409,
+      "conflict_marks_left",
+      `${source.name} still holds conflict marks`,
+      marked,
+    );
+  }
+
+  /**
    * A merge that would bring tables without their migration (test of 2026-12-16, N1): the code
    * would read what the database does not have. It waits while the tool writes it, and is refused
    * for the branch of a protected environment when the tool could not. Elsewhere, says whether it

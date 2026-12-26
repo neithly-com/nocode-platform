@@ -9,7 +9,10 @@ import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
 import { Organigram } from "#src/components/organigram/organigram";
 import { undoesStep } from "#src/components/organigram/outline-words";
 import { Pile } from "#src/components/organigram/pile";
-import { ProblemsContext } from "#src/components/organigram/problem-mark";
+import { MissingColumnsContext, ProblemsContext } from "#src/components/organigram/problem-mark";
+
+/** No column lacks a value: a stable function, so that the context does not change each render. */
+const NONE = () => [];
 
 /**
  * The chart of a workflow and the chart of a route are this one: what draws the parts, the menu of
@@ -24,6 +27,7 @@ export function ChartPane({
   view,
   nodes,
   problems,
+  missingColumns,
   constants,
   moves,
   writes,
@@ -43,6 +47,8 @@ export function ChartPane({
   /** The extension nodes the file imports. */
   nodes: ComponentProps<typeof KnownNodes>["nodes"];
   problems: ComponentProps<typeof ProblemsContext>["value"];
+  /** The required columns an insert lacks, for the mark of its step. */
+  missingColumns?: ComponentProps<typeof MissingColumnsContext>["value"] | undefined;
   constants: ComponentProps<typeof ConstantsContext>["value"];
   moves: Moves;
   /** The file is written from the views: else the menus only open and show. */
@@ -70,37 +76,39 @@ export function ChartPane({
           moves the whole outline, which it would draw again for nobody to see. */}
         <Activity mode={hidden ? "hidden" : "visible"}>
           <ProblemsContext value={problems}>
-            <ConstantsContext value={constants}>
-              <NodeMenu
-                outline={workflow.outline}
-                writes={writes}
-                locked={locked}
-                moves={moves}
-                isUndo={(node) => undoesStep(workflow.outline, node)}
-                onOpen={onOpen}
-                onRemove={onRemove}
-                onShowCode={onShowCode}
-              >
-                <div className="h-full">
-                  <MovableParts
-                    outline={workflow.outline}
-                    moves={moves}
-                    disabled={!writes || locked}
-                  >
-                    {view === "organigram" ? (
-                      <Organigram {...chart} workflow={workflow} locked={locked} />
-                    ) : (
-                      <Pile
-                        {...chart}
-                        workflow={workflow}
-                        locked={locked}
-                        {...(onRename && { onRename })}
-                      />
-                    )}
-                  </MovableParts>
-                </div>
-              </NodeMenu>
-            </ConstantsContext>
+            <MissingColumnsContext value={missingColumns ?? NONE}>
+              <ConstantsContext value={constants}>
+                <NodeMenu
+                  outline={workflow.outline}
+                  writes={writes}
+                  locked={locked}
+                  moves={moves}
+                  isUndo={(node) => undoesStep(workflow.outline, node)}
+                  onOpen={onOpen}
+                  onRemove={onRemove}
+                  onShowCode={onShowCode}
+                >
+                  <div className="h-full">
+                    <MovableParts
+                      outline={workflow.outline}
+                      moves={moves}
+                      disabled={!writes || locked}
+                    >
+                      {view === "organigram" ? (
+                        <Organigram {...chart} workflow={workflow} locked={locked} />
+                      ) : (
+                        <Pile
+                          {...chart}
+                          workflow={workflow}
+                          locked={locked}
+                          {...(onRename && { onRename })}
+                        />
+                      )}
+                    </MovableParts>
+                  </div>
+                </NodeMenu>
+              </ConstantsContext>
+            </MissingColumnsContext>
           </ProblemsContext>
         </Activity>
         {menu}

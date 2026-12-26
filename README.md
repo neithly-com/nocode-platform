@@ -56,9 +56,7 @@ Declare tables in a form; the tool writes the Drizzle code and the migrations.
 With Docker, one command starts everything, database included:
 
 ```bash
-docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
-  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data \
-  ghcr.io/neithly-com/neithly-studio:latest
+docker run -d --name neithly-studio --restart unless-stopped --log-driver local -p 127.0.0.1:8080:80 -v neithly-studio-data:/data ghcr.io/neithly-com/neithly-studio:latest
 ```
 
 Then open <http://localhost:8080> and create the first account. On a server, with your domain, HTTPS,

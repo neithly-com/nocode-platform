@@ -1,3 +1,5 @@
+import type { SyntaxNode } from "@lezer/common";
+
 import type { NewTrigger } from "./create-workflow";
 import { editCase } from "./edit-case";
 import { replaceCode, replaceMethod } from "./edit-code";
@@ -662,8 +664,106 @@ export function editWorkflow(
       if (!("refused" in done)) return done;
     }
   }
+  const first = editWorkflowOnce(path, text, edit, elements);
+  if ("changes" in first || !CONTROLLER_FILE.test(path) || !RETURN_REFUSALS.has(first.refused)) {
+    return first;
+  }
+  // A part that is the value of a `return` (`return await this.workflows.run(…)`) is put in a
+  // variable first, and the edit is made on that: a route's normal shape (#1920).
+  return retryAfterSplittingReturn(path, text, edit, elements) ?? first;
+}
+
+const RETURN_REFUSALS = new Set([say("part.inExpression"), say("part.groupExpression")]);
+
+/** The offsets `edit` holds, moved by `map`: where the parts are in the text it is made on. */
+function mapOffsets(edit: Edit, map: (offset: number) => number): Edit {
+  const out = { ...edit } as Record<string, unknown>;
+  for (const key of ["at", "last"]) {
+    if (typeof out[key] === "number") out[key] = map(out[key]);
+  }
+  const place = out.place as Record<string, unknown> | undefined;
+  if (place) {
+    out.place = {
+      ...place,
+      ...(typeof place.after === "number" ? { after: map(place.after) } : {}),
+      ...(typeof place.first === "number" ? { first: map(place.first) } : {}),
+    };
+  }
+  return out as Edit;
+}
+
+function retryAfterSplittingReturn(
+  path: string,
+  text: string,
+  edit: Edit,
+  elements: readonly KnownElement[],
+): EditResult | undefined {
+  if (!("at" in edit) || typeof edit.at !== "number") return undefined;
+  const source = sourceOf(text);
+  let statement: SyntaxNode | null = source.top.resolveInner(edit.at, 1);
+  while (statement && statement.name !== "ReturnStatement" && statement.name !== "Block") {
+    statement = statement.parent;
+  }
+  if (statement?.name !== "ReturnStatement") return undefined;
+  const value = statement.firstChild?.nextSibling;
+  if (!value) return undefined;
+  const taken = new Set(text.match(/\b[A-Za-z_$][\w$]*\b/g));
+  let name = "result";
+  for (let number = 2; taken.has(name); number++) name = `result${number}`;
+  const line = text.slice(text.lastIndexOf("\n", statement.from) + 1, statement.from);
+  const indent = line.match(/^\s*/)![0];
+  const lead = `const ${name} = `;
+  const rest = text.slice(value.from, statement.to).replace(/;?$/, "");
+  const split = `${lead}${rest};\n${indent}return ${name};`;
+  const text2 = text.slice(0, statement.from) + split + text.slice(statement.to);
+  // The part is now the declaration: where the reader puts it, not where the call was.
+  const moved = routeWorkflowsIn(path, sourceOf(text2))
+    .flatMap((route) => route.indexed.outline)
+    .find(
+      (node) =>
+        node.kind !== "return" &&
+        node.at.from >= statement.from &&
+        node.at.from < statement.from + split.length,
+    );
+  if (!moved) return undefined;
+  const grown = split.length - (statement.to - statement.from);
+  const done = editWorkflowOnce(
+    path,
+    text2,
+    mapOffsets(edit, (offset) =>
+      offset < statement.from ? offset : offset < statement.to ? moved.at.from : offset + grown,
+    ),
+    elements,
+  );
+  if ("refused" in done) return undefined;
+  const final = applyChanges(text2, done.changes);
+  // One change from the text given, whatever the two steps wrote: the caller applies it to that.
+  let head = 0;
+  while (head < text.length && head < final.length && text[head] === final[head]) head++;
+  let tail = 0;
+  while (
+    tail < text.length - head &&
+    tail < final.length - head &&
+    text[text.length - 1 - tail] === final[final.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  return {
+    changes: [
+      { from: head, to: text.length - tail, insert: final.slice(head, final.length - tail) },
+    ],
+  };
+}
+
+function editWorkflowOnce(
+  path: string,
+  text: string,
+  edit: Edit,
+  elements: readonly KnownElement[],
+): EditResult {
   try {
     const writer = new Writer(path, text);
+    writer.elements = elements;
     make(writer, edit);
     writePasses(writer);
     const made = guarded(text, writer.changes, writer.source);

@@ -1,16 +1,13 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookOpen } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getListDraftsQueryKey, getReadDraftQueryKey, saveDrafts } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { pagePathOf, pageTextOf } from "#src/components/documentation/pages";
-import { FormError } from "#src/components/form";
+import { FormDialog } from "#src/components/form-dialog";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import { Button } from "#src/components/ui/button";
-import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
@@ -37,7 +34,7 @@ export function NewPageDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: (path: string) => void;
 }) {
-  const { t } = useTranslation(["creating", "common"]);
+  const { t } = useTranslation("creating");
   const queryClient = useQueryClient();
   const id = useId();
   const [title, setTitle] = useState("");
@@ -52,8 +49,7 @@ export function NewPageDialog({
         ? t("fileExists", { file: path })
         : undefined;
 
-  const submit = async (formEvent: FormEvent) => {
-    formEvent.preventDefault();
+  const submit = async () => {
     setTried(true);
     setFailure(undefined);
     if (refusal !== undefined || path === undefined) return;
@@ -83,50 +79,32 @@ export function NewPageDialog({
   };
 
   return (
-    <DialogShell
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        if (sending) return;
-        if (!next) {
-          setFailure(undefined);
-          setTried(false);
-        }
-        onOpenChange(next);
+      onOpenChange={onOpenChange}
+      onClose={() => {
+        setFailure(undefined);
+        setTried(false);
       }}
-      className="flex w-[min(calc(100vw-2rem),32rem)] max-w-none flex-col gap-4 p-5"
+      icon={BookOpen}
+      title={t("page.title")}
+      actionsClassName="mt-2"
+      sending={sending}
+      onSubmit={() => void submit()}
+      error={(tried ? refusal : undefined) ?? failure}
+      submitLabel={t("page.create")}
     >
-      <div className="flex items-start gap-3">
-        <BookOpen aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">{t("page.title")}</Dialog.Title>
-        </div>
-      </div>
-      <form
-        noValidate
-        onSubmit={(formEvent) => void submit(formEvent)}
-        className="flex flex-col gap-4"
-      >
-        <Field>
-          <RequiredLabel htmlFor={id}>{t("page.label")}</RequiredLabel>
-          <Input
-            id={id}
-            value={title}
-            required
-            autoFocus
-            aria-invalid={tried && refusal !== undefined}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </Field>
-        <FormError message={(tried ? refusal : undefined) ?? failure} />
-        <DialogActions className="mt-2">
-          <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
-            {t("common:actions.cancel")}
-          </Dialog.Close>
-          <Button type="submit" disabled={sending}>
-            {sending ? t("common:creating") : t("page.create")}
-          </Button>
-        </DialogActions>
-      </form>
-    </DialogShell>
+      <Field>
+        <RequiredLabel htmlFor={id}>{t("page.label")}</RequiredLabel>
+        <Input
+          id={id}
+          value={title}
+          required
+          autoFocus
+          aria-invalid={tried && refusal !== undefined}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </Field>
+    </FormDialog>
   );
 }

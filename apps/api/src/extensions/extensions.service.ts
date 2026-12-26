@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
@@ -16,6 +26,7 @@ import {
   toolAccepts,
   toolEngine,
 } from "@repo/extensions/extension";
+import { servableImage } from "@repo/extensions/images";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planSchema } from "@repo/extensions/plan";
 import {
@@ -36,6 +47,7 @@ import type { Reach } from "#src/accounts/project-access";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
+import { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
   planDefaultOf,
   ProjectExtensionsService,
@@ -106,6 +118,9 @@ async function linkUnder(folder: string): Promise<string | undefined> {
  * imported from a folder of a public GitHub repository at a commit, removed when no application
  * needs them. An import writes a folder into `EXTENSIONS_DIR`, which the executor reads too.
  */
+/** The two images an extension presents itself with. */
+export type ExtensionImage = "icon" | "banner";
+
 @Injectable()
 export class ExtensionsService {
   private readonly logger = new Logger(ExtensionsService.name);
@@ -117,6 +132,7 @@ export class ExtensionsService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
     @Inject(ProjectExtensionsService) private readonly modules: ProjectExtensionsService,
+    @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
   ) {}
 
   /**
@@ -232,7 +248,45 @@ export class ExtensionsService {
       model: installed.model !== undefined,
       tools: toolsOf(extension),
       uses,
+      icon: this.imageUrl(installed, "icon"),
+      banner: this.imageUrl(installed, "banner"),
     };
+  }
+
+  /** The address of an image the manifest names, versioned so a new release is read again. */
+  private imageUrl({ extension }: InstalledExtension, what: ExtensionImage) {
+    return extension[what] === undefined
+      ? null
+      : `/extensions/${extension.key}/images/${what}?v=${encodeURIComponent(extension.version)}`;
+  }
+
+  /**
+   * The icon or the banner of an installed extension: the bytes, and the type found in them. What
+   * the author wrote is not trusted: the file must be inside the extension's folder, of a format,
+   * a weight and a size the tool accepts, and a SVG must hold no script (`servableImage`).
+   */
+  async image(id: string, what: ExtensionImage) {
+    const installed = this.store.find(id);
+    const path = installed?.extension[what];
+    if (installed === undefined || path === undefined) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    const full = resolve(installed.folder, path);
+    if (relative(installed.folder, full).startsWith("..")) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    // The real path, so that a link inside the folder cannot lead to a file outside it.
+    const real = await realpath(full).catch(() => undefined);
+    const root = await realpath(installed.folder).catch(() => undefined);
+    if (real === undefined || root === undefined || relative(root, real).startsWith("..")) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    const data = await readFile(real).catch(() => undefined);
+    const found = data && servableImage(data, what);
+    if (data === undefined || found === undefined) {
+      throw new NotFoundException({ statusCode: 404, problem: "no_image" });
+    }
+    return { data, type: found.type };
   }
 
   /**
@@ -273,23 +327,43 @@ export class ExtensionsService {
   }
 
   /** Why the extension of `manifest` cannot be installed from `repository`, if it cannot. */
-  private refusalOf(
+  private async refusalOf(
     manifest: unknown,
     repository: string,
-  ):
+  ): Promise<
     | {
         ok: false;
         problem: "invalid_extension" | "built_in" | "id_taken" | "kind_taken" | "tool_too_old";
         message: string;
       }
-    | { ok: true; extension: Extension; installed: InstalledExtension | undefined } {
+    | { ok: true; extension: Extension; installed: InstalledExtension | undefined }
+  > {
     const parsed = extensionSchema.safeParse(manifest);
     if (!parsed.success) {
       return { ok: false, problem: "invalid_extension", message: issuesOf(parsed.error) };
     }
-    // A manifest 2 names the owner of its repository: another's would pass for theirs.
+    // The id is fixed at the first publication (ADR 0101). An extension of the registry is judged by
+    // the repository the registry names for its id, not by the name of the account that holds it:
+    // that account may have been renamed, or given the extension, and its old name may now be
+    // someone else's. One the registry does not list keeps the rule of its first import: the owner
+    // of the id is the owner of the repository.
     const owner = parsed.data.id.includes("/") ? parsed.data.id.split("/")[0] : undefined;
-    if (owner !== undefined && owner.toLowerCase() !== repository.split("/")[0]!.toLowerCase()) {
+    const listing =
+      owner === undefined ? undefined : await this.marketplace.listingOf(parsed.data.id);
+    const listedHere =
+      listing?.state === "listed" && sameRepository(listing.repository, repository);
+    if (listing?.state === "listed" && !listedHere) {
+      return {
+        ok: false,
+        problem: "id_taken",
+        message: `${parsed.data.id} is listed in the registry in ${listing.repository}, not in ${repository}`,
+      };
+    }
+    if (
+      !listedHere &&
+      owner !== undefined &&
+      owner.toLowerCase() !== repository.split("/")[0]!.toLowerCase()
+    ) {
       return {
         ok: false,
         problem: "invalid_extension",
@@ -329,7 +403,8 @@ export class ExtensionsService {
       }
     }
     const known = this.store.find(extension.key);
-    if (known && !sameRepository(known.source.repository, repository)) {
+    // Installed from where it was: the registry now names the repository it moved to.
+    if (known && !listedHere && !sameRepository(known.source.repository, repository)) {
       return {
         ok: false,
         problem: "id_taken",
@@ -377,7 +452,7 @@ export class ExtensionsService {
             this.logger.debug(`${repository}/${folder}: ${(error as Error).message}`);
           }
           const read = extensionSchema.safeParse(manifest);
-          const refusal = this.refusalOf(manifest, repository);
+          const refusal = await this.refusalOf(manifest, repository);
           const compatible =
             !refusal.ok && refusal.problem === "tool_too_old"
               ? await this.compatibleBefore(repository, folder, tags, at)
@@ -423,7 +498,7 @@ export class ExtensionsService {
         this.logger.debug(`${repository}/${path} at ${tag}: ${(error as Error).message}`);
         return null;
       }
-      const refusal = this.refusalOf(manifest, repository);
+      const refusal = await this.refusalOf(manifest, repository);
       if (refusal.ok) return { ref: tag, version: refusal.extension.version };
     }
     return null;
@@ -453,7 +528,7 @@ export class ExtensionsService {
       } catch (error) {
         throw new ExtensionRefused("invalid_extension", (error as Error).message);
       }
-      const refusal = this.refusalOf(manifest, repository);
+      const refusal = await this.refusalOf(manifest, repository);
       if (!refusal.ok) throw new ExtensionRefused(refusal.problem, refusal.message);
       const link = await linkUnder(from);
       if (link) {

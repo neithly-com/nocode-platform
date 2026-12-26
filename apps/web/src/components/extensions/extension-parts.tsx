@@ -22,6 +22,7 @@ import {
 import { projectsOf } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { errorMessage, FormError } from "#src/components/form";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
@@ -190,7 +191,7 @@ export function Update({
       ) : (
         <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5">
           <Button size="sm" className="self-start" disabled={busy} onClick={() => void update()}>
-            <ArrowUpCircle aria-hidden />
+            {busy ? <Spinner /> : <ArrowUpCircle aria-hidden />}
             {busy ? t("panel.updating") : t("panel.update", { version: newer.version })}
           </Button>
           <p className="text-xs text-muted-foreground">{t("panel.updateHint")}</p>

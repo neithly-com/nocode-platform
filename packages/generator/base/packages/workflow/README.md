@@ -175,6 +175,17 @@ createOrder(@Body({ schema: createOrderInput }) body: CreateOrderInput) {
 To refuse a request, throw `new WorkflowError(404, "Unknown product")`: the API answers with that
 status and that message.
 
+An extension that must run a workflow of the project inside its own transaction (the « New person »
+workflow of a sign-in) calls `engine.callWorkflow(slug, input, { tx })`. The workflow runs
+in the request, over the transaction `tx`: the rows it writes commit or roll back with the
+extension's, its `transaction` blocks are savepoints, and a block that fails is undone alone. Nothing
+is recorded in `wf`, so the input (a sign-up) is kept nowhere, and a field the workflow does not
+declare is refused with a 422. The whole call is a savepoint of `tx`: if it fails, none of its writes
+remain, even when the extension catches the error. A workflow that runs `oneAtATime` is refused: its
+turn would end before the caller commits. The counters of the call use the engine's own pool, as a
+call in a route does: a caller that holds a connection of the pool for each of its concurrent calls
+can exhaust it.
+
 A request that may be sent twice (a double click, a client that retries) carries an
 `Idempotency-Key` header: the same key with the same input, from the same sender, gives the answer
 of the first request and runs nothing again (`engine.runSync(workflow, input, { idempotencyKey })`).

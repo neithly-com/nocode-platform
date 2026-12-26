@@ -42,9 +42,24 @@ export function installDue(
   );
 }
 
-/** What is counted of the errors of a file: all of them, or all but the unresolved modules. */
-export function countable<T extends { message: string }>(errors: readonly T[], due: boolean): T[] {
-  return due ? errors.filter((error) => !isMissingModule(error.message)) : [...errors];
+/**
+ * What is counted of the errors of a file: all of them, or all but the unresolved modules, and an
+ * error said twice at one line (a mistake TypeScript finds at two columns, or that the linter says
+ * again) once. The list of the problems of the branch folds those the same way, so the top bar,
+ * the bottom bar and the explorer give one count for the same faults.
+ */
+export function countable<T extends { message: string; line?: number }>(
+  errors: readonly T[],
+  due: boolean,
+): T[] {
+  const seen = new Set<string>();
+  return errors.filter((error) => {
+    if (due && isMissingModule(error.message)) return false;
+    const key = `${error.line ?? ""}\u0000${error.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /**

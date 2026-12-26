@@ -193,7 +193,11 @@ export function TableView({ component, where }: { component: TableComponent; whe
                   .map((each) => say(each.text, from)),
                 startsGroup: column.startsGroup,
                 bypass:
-                  rule.bypass && readAt(element, rule.bypass.when) === true
+                  rule.bypass &&
+                  readAt(element, rule.bypass.when) === true &&
+                  (rule.bypass.with === undefined ||
+                    readAt(valueRead(rule.extension, from, rule.document), rule.bypass.with) ===
+                      true)
                     ? say(rule.bypass.text, from)
                     : undefined,
                 cells: column.cells,

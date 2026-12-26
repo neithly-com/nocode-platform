@@ -3,7 +3,7 @@ export type Packument = {
   license?: unknown;
   repository?: unknown;
   readme?: unknown;
-  maintainers?: unknown[];
+  maintainers?: unknown;
   time?: Record<string, string>;
   "dist-tags"?: Record<string, string>;
   versions?: Record<string, Version>;
@@ -22,6 +22,8 @@ export type Version = {
   peerDependenciesMeta?: Record<string, { optional?: boolean } | undefined>;
   repository?: unknown;
   homepage?: unknown;
+  readme?: unknown;
+  dist?: { tarball?: unknown };
 };
 
 /** The old forms of a licence field: a string, or `{ type }`. */

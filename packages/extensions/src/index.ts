@@ -162,6 +162,11 @@ const nestjs: AppKind = {
       operation: "hook",
       since: "2026.12.25",
     },
+    {
+      id: "api.simulation@1",
+      operation: "hook",
+      since: "2026.12.25",
+    },
   ],
 };
 

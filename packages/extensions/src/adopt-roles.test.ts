@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adoptRoles, markScoped, oldRoleNames } from "./adopt-roles";
+import { adoptRoles, droppedSpellings, markScoped, oldRoleNames } from "./adopt-roles";
 
 const shipped = JSON.stringify({
   version: 1,
@@ -22,6 +22,13 @@ describe("adoptRoles", () => {
     ]);
     expect(oldRoleNames(`export const ROLES = [] as const;`)).toEqual([]);
     expect(oldRoleNames(undefined)).toEqual([]);
+  });
+
+  it("names the spelling of a role that is not kept (#1748)", () => {
+    expect(
+      droppedSpellings(`export const ROLES = ["admin", "Admin", "editor", "editor"] as const;`),
+    ).toEqual([{ kept: "admin", dropped: "Admin" }]);
+    expect(droppedSpellings(`export const ROLES = ["admin", "user"] as const;`)).toEqual([]);
   });
 
   it("adds the roles the project had under Admin, with ids that do not change", () => {

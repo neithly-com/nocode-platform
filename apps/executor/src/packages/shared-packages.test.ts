@@ -247,6 +247,54 @@ describe(
       expect(await ownStore()).toEqual(stored);
     });
 
+    type JobView = { status: string; steps: { name: string; status: string }[] };
+
+    /** Starts the checks over drafts and waits for their install: the later steps do not matter here. */
+    async function installOf(id: string, drafts: Draft[]) {
+      const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
+        .send({
+          kind: "checks",
+          branch: "main",
+          drafts: { savedAt: new Date().toISOString(), changes: drafts },
+        })
+        .expect(202);
+      for (let waited = 0; waited < 60_000; waited += 200) {
+        const { body: job } = await call("get", `/v1/projects/${id}/jobs/${started.id}`).expect(
+          200,
+        );
+        const install = (job as JobView).steps.find((step) => step.name === "install");
+        if (install && !["pending", "running"].includes(install.status)) return install;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      throw new Error("The install of the checks did not end");
+    }
+
+    it("links the checks over drafts that touch a manifest from the store when their lockfile is the one the manifests ask", async () => {
+      const id = await project();
+      const preview = await change(id, { action: "add", name: "marque" });
+      expect(preview.files.map((file) => file.path)).toContain("pnpm-lock.yaml");
+
+      const install = await installOf(id, preview.files);
+
+      expect(install.status).toBe("passed");
+      const modules = join(root, id, "work-drafts", "main", "apps", "livraison", "node_modules");
+      expect(await readlink(join(modules, "marque"))).toContain(".store-view");
+      // The project did not fetch the package into a store of its own.
+      await expect(stat(join(root, id, ".pnpm-store"))).rejects.toThrow("ENOENT");
+    });
+
+    it("installs the checks over a manifest whose lockfile is out of date with the project's own store", async () => {
+      const id = await project();
+      const preview = await change(id, { action: "add", name: "marque" });
+      // The manifest alone: the lockfile of the head does not have the package.
+      const manifest = preview.files.filter((file) => file.path.endsWith("package.json"));
+
+      const install = await installOf(id, manifest);
+
+      expect(install.status).toBe("passed");
+      expect((await stat(join(root, id, ".pnpm-store"))).isDirectory()).toBe(true);
+    });
+
     it("removes the own store of a project that has a view, at the daily cleaning, and only that one", async () => {
       const service = app.get(WorkspacesService);
       const withView = randomUUID();
