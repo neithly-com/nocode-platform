@@ -1,0 +1,42 @@
+import { Controller, Get, Inject, NotFoundException, Param, Post } from "@nestjs/common";
+import { ApiOperation, ApiParam, ApiResponse } from "@nestjs/swagger";
+import { type Db, ordersTable } from "@repo/db";
+import { eq } from "drizzle-orm";
+
+import { ForKey } from "#src/apps/api-key.guard";
+import { WORKFLOW_DB } from "#src/workflows/workflows.module";
+
+@Controller("orders")
+export class OrdersController {
+  constructor(@Inject(WORKFLOW_DB) private readonly db: Db) {}
+
+  @Get(":id")
+  @ForKey()
+  @ApiOperation({
+    summary: "Read an order",
+    description: "Returns the order with its **status** and its total.",
+  })
+  @ApiParam({ name: "id", description: "The identifier of the order" })
+  @ApiResponse({ status: 200, description: "The order" })
+  @ApiResponse({ status: 404, description: "No order has this identifier" })
+  async read(@Param("id") id: string) {
+    const [order] = await this.db.select().from(ordersTable).where(eq(ordersTable.id, id)).limit(1);
+    if (!order) {
+      throw new NotFoundException();
+    }
+    return order;
+  }
+
+  @Post(":id/pay")
+  @ForKey()
+  async pay(@Param("id") id: string) {
+    await this.db.transaction(async (tx) => {
+      const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, id)).limit(1);
+      if (!order) {
+        throw new NotFoundException();
+      }
+      await tx.update(ordersTable).set({ status: "paid" }).where(eq(ordersTable.id, id));
+    });
+    return { paid: true };
+  }
+}

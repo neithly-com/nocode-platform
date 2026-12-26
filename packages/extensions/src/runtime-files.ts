@@ -46,6 +46,7 @@ export function runtimeFiles(root: string): RuntimeFile[] {
             "@nestjs/core": "catalog:",
             "@repo/tsconfig": "workspace:*",
             "@types/node": "catalog:",
+            rxjs: "catalog:",
           },
         },
         null,

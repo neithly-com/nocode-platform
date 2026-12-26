@@ -458,7 +458,13 @@ const screens = {
             columns: [
               {
                 type: "column",
-                each: { document: "rights.json", path: "roles", key: "id", title: "name" },
+                each: {
+                  document: "rights.json",
+                  path: "roles",
+                  key: "id",
+                  title: "name",
+                  bypass: { when: "system", text: "Passes every rule", with: "adminBypass" },
+                },
                 extend: { at: "hello#matrix.row@1" },
                 // The rights of a role are a list of actions per table, in the role itself.
                 cells: ["read", "create", "update", "delete"].map((action, at) => ({
@@ -910,6 +916,46 @@ describe("the screens of extensions", () => {
     await expect.poll(() => written.length).toBe(3);
     expect(JSON.parse(written[2]!.content).rows.clients.manager).toBe("all");
     expect(JSON.parse(written[1]!.content).rules.clients.manager.read).toBe("own");
+  });
+
+  it("says a system role passes every rule only while the option of the document holds (#1879)", async () => {
+    const index = () =>
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          truncated: false,
+          problems: [],
+          elements: [
+            {
+              kind: "table",
+              path: "packages/db/src/tables/clients.table.ts",
+              at: { line: 1, column: 1 },
+              declaredAs: "clients",
+              name: "clients",
+              columns: [],
+            },
+          ],
+        }),
+      );
+    const roles = [
+      { id: "admin", name: "Admin", system: true },
+      { id: "manager", name: "Manager" },
+    ];
+    worker.use(index());
+    // The option is on: only the system role says it.
+    document = JSON.stringify({ adminBypass: true, roles, rules: {} });
+    const on = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
+    await expect.element(on.getByText("Admin", { exact: true })).toBeVisible();
+    await expect.element(on.getByText("Passes every rule")).toBeVisible();
+    expect(on.container.textContent?.split("Passes every rule").length).toBe(2);
+    await on.unmount();
+    // The option is off: the role is still a system role, and says nothing.
+    document = JSON.stringify({ adminBypass: false, roles, rules: {} });
+    const off = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
+    await expect.element(off.getByText("Admin", { exact: true })).toBeVisible();
+    expect(off.container.textContent).not.toContain("Passes every rule");
   });
 
   it("draws cards nested by their parent, moves one under another and keeps one apart", async () => {

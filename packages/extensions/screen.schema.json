@@ -733,6 +733,11 @@
                           }
                         }
                       ]
+                    },
+                    "with": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
                     }
                   },
                   "required": ["when", "text"],
@@ -1571,6 +1576,11 @@
                                     }
                                   }
                                 ]
+                              },
+                              "with": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
                               }
                             },
                             "required": ["when", "text"],

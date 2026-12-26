@@ -498,9 +498,19 @@
   "insert": {
     "filled": "Filled in by the database",
     "required": "required",
-    "missing_one": "Required, without a value: <fields>{{fields}}</fields>.",
-    "missing_other": "Required, without a value: <fields>{{fields}}</fields>.",
     "others": "The other columns take their default value, or null."
+  },
+  "missingColumns": {
+    "title_one": "{{count}} required column without a value",
+    "title_other": "{{count}} required columns without a value",
+    "text_one": "Table <code>{{table}}</code> refuses the row while it is empty:",
+    "text_other": "Table <code>{{table}}</code> refuses the row while they are empty:",
+    "add_one": "Add this value",
+    "add_other": "Add these {{count}} values",
+    "mark_one": "Required column without a value: {{columns}}. The drawer adds it.",
+    "mark_other": "Required columns without a value: {{columns}}. The drawer adds them.",
+    "list": "The required columns",
+    "failed": "The values could not be added."
   },
   "request": {
     "method": "Method",

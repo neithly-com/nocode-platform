@@ -15,6 +15,10 @@ What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the 
 | `defineCheck`     | `*.check.ts`    | A check of the rules the extension keeps in the project, run with the checks of the project and shown with its problems                        |
 | `privateColumn`   |                 | A column the console hides by default                                                                                                          |
 
+## npm packages
+
+The `dependencies` of your `package.json` are the packages your code needs in a project: `"nodemailer": "^7.0.0"`. `build` writes them in the plans, and an install adds them to the project, which keeps its own version of a package it already has. Write the versions as `^7.0.0`, `~7.1.0` or `7.1.2`. What only you use, the SDK included, stays in `devDependencies`.
+
 ## Settings asked at install
 
 | Function                            | Asks for                                     |
@@ -52,6 +56,10 @@ The same extension, in functions that say their name first and give the editor t
 | ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
 | `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                       |
 | `node(name, options, handler)`                    | `@repo/extension-sdk`       | `defineNode`                                                                        |
+| `signIn(name, handler)`                           | `@repo/extension-sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
+| `hook.beforeRequest`, `.personCreated`            | `@repo/extension-sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
+| `hook.nestModule(module)`                         | `@repo/extension-sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
+| `check(name, handler)`                            | `@repo/extension-sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
 | `field(name, schema)`                             | `@repo/extension-sdk`       | A field of a node, and its name                                                     |
 | `table(name, columns)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                       |
 | `secret(column)`                                  | `@repo/extension-sdk/table` | `privateColumn`                                                                     |
@@ -77,7 +85,8 @@ export default route.get(
 ```
 
 - The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`.
-- `throw error(status, message, { code })` answers `{ message, code }`. Without `code`, it is that of the status: `not_found`.
+- `throw error(status, message, { code })` answers `{ statusCode, error, message, code }`, the form of the errors of the project plus a `code` that stays when the message changes. Without `code`, it is that of the status: `not_found`. The refusals of the tool have one too: `invalid_input` (400, with `issues`), `sign_in_required`, `api_key_required` (401), `role_required` (403), `too_many_requests` (429).
+- The routes of an extension follow the project: under its global prefix (`/api/orders` where the project serves everything under `/api`), behind the guards and the interceptors it gave to all its routes, and listed at their real address in the document of the API. A guard of the project reads who a route lets in on its handler: `Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler())` (from `@repo/extension-sdk/nestjs`) gives `{ extension, method, path, access }`. A guard or an interceptor scoped to the request (`Scope.REQUEST`) stops the application from starting when an extension has routes. The pipes and the filters of the project do not apply to them.
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
@@ -88,6 +97,21 @@ export default route.get(
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 
 ## Providers, services and the person who calls
+
+`signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
+
+```ts
+import { signIn } from "@repo/extension-sdk";
+
+export default signIn("Email and password", async ({ request, settings, db }) => {
+  // The user as { id, roles? }, or null when the request is not for this sign-in.
+  return request.headers.authorization === settings.token ? { id: "u1" } : null;
+});
+```
+
+`roles(name, handler)`, in the same form, answers which role a person has (Permissions core only); `ref` and `set`, as options, answer the other two things the application asks it.
+
+`hook.beforeRequest` and `hook.personCreated` take an option before the handler, `{ order: "first" | "last" }`, and `hook.nestModule(module, { order })` after the module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` reads the project and says each fault with `problem`.
 
 - `kind: "roles"` answers which role a person has (`roleOf`, and `setRole` to give one). The Permissions extension is the one that does.
 - `kind: "service"` lends an object to the other extensions, under the key of its folder (`neithly-com--profiles`). An extension reads one with `context.use("neithly-com--profiles")`, and only if it declared that extension in `requires` or `integrates`.
@@ -116,5 +140,6 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |
 | `callHook(hook, request, context)`         | A hook at `api.request@1`           |
+| `testExtension(extension, options)`        | The routes of a whole extension     |
 
 The README of the package, `packages/extension-sdk/README.md`, has the examples.

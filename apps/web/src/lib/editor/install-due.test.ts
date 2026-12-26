@@ -61,6 +61,16 @@ describe("the errors of a module not found, while an install is due (H1)", () =>
     expect(countable(errors, true)).toEqual([errors[1]]);
     expect(countable(errors, false)).toEqual(errors);
   });
+
+  it("counts an error said twice at one line once, so that every count of the editor agrees", () => {
+    const twice = [
+      { line: 3, message: "Property 'a' does not exist." },
+      { line: 3, message: "Property 'a' does not exist." },
+      { line: 4, message: "Property 'a' does not exist." },
+    ];
+    expect(countable(twice, false)).toEqual([twice[0], twice[2]]);
+    expect(countable(twice, true)).toEqual([twice[0], twice[2]]);
+  });
 });
 
 describe("the errors of a file left out whole, with no install or configuration (H1)", () => {

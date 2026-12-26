@@ -63,7 +63,41 @@ jobs:
         shell: bash
         run: node scripts/ci-changes.ts | tee -a "$GITHUB_OUTPUT"
 
+  # A push to dev whose very commit the merge queue already passed: `ci`, `web-tests` and
+  # `generated-project` ran on it there (the queue runs just those), and run again here would take
+  # five runners to say the same (scripts/queue-tested.ts). Only a green run of the queue on this
+  # exact commit counts; any other push, or a lookup that fails, runs everything. `check-project`
+  # is not skipped: the queue never ran it. Skipped on pull requests and in the queue.
+  queue-tested:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # To check out the script, and to read the runs of this workflow.
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.lookup.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/queue-tested.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - id: lookup
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/queue-tested.ts | tee -a "$GITHUB_OUTPUT"
+
   ci:
+    needs: queue-tested
+    # !cancelled(): the job it needs is skipped on a pull request, and a skipped one would skip this.
+    if: ${{ !cancelled() && needs.queue-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -134,8 +168,10 @@ jobs:
 
   # The tests of the console (apps/web), about 8 minutes on one machine: each part runs a third.
   web-tests:
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, queue-tested]
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.web == 'true'
+      && needs.queue-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -337,8 +373,10 @@ jobs:
   # project (the `rowCount` of PR 954) reached staging. The full check of a generated project
   # (lint, tests, build) is the job below, too long for the queue.
   generated-project:
-    needs: changes
-    if: needs.changes.outputs.generator == 'true'
+    needs: [changes, queue-tested]
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.generator == 'true'
+      && needs.queue-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

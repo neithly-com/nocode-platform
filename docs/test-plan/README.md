@@ -4,10 +4,14 @@ What must be true for each use case, in each condition, and the test that checks
 idea: the details are in the tests.
 
 The plan is one file per use case, in this folder, so that two pull requests rarely edit the same
-file. A new behavior or test goes in the file of its use case with the code (a new file for a new
-use case, starting with a `##` heading): complete the sentence of the row that already says the
-idea, and cite the test there, or add a short row. What no test covers has a row of its own,
-which says why.
+file. A use case that several pull requests write in at the same time can be a folder of its name
+(for example `docs/test-plan/screens-of-extensions/`, once its rows are moved there) with one file
+per feature in it, each starting with a `##` heading: a pull request adds its rows to the file of
+its feature, or a new file, never to the end of a table that others also extend, where two
+insertions in the same place always conflict. A new behavior or test goes in the file of its use
+case with the code (a new file for a new use case, starting with a `##` heading): complete the
+sentence of the row that already says the idea, and cite the test there, or add a short row. What no
+test covers has a row of its own, which says why.
 
 ## Conditions
 

@@ -104,6 +104,8 @@ Put the name of your copy, twice. It is listed before anything is removed, which
 restored, run the command again, with another copy if need be. Without Compose, `backups` is the
 folder you gave the updater, such as `/srv/neithly-studio-backups`.
 
+A copy leaves out the packages of the projects. At its start the tool installs again those Dev runs from, which takes a moment and needs the network: until then the applications of Dev are down. If it cannot, Dev stays stopped and the logs of the tool say so: deploy Dev again once the network is back.
+
 A copy goes with the version that made it. After an update that failed, the previous version already
 runs again. After one that went through, go back to the previous version first: with Compose, put its
 tag, such as `v2026.12.20`, in the `image:` of the tool, then run
@@ -172,7 +174,7 @@ without what it can make again:
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='node_modules' --exclude='.pnpm-store' --exclude='.store-view' --exclude='.shared-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
 docker start neithly-studio
 ```
 

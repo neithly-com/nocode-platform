@@ -23,7 +23,7 @@ Les colonnes secrètes d'une table ne sont jamais lues ni écrites par ses route
 
 L'onglet **Réglages** d'une route tient ce qui n'est pas son code : la méthode et le chemin, qui peut l'appeler, le statut de sa réponse, et la corbeille rouge qui la supprime. Chacun s'écrit dans le contrôleur.
 
-Un chemin qui sort du contrôleur, change les `:paramètres` ou est déjà pris est refusé, de même qu'une route sous une garde de sa classe.
+Un chemin qui sort du contrôleur, change les `:paramètres` ou est déjà pris est refusé. Quand la classe du contrôleur protège ses routes, leur accès ne s'y change pas.
 
 ## Modifier une route
 
@@ -35,6 +35,8 @@ Ce que l'éditeur ne sait pas lire reste dans la [vue Code](code-view.md).
 
 Un bloc **Transaction** garde toutes ses écritures, ou aucune. Ajoutez-le avec **+**, ou par un clic droit sur les blocs choisis puis **Mettre dans un bloc**.
 
+![Une route avec une transaction, dessinée comme un bloc qui contient des blocs](../images/fr/routes-transaction.webp)
+
 | Dans une transaction             | Règle                                             |
 | -------------------------------- | ------------------------------------------------- |
 | Requêtes                         | Écrites avec `tx`, la connexion de la transaction |
@@ -42,8 +44,12 @@ Un bloc **Transaction** garde toutes ses écritures, ou aucune. Ajoutez-le avec 
 | Autre transaction, workflow      | Non proposés                                      |
 | Glisser un bloc dedans ou dehors | Refusé : le bloc garderait la mauvaise connexion  |
 
+Un bloc qui est la valeur d'un `return` est d'abord mis dans une variable, que la route renvoie ensuite, quand un geste le demande à part. Mettre le lancement d'un workflow dans une transaction est refusé, car il n'est pas annulé avec elle : placez-le après la transaction.
+
 ## Documentation
 
-L'onglet **Documentation** d'une route porte son résumé, sa description, ses entrées et ses réponses, à côté d'un aperçu de ce que Swagger affiche. Tout cela est écrit dans le code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
+L'onglet **Documentation** d'une route porte son résumé, sa description, ses entrées et ses réponses, avec un aperçu de ce que Swagger affiche. Tout cela est écrit dans le code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
+
+![L'onglet Documentation d'une route](../images/fr/routes-documentation.webp)
 
 L'application les sert sur `/swagger` ; en [production](environments.md), seule la clé admin l'ouvre.
