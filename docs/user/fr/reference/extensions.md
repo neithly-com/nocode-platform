@@ -15,6 +15,10 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 | `defineCheck`     | `*.check.ts`    | Un contrôle des règles que l'extension garde dans le projet, lancé avec les contrôles du projet et montré avec ses problèmes                              |
 | `privateColumn`   |                 | Une colonne que la console cache par défaut                                                                                                               |
 
+## Paquets npm
+
+Les `dependencies` de votre `package.json` sont les paquets dont votre code a besoin dans un projet : `"nodemailer": "^7.0.0"`. `build` les écrit dans les plans, et l'installation les ajoute au projet, qui garde sa version d'un paquet qu'il a déjà. Écrivez les versions `^7.0.0`, `~7.1.0` ou `7.1.2`. Ce que vous êtes seul à utiliser, le SDK compris, reste dans `devDependencies`.
+
 ## Réglages demandés à l'installation
 
 | Fonction                            | Demande                                      |

@@ -47,6 +47,8 @@ describe("the plan of an extension", () => {
       withOperation({ op: "files", paths: ["/etc/passwd"] }),
       withOperation({ op: "files", paths: ["src\\..\\x.ts"] }),
       withOperation({ op: "files", paths: ["./src/x.ts"] }),
+      withOperation({ op: "dependency", catalog: { zod: ">=4.0.0 <5.0.0" } }),
+      withOperation({ op: "dependency", catalog: { zod: "^4.0.0\nother: 1" } }),
       withOperation({ op: "hook", at: "anywhere", file: "src/guard.hook.ts" }),
       withOperation({ op: "hook", at: "nestjs.imports@1", file: "../guard.hook.ts" }),
       // As ADR 0051 wrote it, which nothing ever applied.
