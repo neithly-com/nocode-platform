@@ -45,6 +45,51 @@ export const users = table("users", {
 `,
 };
 
+const SHORT_SIGN_IN: Record<string, string> = {
+  "src/basic.provider.ts": `import { signIn } from "@neithly/sdk";
+
+export default signIn("Email and password", async ({ request, db }) => {
+  const own = { kind: "roles", name: "not this one" };
+  return request.headers.authorization ? { id: "u1", own, db } : null;
+});
+`,
+  "src/roles.provider.ts": `import { roles } from "@neithly/sdk";
+
+export default roles("Roles of the rules", ({ userId }) => userId);
+`,
+  "src/stop.hook.ts": `import { hook } from "@neithly/sdk";
+
+export default hook.beforeRequest({ order: "first" }, ({ request }) => {
+  const own = { order: "last", at: "noon" };
+  return request.path === "/stop" ? { status: 418, body: own } : undefined;
+});
+`,
+  "src/clear.hook.ts": `import { hook } from "@neithly/sdk";
+
+export default hook.personCreated(async ({ person, db }) => {
+  const own = { order: "first" };
+  await db.delete(person.id, own);
+});
+`,
+  "src/audit.hook.ts": `import { hook } from "@neithly/sdk";
+
+export default hook.nestModule(AuditModule, { order: "last" });
+`,
+  "src/rules.check.ts": `import { check } from "@neithly/sdk";
+
+export default check("Rules point to existing roles", async ({ read, problem }) => {});
+`,
+};
+
+const LONG_SIGN_IN: Record<string, string> = {
+  "src/basic.provider.ts": `export default defineProvider({ kind: "auth", name: "email-and-password" });\n`,
+  "src/roles.provider.ts": `export default defineProvider({ kind: "roles", name: "roles-of-the-rules" });\n`,
+  "src/stop.hook.ts": `export default defineHook({ at: "api.request@1", order: "first", run });\n`,
+  "src/clear.hook.ts": `export default defineHook({ at: "api.person-created@1", run });\n`,
+  "src/audit.hook.ts": `export default defineHook({ at: "nestjs.imports@1", order: "last", module });\n`,
+  "src/rules.check.ts": `export default defineCheck({ name: "rules", run });\n`,
+};
+
 const LONG: Record<string, string> = {
   "src/hash.node.ts": `export default defineNode({ name: "Hash a password", category: "basic-auth" });\n`,
   "src/login.route.ts": `export default defineRoute({ method: "POST", path: "/auth/login" });\n`,
@@ -109,6 +154,34 @@ describe("building an extension in short functions", () => {
 
     expect(short.problems).toEqual([]);
     expect(short).toEqual(buildPlans(definition, LONG));
+  });
+
+  it("gives the plans of a sign-in, the hooks and a check, as the older writing does", () => {
+    const short = buildPlans(definition, SHORT_SIGN_IN);
+
+    expect(short.problems).toEqual([]);
+    expect(short).toEqual(buildPlans(definition, LONG_SIGN_IN));
+    expect(short.plans[0]!.plan.operations).toContainEqual({
+      op: "provider",
+      kind: "auth",
+      name: "email-and-password",
+      file: "src/basic.provider.ts",
+    });
+  });
+
+  it("says a sign-in or a hook it cannot read", () => {
+    const { problems, plans } = buildPlans(definition, {
+      "src/a.provider.ts": "export default signIn(NAME, () => null);\n",
+      "src/b.hook.ts": "export default hook.somethingElse(() => 1);\n",
+    });
+
+    expect(problems).toEqual([
+      "src/a.provider.ts: its kind and its name are not written as strings",
+      "src/b.hook.ts: its hook point is not written as a string, as nestjs.imports@1",
+    ]);
+    expect(
+      plans[0]!.plan.operations.filter(({ op }) => op === "provider" || op === "hook"),
+    ).toEqual([]);
   });
 
   it("takes the category a node says itself", () => {
@@ -259,6 +332,10 @@ describe("what the short functions need", () => {
     [`import type { ExtensionContext } from "@neithly/sdk";`, true],
     [`import { defineRoute, defineNode } from "@repo/extension-sdk";`, false],
     [`import { route } from "./route";\nimport { target } from "@repo/extension-sdk";`, false],
+    [`import { signIn } from "@neithly/sdk";`, true],
+    [`import { hook } from "@repo/extension-sdk";`, true],
+    [`import { check } from "@neithly/sdk";`, true],
+    [`import { defineHook } from "@repo/extension-sdk";`, false],
   ])("is told from the imports of a file: %s", (text, short) => {
     expect(isShortWriting(text)).toBe(short);
   });

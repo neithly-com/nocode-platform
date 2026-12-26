@@ -52,6 +52,10 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 | ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
 | `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                           |
 | `node(nom, options, handler)`                     | `@repo/extension-sdk`       | `defineNode`                                                                            |
+| `signIn(nom, handler)`                            | `@repo/extension-sdk`       | `defineProvider({ kind: "auth" })` : qui appelle, ou `null`                             |
+| `hook.beforeRequest`, `.personCreated`            | `@repo/extension-sdk`       | `defineHook` sur `api.request@1`, `api.person-created@1`                                |
+| `hook.nestModule(module)`                         | `@repo/extension-sdk`       | `defineHook` sur `nestjs.imports@1`                                                     |
+| `check(nom, handler)`                             | `@repo/extension-sdk`       | `defineCheck` : le handler dit chaque défaut avec `problem(fichier, message, chemin?)`  |
 | `field(nom, schéma)`                              | `@repo/extension-sdk`       | Un champ d'un nœud, et son nom                                                          |
 | `table(nom, colonnes)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                           |
 | `secret(colonne)`                                 | `@repo/extension-sdk/table` | `privateColumn`                                                                         |
@@ -88,6 +92,21 @@ export default route.get(
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
 
 ## Fournisseurs, services et la personne qui appelle
+
+`signIn` dit comment les gens se connectent. Son nom est montré à qui installe l'extension, et le plan le garde en minuscules, `email-and-password` :
+
+```ts
+import { signIn } from "@repo/extension-sdk";
+
+export default signIn("Email and password", async ({ request, settings, db }) => {
+  // L'utilisateur sous la forme { id, roles? }, ou null si la requête n'est pas pour cette connexion.
+  return request.headers.authorization === settings.token ? { id: "u1" } : null;
+});
+```
+
+`roles(nom, handler)`, de la même forme, dit quel rôle a une personne (cœur Permissions seulement) ; `ref` et `set`, en options, répondent aux deux autres demandes de l'application.
+
+`hook.beforeRequest` et `hook.personCreated` prennent une option avant le handler, `{ order: "first" | "last" }`, et `hook.nestModule(module, { order })` après le module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` lit le projet et dit chaque défaut avec `problem`.
 
 - `kind: "roles"` dit quel rôle a une personne (`roleOf`, et `setRole` pour en donner un). L'extension Permissions est celle qui le fait.
 - `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`neithly-com--profiles`). Une extension le lit avec `context.use("neithly-com--profiles")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
