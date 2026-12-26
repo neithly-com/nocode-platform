@@ -699,7 +699,7 @@ describe("a list drawn as a table, its add button above", () => {
     item: [
       { type: "field", document: "p.json", path: "name", label: { key: "name" }, control: "text" },
     ],
-    add: { label: { key: "add" }, default: {}, ...((more.add as object) ?? {}) },
+    add: { label: { key: "add" }, default: {}, ...(more.add as object) },
     ...Object.fromEntries(Object.entries(more).filter(([key]) => key !== "add")),
   });
   const read = (component: unknown) =>
