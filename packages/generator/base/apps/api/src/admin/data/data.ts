@@ -251,6 +251,9 @@ function param(column: TableColumn, value: unknown): SQL {
 /** The condition of a filter on its column. */
 function condition(column: TableColumn, { op, value }: Filter): SQL {
   const name = sql.identifier(column.name);
+  // Read by `conditionOf`, which knows the table: never reaches a single column.
+  if (op === "duplicate")
+    throw new DataRefusal(400, `The filter duplicate on ${column.name} needs its table`);
   if (op === "null") return sql`${name} is null`;
   if (op === "notNull") return sql`${name} is not null`;
   if (value === undefined || value === null) {
