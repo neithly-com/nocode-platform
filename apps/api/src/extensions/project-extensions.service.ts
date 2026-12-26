@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
-import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
+import {
+  CONTROLLER_FILE,
+  extensionCalls,
+  readFile as readElements,
+  withTypedNodeCalls,
+} from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
   type InstallInput,
@@ -65,6 +70,8 @@ import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
+
+import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -213,6 +220,7 @@ export class ProjectExtensionsService {
         settings,
         installed: previous?.version ?? null,
         baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
+        takenRoutes: [],
         conflicts: [],
         files: [],
         tables: [],
@@ -234,11 +242,21 @@ export class ProjectExtensionsService {
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
+    const locked = result.lock.extensions[key];
+    const takenRoutes = locked
+      ? takenByProject(
+          locked,
+          await this.projectRoutes(projectId, body.branch, locked.apps, (path) =>
+            this.read(projectId, body.branch, path),
+          ),
+        )
+      : [];
     return {
       plan: key,
       settings,
       installed: previous?.version ?? null,
       baseAddress: result.lock.extensions[key]?.baseAddress ?? null,
+      takenRoutes,
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -273,6 +291,42 @@ export class ProjectExtensionsService {
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /**
+   * The routes the controllers of the applications declare, as written literally. The controllers
+   * come from a search of the branch, so one only in a draft is not seen: the warning is not blocking.
+   */
+  private async projectRoutes(
+    projectId: string,
+    branch: string,
+    apps: readonly string[],
+    reader: (path: string) => Promise<string | undefined>,
+  ): Promise<ProjectRoute[]> {
+    const { files } = await this.executor.search(projectId, {
+      branch,
+      query: "@Controller(",
+      caseSensitive: true,
+      wholeWord: false,
+      regex: false,
+      drafts: [],
+    });
+    const paths = files
+      .map((file) => file.path)
+      .filter(
+        (path) => CONTROLLER_FILE.test(path) && apps.some((app) => path.startsWith(`apps/${app}/`)),
+      );
+    const read = await Promise.all(paths.map(async (path) => ({ path, text: await reader(path) })));
+    return read.flatMap(({ path, text }) =>
+      text === undefined
+        ? []
+        : (readElements(path, text).routes ?? []).map((route) => ({
+            app: /^apps\/([^/]+)\//.exec(path)![1]!,
+            method: route.method,
+            path: route.route,
+            file: path,
+          })),
+    );
   }
 
   /** The name of an extension of a project: its key when the instance no longer has it. */
