@@ -90,6 +90,7 @@ describe("the names of what a table file exports", () => {
 /* Its folders. */
 export const folders = table("folders", { a: b, c: d }), kinds: Kind<A, B> = [1, 2];
 export const { on, off: none } = states;
+export const given = <T, U = string>(value: T) => value;
 export const last = 1
 export const one = last === 1, two = "a, b = 1";
 `;
@@ -99,6 +100,7 @@ export const one = last === 1, two = "a, b = 1";
       "kinds",
       "on",
       "none",
+      "given",
       "last",
       "one",
       "two",

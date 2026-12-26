@@ -49,7 +49,10 @@ function variablesOf(statement: string): string[] {
     else if (code[at] === ";" || /^\n[A-Za-z@]/.test(code.slice(at, at + 2))) break;
     else if (code[at] === ",") {
       const next = /^\s*([\w$]+)\s*[:=](?![=>])/.exec(code.slice(at + 1))?.[1];
-      if (next !== undefined) names.push(next);
+      // Between the `<` and the `>` of a generic, it is a parameter of the type.
+      const before = code.slice(0, at);
+      const isOpen = (before.match(/</g) ?? []).length > (before.match(/(?<!=)>/g) ?? []).length;
+      if (next !== undefined && !isOpen) names.push(next);
     }
   }
   return names;
