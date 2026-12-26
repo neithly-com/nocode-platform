@@ -12,6 +12,7 @@ import {
   planKey,
 } from "./plan";
 import { providerName, withTablePrefix } from "./short-writing";
+import { nameProblems } from "./table-names";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -269,6 +270,9 @@ export function buildPlans(
       Object.entries(definition.include ?? {}).every(
         ([pattern, condition]) => !matchesGlob(path, pattern) || condition({ settings, target }),
       ),
+    );
+    problems.push(
+      ...nameProblems(Object.fromEntries(copied.map((path) => [path, files[path]!])), slug),
     );
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
