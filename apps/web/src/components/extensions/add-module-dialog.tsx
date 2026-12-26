@@ -441,7 +441,10 @@ function Choices({
     >
       {notice}
       <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto" data-scroll="">
+      <div
+        className="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1 pr-2"
+        data-scroll=""
+      >
         {here === "where" && (
           <>
             {branchField}

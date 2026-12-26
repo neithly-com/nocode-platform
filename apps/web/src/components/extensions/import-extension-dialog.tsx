@@ -151,7 +151,7 @@ export function ImportExtensionDialog({
       </form>
 
       {read !== undefined && (
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto" data-scroll="">
+        <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1 pr-2" data-scroll="">
           {sources.isPending ? (
             <p role="status" className="text-sm text-muted-foreground">
               {t("importDialog.reading")}

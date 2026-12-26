@@ -104,7 +104,7 @@ export function RouteOverridesForm({
       }}
     >
       <p className="text-sm text-muted-foreground">{t("routes.hint")}</p>
-      <ul className="flex min-h-0 flex-col gap-3 overflow-y-auto" data-scroll="">
+      <ul className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1 pr-2" data-scroll="">
         {installed.routes.map((route, index) => {
           const key = keyOf(route);
           const row = rows[key]!;

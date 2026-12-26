@@ -1340,12 +1340,24 @@ describe("adding a module to a project", () => {
       const { top, height } = dialog.element().getBoundingClientRect();
       return { top, height };
     };
+    // No scroll bar when the content fits, the focus ring of a switch included (a bar that shows
+    // up beside a lone switch is the defect of the owner's screen, where bars take room).
+    const scrolls = () => {
+      const area = dialog.element().querySelector("[data-scroll]")!;
+      return area.scrollHeight > area.clientHeight;
+    };
+    expect(scrolls()).toBe(false);
     const first = box();
     await goOn(dialog, 1);
     await expect.element(dialog.getByText("Inscription")).toBeVisible();
+    // By keyboard, so that the ring shows.
+    (dialog.getByRole("switch").first().element() as HTMLElement).focus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+    expect(scrolls()).toBe(false);
     expect(box()).toEqual(first);
     await goOn(dialog, 1);
     await expect.element(dialog.getByRole("button", { name: /Ajouter/ }).last()).toBeVisible();
+    expect(scrolls()).toBe(false);
     expect(box()).toEqual(first);
   });
 
