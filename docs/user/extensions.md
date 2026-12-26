@@ -137,6 +137,16 @@ To say that your extension is no longer maintained, add this to its `extension.j
 
 Only `status` is required. `replacedBy` is the `<owner>/<name>` of another extension. If you do not answer, the registry's maintainers can write the same block in your entry of `neithly-studio-registry`, by a public pull request; theirs wins, and it is lifted by removing it.
 
+### Move an extension to another account
+
+The id of an extension (`owner/name`) never changes once it is published, even when its repository moves to another account, a person's or an organization's, or when the account is renamed. The registry holds the link from the id to the repository, and the tool follows that link, not the name of the account: nobody who takes the old name on GitHub gets your extension. To move yours:
+
+1. Move or transfer the repository on GitHub, and keep `id` in `extension.json` as it is.
+2. Open an issue in `neithly-studio-registry` saying the id and the new repository. The maintainers review it and change `repository` in `registry/<owner>/<name>.json`; only they can.
+3. Tag a release in the new repository. Instances update from there; one installed from the old repository switches to the new one at its next update.
+
+An extension that is not in the registry is imported from a repository of its owner, as before.
+
 ## Screens of official extensions
 
 An official extension can bring its own pages and options.

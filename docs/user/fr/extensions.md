@@ -137,6 +137,16 @@ Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extensi
 
 Seul `status` est obligatoire. `replacedBy` est le `<propriétaire>/<nom>` d'une autre extension. Si vous ne répondez pas, les mainteneurs du registre peuvent écrire le même bloc dans votre entrée de `neithly-studio-registry`, par une pull request publique ; le leur l'emporte, et il se lève en le retirant.
 
+### Déplacer une extension vers un autre compte
+
+L'identifiant d'une extension (`propriétaire/nom`) ne change plus une fois publié, même quand son dépôt passe à un autre compte, d'une personne ou d'une organisation, ou quand le compte est renommé. Le registre garde le lien entre l'identifiant et le dépôt, et l'outil suit ce lien, pas le nom du compte : personne ne récupère votre extension en reprenant l'ancien nom sur GitHub. Pour déplacer la vôtre :
+
+1. Déplacez ou transférez le dépôt sur GitHub, et laissez `id` dans `extension.json` tel quel.
+2. Ouvrez une issue dans `neithly-studio-registry` avec l'identifiant et le nouveau dépôt. Les mainteneurs la relisent et changent `repository` dans `registry/<propriétaire>/<nom>.json` : eux seuls le peuvent.
+3. Publiez une version dans le nouveau dépôt. Les instances se mettent à jour depuis celui-ci ; une extension installée depuis l'ancien dépôt passe au nouveau à sa prochaine mise à jour.
+
+Une extension qui n'est pas dans le registre s'importe depuis un dépôt de son propriétaire, comme avant.
+
 ## Écrans des extensions officielles
 
 Une extension officielle peut apporter ses propres pages et réglages.
