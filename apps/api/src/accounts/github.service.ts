@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-import { HttpException, Inject, Injectable } from "@nestjs/common";
+import { HttpException, Inject, Injectable, Logger } from "@nestjs/common";
 import { accountsTable, type Db, githubIdentitiesTable, passkeysTable } from "@repo/db";
 import { eq, sql } from "drizzle-orm";
 
@@ -15,6 +15,7 @@ import { agentOf, sessionTokenOf } from "#src/accounts/session-cookie";
 import { addressOf } from "#src/accounts/where-is";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
+import { messageOf } from "#src/projects/background";
 import { refuse } from "#src/refusals";
 
 /** Where the console shows each end of the trip, and what it says (`?github=`). */
@@ -43,6 +44,7 @@ const redirectOf = (request: Pick<IncomingMessage, "headers">) =>
  */
 @Injectable()
 export class GithubService {
+  private readonly logger = new Logger(GithubService.name);
   private readonly states = new GithubStates();
 
   constructor(
@@ -99,7 +101,8 @@ export class GithubService {
     let who: GithubIdentity;
     try {
       who = await this.github.identityOf(query.code, redirectOf(request));
-    } catch {
+    } catch (error) {
+      this.logger.warn(`GitHub sign-in refused: ${messageOf(error)}`);
       return back("refused");
     }
     if (purpose.intent === "signin") return this.signIn(who, back, agentOf(request));

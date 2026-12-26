@@ -157,6 +157,11 @@ jobs:
       - name: Format
         run: pnpm format:check
 
+      # Not a turbo task: its inputs are every source file, which the root tasks do not list, and a
+      # cached answer would let a file grow (scripts/code-limits.ts).
+      - name: Limits on file size and forced types
+        run: pnpm code-limits
+
       - name: Full check (lint, typecheck, test and build)
         run: |
           pnpm turbo run lint typecheck test build --filter='!@repo/web'

@@ -1,6 +1,8 @@
+import { Logger } from "@nestjs/common";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { type AppEnv, ENV } from "#src/env";
+import { messageOf } from "#src/failures";
 import { InvalidRequest } from "#src/names";
 import { Avatars } from "#src/packages/avatars";
 import { Logos } from "#src/packages/logos";
@@ -56,6 +58,7 @@ const DOWNLOADS_RANGE = "https://api.npmjs.org/downloads/range/last-year";
 
 @Injectable()
 export class PackagesService {
+  private readonly logger = new Logger(PackagesService.name);
   private readonly registry: Registry;
   private readonly publicRegistry: boolean;
   private readonly logos = new Logos();
@@ -180,7 +183,8 @@ export class PackagesService {
       if (!response.ok) return null;
       const body = (await response.json()) as { downloads?: unknown };
       return typeof body.downloads === "number" ? body.downloads : null;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The downloads of ${name} are not read: ${messageOf(error)}`);
       return null;
     }
   }

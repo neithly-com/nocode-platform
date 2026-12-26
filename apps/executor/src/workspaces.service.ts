@@ -50,6 +50,7 @@ import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
 import { runExtensionChecks } from "#src/extension-checks";
+import { messageOf } from "#src/failures";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -421,9 +422,6 @@ function failureOutput(error: unknown) {
   }
   return messageOf(error);
 }
-
-/** What an error says, for a log or an answer. */
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * The workspaces of the projects: a folder each, with a bare git repository. What moves the
@@ -2022,8 +2020,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const unresolved = unresolvedOf(await explain(hints));
       if (!unresolved) return undefined;
       return questionsOf(unresolved, await explain([...hints, ...unresolved.map(asNew)]));
-    } catch {
+    } catch (error) {
       // Stopped, or out of time: the step failed all the same, with drizzle-kit's own report.
+      this.logger.warn(`The questions of a migration are not read: ${messageOf(error)}`);
       return undefined;
     }
   }
@@ -2647,7 +2646,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async hasDev(projectId: string) {
     try {
       return (await this.devStore.read(projectId)) !== undefined;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The Dev of ${projectId} is not read, taken as there: ${messageOf(error)}`);
       return true;
     }
   }
