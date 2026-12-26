@@ -516,7 +516,8 @@ export function planInstall(input: InstallInput): InstallResult {
         // What the person added to theirs stays through the merge: only the release is judged then.
         const was = eventsBefore.get(eventName(path));
         const before = was && (was.file === path ? (ancestor ?? was.text) : was.text);
-        const field = before === undefined ? undefined : brokenEvent(before, theirs);
+        const field =
+          before === undefined || problem !== undefined ? undefined : brokenEvent(before, theirs);
         if (field !== undefined) {
           const said = {
             name: extension.name,
@@ -1100,7 +1101,7 @@ export function planRemove({
  */
 export function importsPackage(line: string, name: string) {
   const way = new RegExp(
-    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
+    `(?:\\bfrom\\s*|\\bimport\\s*(?:\\(\\s*)?|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
   );
   return way.test(line);
 }

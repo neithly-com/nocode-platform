@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { brokenEvent, eventFileProblem, eventLabel, eventName } from "./event-files";
+import { brokenEvent, eventFileProblem, eventLabel, eventName, MAX_EVENT_KB } from "./event-files";
 
 const file = (content: string, { label = '"Payment received"', head = "" } = {}) =>
   `import { event } from "@neithly/sdk";
@@ -164,5 +164,52 @@ describe("a release that changes an event", () => {
   it("breaks when it cannot be read, unless nothing changed", () => {
     expect(brokenEvent("export default made();", "export default made();\n")).toBeUndefined();
     expect(brokenEvent("export default made();", BEFORE)).toBe("content");
+  });
+});
+
+describe("a file that is too large, or that nothing closes", () => {
+  it("is refused past the size of an event, counted in bytes", () => {
+    const sized = (bytes: number) => BEFORE + "/".repeat(bytes - BEFORE.length);
+    expect(eventFileProblem("src/a.event.ts", sized(MAX_EVENT_KB * 1024))).toBeUndefined();
+    expect(eventFileProblem("src/a.event.ts", sized(MAX_EVENT_KB * 1024 + 1))).toBe(
+      "src/a.event.ts: it is larger than 50 KB, the most the file of an event may be",
+    );
+    expect(eventFileProblem("src/a.event.ts", "é".repeat(MAX_EVENT_KB * 600))).toBeDefined();
+  });
+
+  // Each made the reading look again, from every character, for an end that never comes. Twice the
+  // size took four times as long, or far more: twice the largest file still takes an instant.
+  it.each([
+    ["words with no import", "a "],
+    ["imports from nowhere", "import a "],
+    ["comments left open", "/*"],
+    ["strings left open", `"\\`],
+    ["strings left open, in single quotes", "'\\"],
+    ["templates left open", "`\\"],
+    ["patterns left open", "=/[a]"],
+    ["the sets of a pattern left open", "=/[=/]"],
+    ["sets left open", "=/[ "],
+    ["brackets left open", "({["],
+    ["documentations left open", ".describe("],
+    ["an import that names nothing", " ", "import"],
+  ])("is read in an instant: %s", (_, repeated, head = "") => {
+    const text = head + repeated.repeat((MAX_EVENT_KB * 2048) / repeated.length);
+    const whole = `export default event("Paid", { id: ${text}`;
+    const start = performance.now();
+    for (const [before, after] of [
+      [text, `${text} `],
+      [whole, `${whole} `],
+    ] as const) {
+      brokenEvent(before, after);
+      eventLabel(after);
+      eventFileProblem("src/a.event.ts", after.slice(0, MAX_EVENT_KB * 1000));
+    }
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
+  it("does not hide what follows a comment or a string left open", () => {
+    expect(brokenEvent(`${BEFORE}/* a`, `${BEFORE}/* b`)).toBe("content");
+    expect(brokenEvent(`${BEFORE}/*/ a`, `${BEFORE}/*/ b`)).toBe("content");
+    expect(brokenEvent(`${BEFORE}' a`, `${BEFORE}' b`)).toBe("content");
   });
 });

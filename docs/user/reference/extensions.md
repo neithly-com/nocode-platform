@@ -120,7 +120,7 @@ export default route.post(
 > It needs `"engines": { "neithly-studio": ">=2026.12.27" }`, and lists its events in `permissions.events`: `["payment-received"]`.
 
 - The event is named by its file: `acme--stripe.payment-received` in the project. Its text can change at any time.
-- The file says the whole content of the event, and imports no other file of the extension.
+- The file says the whole content of the event, and imports no other file of the extension. It is 50 KB at most.
 - `emit` returns once the event is recorded, and throws when it could not be: send it last, so that the caller tries again. Each call starts the workflows once more.
 - In a step of a workflow, the event of a node is recorded with that step.
 - Its content is kept in the database of the project: send an id rather than a whole record.

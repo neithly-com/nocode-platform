@@ -120,7 +120,7 @@ export default route.post(
 > Elle demande `"engines": { "neithly-studio": ">=2026.12.27" }`, et liste ses événements dans `permissions.events` : `["payment-received"]`.
 
 - L'événement porte le nom de son fichier : `acme--stripe.payment-received` dans le projet. Son texte peut changer à tout moment.
-- Le fichier dit tout le contenu de l'événement, et n'importe aucun autre fichier de l'extension.
+- Le fichier dit tout le contenu de l'événement, et n'importe aucun autre fichier de l'extension. Il fait 50 Ko au plus.
 - `emit` rend la main une fois l'événement enregistré, et lève une erreur s'il n'a pas pu l'être : envoyez-le en dernier, pour que l'appelant réessaie. Chaque appel lance les workflows une fois de plus.
 - Dans une étape d'un workflow, l'événement d'un nœud est enregistré avec cette étape.
 - Son contenu est gardé dans la base du projet : envoyez un identifiant plutôt qu'une fiche entière.
