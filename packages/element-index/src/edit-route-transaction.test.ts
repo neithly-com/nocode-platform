@@ -220,6 +220,33 @@ export class ClientsController {
     expect(wrap({ kind: "unwrap", at }, wrapped)).toBe(PLAINLY);
   });
 
+  it("refuses a workflow launch in a transaction, with the way out, not the expression refusal", () => {
+    const launching = `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { clientsTable, type Db } from "@repo/db";
+import { Workflows } from "#src/workflows/workflows.module";
+import { CreateClientWorkflow } from "#src/clients/workflows/create-client.workflow";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(
+    private readonly db: Db,
+    @Inject(Workflows) private readonly workflows: Workflows,
+  ) {}
+
+  @Post()
+  async add(@Body() body: { name: string }) {
+    return await this.workflows.run(CreateClientWorkflow, body);
+  }
+}
+`;
+    const at = readFile(PATH, launching).flows?.[0]?.outline.find((node) => node.kind === "launch")
+      ?.at.from as number;
+    expect(at).toBeDefined();
+    const result = wrap({ kind: "wrap", at, in: "transaction", key: "save" }, launching);
+    expect(result).toHaveProperty("refused");
+    expect(JSON.stringify(result)).toContain("after the transaction");
+  });
+
   it("refuses a group in a route, a lock, and blocks that already use the name tx", () => {
     expect(wrap({ kind: "wrap", at: first(), in: "group", key: "save" })).toHaveProperty("refused");
     expect(

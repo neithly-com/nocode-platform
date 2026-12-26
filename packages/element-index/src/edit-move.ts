@@ -382,8 +382,27 @@ export function movePart(writer: Writer, edit: Extract<MoveEdit, { kind: "move" 
   if (range.to > statements.at(-1)!.to && rest.trim() !== "") written.insert += "\n";
 }
 
+/**
+ * A workflow a route launches runs on the engine's own connection: a rollback of the transaction
+ * does not undo it, and it does not see what the transaction has not committed.
+ */
+function checkRouteLaunch(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap" }>) {
+  const first = writer.part(edit.at);
+  const from = first.node.at.from;
+  const to = writer.part(edit.last ?? edit.at).node.at.to;
+  walkOutline(first.workflow.indexed.outline, (node) => {
+    if (node.kind === "launch" && node.at.from >= from && node.at.to <= to) {
+      refuse(say("part.routeLaunch"));
+    }
+  });
+}
+
 /** Puts parts that follow each other in a new block, where they are. */
 export function wrapParts(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap" }>) {
+  // Said before the range is read: a launch is `return await this.workflows.run(…)`, which the
+  // range refuses as inside another expression, a reason that does not help here.
+  if (CONTROLLER_FILE.test(writer.path) && edit.in === "transaction")
+    checkRouteLaunch(writer, edit);
   const range = rangeOf(writer, edit.at, edit.last);
   const { statements, workflow } = range;
   checkReaders(writer, range, () => false);
