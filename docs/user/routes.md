@@ -23,7 +23,7 @@ The secret columns of a table are never read nor written by its routes, and such
 
 The **Settings** tab of a route holds what is not its code: method and path, who may call it, the status of its answer, and the red bin that removes it. Each is written in the controller.
 
-A path that leaves the controller, changes the `:parameters` or is already taken is refused, and so is a route under a guard of its class.
+A path that leaves the controller, changes the `:parameters` or is already taken is refused. Where the class of the controller guards its routes, their access cannot be changed there.
 
 ## Change a route
 
@@ -35,6 +35,8 @@ What the editor cannot read stays in the [Code view](code-view.md).
 
 A **Transaction** block keeps all its writes, or none. Add it with **+**, or right-click chosen blocks and **Put in a block**.
 
+![A route with a transaction, drawn as a block that holds blocks](images/en/routes-transaction.webp)
+
 | In a transaction                | Rule                                                    |
 | ------------------------------- | ------------------------------------------------------- |
 | Queries                         | Written through `tx`, the connection of the transaction |
@@ -45,5 +47,7 @@ A **Transaction** block keeps all its writes, or none. Add it with **+**, or rig
 ## Documentation
 
 The **Documentation** tab of a route holds its summary, description, inputs and responses, beside a preview of what Swagger shows. They are written in the code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
+
+![The Documentation tab of a route](images/en/routes-documentation.webp)
 
 The application serves them at `/swagger`; in [production](environments.md), only the admin key opens it.
