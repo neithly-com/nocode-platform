@@ -89,8 +89,13 @@ export type RouteHandlerContext<
 /** The error of a route that gives back something else than its `output`: where, never the value. */
 export class OutputError extends Error {}
 
-/** The runtime refuses some requests before the handler (no key, a wrong body), without a code. */
-const errorBody = z.object({ message: z.string(), code: z.string().optional() });
+/** What an error of a route holds, those the runtime refuses before the handler included. */
+const errorBody = z.object({
+  statusCode: z.number(),
+  error: z.string(),
+  message: z.string(),
+  code: z.string(),
+});
 
 type Any = Described | undefined;
 

@@ -8,6 +8,7 @@ import type { Pool } from "pg";
 import { BackgroundLoop } from "./background-loop";
 import { problemOfAnswer } from "./call-problems";
 import { decode, encode } from "./codec";
+import type { WorkflowDb } from "./context";
 import { Dispatcher } from "./dispatcher";
 import type { Faults } from "./faults";
 import { type CommitKey, Idempotency } from "./idempotency";
@@ -183,6 +184,17 @@ export interface Engine {
       /** Called as the workflow starts: from there, the call is counted. */
       onRun?: () => void;
     },
+  ): Promise<Output>;
+  /**
+   * What an extension does to run a workflow of the project, by its slug, and wait for what it
+   * returns: in the request, in the transaction `tx` it is lent, so that what the workflow writes
+   * and what the extension writes commit together or not at all. Nothing is recorded,
+   * the input is kept nowhere, and a field the workflow does not declare is refused (422).
+   */
+  callWorkflow<Output = unknown>(
+    slug: string,
+    input: unknown,
+    options: { tx: WorkflowDb; onRun?: () => void },
   ): Promise<Output>;
   /**
    * Counts and keeps a call of a route that was answered `status` before its workflow ran, as
@@ -592,6 +604,21 @@ export function createEngine(options: EngineOptions): Engine {
             ...(onReplay ? { onReplay } : {}),
             ...(scope === undefined ? {} : { scope }),
           });
+    },
+    callWorkflow: async (slug, input, { tx, onRun }) => {
+      const workflow = registry.latest(slug) as WorkflowDefinition<never>;
+      // The turn is released when the call returns, before the caller's transaction commits: it
+      // would guarantee nothing, and it writes its value (taken from the input) in `wf.turns`.
+      if (workflow.oneAtATime !== undefined && workflow.oneAtATime !== false) {
+        throw new Error(
+          `The workflow ${slug} runs one at a time: an extension cannot call it in its transaction`,
+        );
+      }
+      // A savepoint around the whole call: a step outside a `transaction` block that fails half
+      // way leaves nothing, even if the extension catches the error and commits its own work.
+      return tx.transaction((inner) =>
+        runSync(syncDeps, workflow, input, onRun, undefined, { tx: inner, exact: true }),
+      );
     },
     countStopped: (slug, status, message) =>
       countStoppedCall(syncDeps, slug, problemOfAnswer(status, message)),
