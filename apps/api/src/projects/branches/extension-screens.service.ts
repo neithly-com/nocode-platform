@@ -25,6 +25,7 @@ export class ExtensionScreensService {
    * kept in a file beside the extensions (`/data` in the image), so that a restart does not forget it.
    */
   private lastSequence: number | undefined;
+  private saidAbsent = false;
 
   constructor(
     @Inject(ENV) private readonly env: ApiEnv,
@@ -92,6 +93,13 @@ export class ExtensionScreensService {
       }
       return verdict;
     } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        // No registry yet is the normal state before the first signature: said once, not on each read.
+        if (!this.saidAbsent)
+          this.logger.log("No signed registry of official extensions is held yet");
+        this.saidAbsent = true;
+        return null;
+      }
       this.logger.warn(`The registry of official extensions cannot be read: ${String(error)}`);
       return null;
     }
