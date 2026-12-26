@@ -71,7 +71,10 @@ export const sizeProblem = (file: string, text: string, maxKb: number, what: str
     ? `${file}: it is larger than ${maxKb} KB, the most the file of ${what} may be`
     : undefined;
 
-/** The names a file imports, each with where it comes from: `z` is `zod#z`. */
+/**
+ * The names a file imports, each with where it comes from: `z` is `zod#z`. An `import "./file"`, an
+ * `import(…)` and an `import.meta` bring no name: they stay in the rest.
+ */
 export function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
   const rest: string[] = [];
@@ -80,7 +83,7 @@ export function importsOf(tokens: readonly string[]) {
     // Looked for once per `from`, not once per token: an event may have none.
     if (from < index) from = tokens.indexOf("from", index);
     if (from < 0) return { names, rest: [...rest, ...tokens.slice(index)] };
-    if (tokens[index] !== "import") {
+    if (tokens[index] !== "import" || /^["'`(.]/.test(tokens[index + 1] ?? "")) {
       rest.push(tokens[index]!);
       continue;
     }

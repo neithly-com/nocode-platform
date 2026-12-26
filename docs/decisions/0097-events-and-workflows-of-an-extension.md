@@ -84,10 +84,10 @@ workflow off then apply to them with no code of their own.
   has come in its place, it says so and gives the `key` to paste. An author who does not listen puts no
   run in danger: the change is then a breaking one, and the old code is kept (below).
 
-- `build` reads the steps written in the file of the workflow. Those that a function of another file does are
-  held to the same rules as they run.
+- `build` reads the steps written in the handler given to `workflow(…)`. Those that a function declared apart
+  does, in its file or in another, are held to the same rules as they run.
 - `build` refuses a step whose name is not a plain string, and two different names that make one
-  key. The same step met again in a loop is numbered by the engine, as today (`send-the-receipt#2`).
+  key, that of `sleep()` included. The same step met again in a loop is numbered by the engine, as today (`send-the-receipt#2`).
 
 ### Two hook points, and what the plan says
 

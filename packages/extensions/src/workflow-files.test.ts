@@ -25,6 +25,22 @@ describe("what starts a workflow", () => {
     });
   });
 
+  it.each([
+    `import "./users.table";`,
+    `const lazy = () => import("./lazy");`,
+    `const here = import.meta.url;`,
+  ])("is read beside an import that brings no name: %s", (line) => {
+    const code = `${line}
+import paid from "./paid.event";
+export default workflow("Thank", { on: paid }, async ({ step }) => step("Send", () => 1));
+`;
+    expect(readWorkflow("src/thank.workflow.ts", code)).toEqual({
+      label: "Thank",
+      start: { on: "src/paid.event.ts" },
+      problems: [],
+    });
+  });
+
   it("is a time, with its time zone or not", () => {
     expect(read(`{ every: 'day at 8:00' }`).start).toEqual({ every: "day at 8:00" });
     expect(read(`{ every: "hour", timezone: "Europe/Paris", }`).start).toEqual({
@@ -85,6 +101,8 @@ describe("the steps of a workflow", () => {
       `await step("Send", () => 1); await step("Post", () => 2, { key: "send" });`,
       `the steps "Send" and "Post" have the same key, send`,
     ],
+    // The key under which the engine keeps the sleeps of the run.
+    [`await step("Sleep", () => 1);`, `the steps "sleep()" and "Sleep" have the same key, sleep`],
   ])("%s is refused", (body, problem) => {
     expect(problems(body)).toEqual([expect.stringContaining(problem)]);
   });

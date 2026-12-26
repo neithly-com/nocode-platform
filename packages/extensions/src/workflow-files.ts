@@ -102,6 +102,9 @@ function callAt(tokens: readonly string[], at: number) {
   return undefined;
 }
 
+/** The engine keeps the sleeps of a run under this key: a step cannot take it. */
+const SLEEP_KEY = ["sleep", "sleep()"] as const;
+
 /** A call of `step(…)`: where it is, its name when it is a string, and the key the engine knows it by. */
 type StepCall = { at: number; end: number; name?: string; key?: string };
 
@@ -128,12 +131,12 @@ export function stepCalls(handler: readonly string[]): StepCall[] {
 
 /**
  * What is wrong with the steps of a workflow: a name that cannot be read, or two that make one key,
- * which the engine would take for one step met again. The steps a function of another file does
+ * which the engine would take for one step met again. The steps a function declared apart does
  * are not seen here: the application says the same as they run.
  */
 function stepProblems(file: string, handler: readonly string[]) {
   const problems: string[] = [];
-  const names = new Map<string, string>();
+  const names = new Map<string, string>([SLEEP_KEY]);
   for (const { name, key } of stepCalls(handler)) {
     if (name === undefined) {
       problems.push(`${file}: the name of a step is written as a string, "Send the receipt"`);

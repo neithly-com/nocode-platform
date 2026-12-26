@@ -34,7 +34,8 @@ export const workflowKey = (extension: string, name: string) => `${extension}--$
 
 /** The steps of one run: their keys, and two names that would take the same refused. */
 function stepsOf(parts: WorkflowParts): RunStep {
-  const names = new Map<string, string>();
+  // The engine keeps the sleeps of the run under that key.
+  const names = new Map([["sleep", "sleep()"]]);
   return async (name, work, { key, attempts } = {}) => {
     const own = key ?? stepKey(name);
     if (own === "" || own !== stepKey(own)) {

@@ -130,6 +130,8 @@ describe("what the code of a workflow is given", () => {
     });
     await run(loop);
     expect(journal.map((entry) => (entry as [string])[0])).toEqual(["send-it", "send-it"]);
+    const sleeps = workflow("Sleeps", { every: "hour" }, ({ step }) => step("Sleep", () => 1));
+    await expect(run(sleeps)).rejects.toThrow('The steps "sleep()" and "Sleep"');
     const two = workflow("Two", { every: "hour" }, async ({ step }) => {
       await step("Send it", () => 1);
       await step("Send it!", () => 2);
