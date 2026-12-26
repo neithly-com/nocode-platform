@@ -1,4 +1,4 @@
-import { column, users } from "@neithly/sdk/table";
+import { column, users } from "@neithly-com/sdk/table";
 import { boolean, text } from "drizzle-orm/pg-core";
 
 export const people = users.with({

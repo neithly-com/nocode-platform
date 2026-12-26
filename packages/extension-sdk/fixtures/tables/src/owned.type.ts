@@ -1,4 +1,4 @@
-import { column, tableType } from "@neithly/sdk/table";
+import { column, tableType } from "@neithly-com/sdk/table";
 
 import { people } from "./people";
 

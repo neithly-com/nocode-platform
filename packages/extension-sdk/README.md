@@ -68,7 +68,7 @@ An extension works on the tables the project has, whatever their columns are cal
 what it needs; whoever installs it says which columns those are:
 
 ```ts
-import { column, table, users } from "@neithly/sdk/table";
+import { column, table, users } from "@neithly-com/sdk/table";
 import { boolean, text } from "drizzle-orm/pg-core";
 
 export const people = users.with({

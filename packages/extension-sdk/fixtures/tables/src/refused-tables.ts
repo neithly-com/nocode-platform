@@ -1,5 +1,5 @@
 /* oxlint-disable no-dupe-keys -- a second table of people is one of the refusals */
-import { column, type Db, tableType, users } from "@neithly/sdk/table";
+import { column, type Db, tableType, users } from "@neithly-com/sdk/table";
 import { text } from "drizzle-orm/pg-core";
 
 import { linked, tableTypes } from "../../../src/table/table-types";
