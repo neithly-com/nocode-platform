@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { rspack } from "@rspack/core";
+
+import { licencesOf } from "#src/licences";
 
 /**
  * The page of `extension preview` is built by the console (apps/web, `build:preview`) and carried
@@ -31,8 +33,8 @@ writeFileSync(
 );
 
 /**
- * Bundles the command into `dist/neithly-studio.js`, a single file that runs on Node with nothing
- * installed beside it. Node alone cannot run the packages of the workspace: they import each
+ * Bundles the command into `dist/neithly-studio.js`, which runs on Node with nothing installed beside
+ * it but the models of `extension init`. `dist` is also the package `neithly-studio` of npm. Node alone cannot run the packages of the workspace: they import each
  * other without an extension, and their classes use syntax it does not strip.
  */
 const compiler = rspack({
@@ -52,6 +54,8 @@ const compiler = rspack({
     extensions: [".ts", ".js"],
     alias: { "#src/preview-assets$": generated },
   },
+  // Where the command is once built, not where its source was.
+  node: { __dirname: false },
   externals: [
     ({ request }, callback) => {
       if (request && (request.startsWith("node:") || builtinModules.includes(request))) {
@@ -80,5 +84,38 @@ compiler.run((error, stats) => {
   if (error || stats?.hasErrors()) {
     console.error(error ?? stats?.toString({ colors: false, all: false, errors: true }));
     process.exitCode = 1;
+    return;
   }
+  const dist = join(import.meta.dirname, "dist");
+  cpSync(join(import.meta.dirname, "templates"), join(dist, "templates"), {
+    recursive: true,
+    filter: (path) => !/tsconfig\.[\w-]+\.json$/.test(path),
+  });
+  for (const file of ["LICENSE", "LICENSING.md"]) {
+    copyFileSync(join(import.meta.dirname, "../..", file), join(dist, file));
+  }
+  copyFileSync(join(import.meta.dirname, "npm.md"), join(dist, "README.md"));
+  // The licences of what is bundled ask to go with it: that of the command, then of its page.
+  writeFileSync(
+    join(dist, "THIRD-PARTY-LICENSES.md"),
+    `${licencesOf(stats!.compilation.fileDependencies)}\n# The page of the preview\n\n${readFileSync(join(pageFolder, "licenses.md"), "utf8")}`,
+  );
+  const { version } = JSON.parse(
+    readFileSync(join(import.meta.dirname, "package.json"), "utf8"),
+  ) as { version: string };
+  const manifest = {
+    name: "neithly-studio",
+    version,
+    description: "The command of Neithly Studio: check a project, write an extension.",
+    license: "SEE LICENSE IN LICENSE",
+    repository: {
+      type: "git",
+      url: "git+https://github.com/neithly-com/neithly-studio.git",
+      directory: "packages/cli",
+    },
+    type: "module",
+    bin: { "neithly-studio": "neithly-studio.js" },
+    engines: { node: ">=22.13" },
+  };
+  writeFileSync(join(dist, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 });

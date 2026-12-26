@@ -794,7 +794,7 @@ export const PRIVATE_COLUMN = "privateColumn";
 
 /** The same in the short writing of an extension: `secret(text())`, of `@repo/extension-sdk/table`. */
 export const SECRET_COLUMN = "secret";
-const SDK = /^(?:@neithly\/sdk|@repo\/extension-sdk)(\/table)?$/;
+const SDK = /^(?:@neithly-com\/sdk|@repo\/extension-sdk)(\/table)?$/;
 /** Whether `name` is that of the SDK: a project may have a function of its own by that name. */
 const fromSdk = (name: string, source: Source) => SDK.exec(importsOf(source)[name] ?? "");
 const fromSdkTable = (source: Source) => fromSdk(SECRET_COLUMN, source)?.[1] !== undefined;
