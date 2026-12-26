@@ -124,6 +124,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
           ? [`    modules: [eventsModule([${declared.join(", ")}], ENGINE_PARTS)],`]
           : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
+        ...(locked.baseAddress ? [`    baseAddress: ${JSON.stringify(locked.baseAddress)},`] : []),
         ...(uses.length > 0 ? [`    uses: ${JSON.stringify(uses)},`] : []),
         "  },",
       ].join("\n"),

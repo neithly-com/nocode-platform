@@ -13,6 +13,8 @@ export type TableRename = {
 
 /** A column as a table file declares it: its key in the code, and its name in the database. */
 export type TableColumn = { key: string; name: string };
+/** The same with the Drizzle function that types it (`uuid`, `text`…), which the console says in words. */
+export type TypedColumn = TableColumn & { type: string };
 
 const SQL_NAME = /^[a-z][a-z0-9_]*$/;
 const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
@@ -41,13 +43,18 @@ function columnsSpan(content: string): { start: number; end: number } | undefine
 
 /** The columns of the table of a file, with the name each has in the database. */
 export function columnsOf(content: string): TableColumn[] {
+  return typedColumnsOf(content).map(({ key, name }) => ({ key, name }));
+}
+
+/** The columns of the table of a file, with their names and their types. */
+export function typedColumnsOf(content: string): TypedColumn[] {
   const span = columnsSpan(content);
   if (span === undefined) return [];
   const body = content.slice(span.start, span.end);
   // The line break the body starts after is not part of it: a first column needs its own.
   return [...`\n${body}`.matchAll(COLUMN)].map((match) => {
     const named = /^\s*["'`]([A-Za-z0-9_]+)["'`]/.exec(match[4]!);
-    return { key: match[2]!, name: named?.[1] ?? snake(match[2]!) };
+    return { key: match[2]!, name: named?.[1] ?? snake(match[2]!), type: match[3]! };
   });
 }
 
@@ -55,6 +62,15 @@ export function columnsOf(content: string): TableColumn[] {
 export function tableNameOf(content: string) {
   return /\btable\(\s*["'`]([a-z][a-z0-9_]*)["'`]/.exec(content)?.[1];
 }
+
+/**
+ * Whether a file of a project declares the table `name` in the schema every extension writes in:
+ * `wf.table("runs", …)` is in a schema of its own.
+ */
+export const declaresTable = (text: string, name: string) =>
+  new RegExp(
+    `(?:\\bpgTable|\\b(?:snake|camel)Case\\s*\\.\\s*table|(?<![.\\w$])table)\\(\\s*["'\`]${name}["'\`]`,
+  ).test(text);
 
 /**
  * The file with the table and the columns renamed, or why it cannot be: a name that is not

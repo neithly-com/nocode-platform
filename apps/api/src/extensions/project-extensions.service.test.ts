@@ -98,6 +98,7 @@ function instance() {
     join(dir, "pay/CHANGELOG.md"),
     "## 2.0.0 - 2026-12-20\n\n- PAY_MODE is gone.\n\n## 1.0.0\n\n- First, with PAY_KEY.\n",
   );
+  tableModule(join(dir, "shelf"));
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
   relatedModule(join(dir, "rival"), "rival", {
@@ -286,6 +287,24 @@ function relatedModule(
   writeFileSync(join(folder, file), "export default 1;\n");
 }
 
+/** A module with a table, `shelf_books`. */
+function tableModule(folder: string) {
+  relatedModule(folder, "shelf", { permissions: { tables: ["shelf_books"] } });
+  const file = "src/books.table.ts";
+  writeFileSync(join(folder, file), `export const books = snakeCase.table("shelf_books", {});\n`);
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: [file] },
+        { op: "table", name: "shelf_books", file },
+      ],
+    }),
+  );
+}
+
 /** A module whose only contribution is a hook, at `nestjs.imports@1`. */
 function hookModule(folder: string, id: string, name: string) {
   mkdirSync(join(folder, "plans"), { recursive: true });
@@ -404,11 +423,16 @@ function service(
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
   const formatted: string[] = [];
-  const searchIn = (files: Record<string, string>, { query }: { query: string }) => ({
+  const searchIn = (
+    files: Record<string, string>,
+    { query, wholeWord }: { query: string; wholeWord?: boolean },
+  ) => ({
     ...searched,
     ...(query === cutFor ? { truncated: true } : {}),
     files: Object.keys(files)
-      .filter((path) => files[path]!.includes(query))
+      .filter((path) =>
+        wholeWord ? new RegExp(`\\b${query}\\b`).test(files[path]!) : files[path]!.includes(query),
+      )
       .map((path) => ({
         path,
         lines: files[path]!.split("\n")
@@ -425,7 +449,8 @@ function service(
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    search: async (_: string, query: { query: string }) => searchIn(project, query),
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
+      searchIn(project, query),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -476,7 +501,7 @@ function service(
       };
     },
     // The files of the branch, the drafts over them.
-    search: async (_: string, query: { query: string }) =>
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
       searchIn({ ...project, ...drafted }, query),
     saveMany: async (
       _: string,
@@ -784,6 +809,42 @@ describe("adding a module to a project", () => {
         settings: { loud: true },
       }),
     ]);
+  });
+});
+
+describe("a table of the project with the name of one of the module (#1969)", () => {
+  const project = {
+    ...PROJECT,
+    "pnpm-workspace.yaml": `${PROJECT["pnpm-workspace.yaml"]}  drizzle-orm: 1.0.0-rc.5\n`,
+    "packages/db/package.json": "{}",
+    "packages/db/src/schema.ts": "export {};\n",
+  };
+  const path = "packages/db/src/tables/shelf-books.table.ts";
+  const own = {
+    [path]: `export const shelfBooksTable = snakeCase.table(\n  "shelf_books",\n  {},\n);\n`,
+  };
+  const body = { branch: "main", apps: ["api"], settings: {} };
+
+  it("is said before anything is written, in the drafts too, until the table is renamed", async () => {
+    const problems = [expect.stringContaining(`a table shelf_books already, in ${path}`)];
+    const { extensions, commits } = service({ ...project, ...own });
+    const refused = await extensions.preview("p", "alice--shelf", body);
+    expect(refused.problems).toEqual(problems);
+    // The names are given still, or there would be nothing to rename.
+    expect(refused.renamable.map((table) => table.name)).toEqual(["shelf_books"]);
+    const { extensions: draft } = service(project, { drafted: own });
+    expect((await draft.preview("p", "alice--shelf", body)).problems).toEqual(problems);
+    expect(commits).toEqual([]);
+
+    const tables = { shelf_books: { name: "shelf_titles" } };
+    const renamed = await extensions.preview("p", "alice--shelf", { ...body, tables });
+    expect(renamed.problems).toEqual([]);
+  });
+
+  it("is not looked for outside the tables of the project", async () => {
+    const elsewhere = { "apps/api/src/books.ts": `const label = table("shelf_books");\n` };
+    const { extensions } = service({ ...project, ...elsewhere });
+    expect((await extensions.preview("p", "alice--shelf", body)).problems).toEqual([]);
   });
 });
 
@@ -1468,7 +1529,7 @@ describe("an extension that sends events (ADR 0097)", () => {
 describe("an extension that asks for a service the project answers (ADR 0104)", () => {
   it("leaves the file of the project as it is, a draft included", async () => {
     const file = "apps/api/src/email.answer.ts";
-    const lock = JSON.stringify({ version: 7, extensions: {}, services: { email: "project" } });
+    const lock = JSON.stringify({ version: 9, extensions: {}, services: { email: "project" } });
     const add = { branch: "main", apps: ["api"], settings: { loud: false } };
     const written = async (project: Record<string, string>, drafted?: Record<string, string>) => {
       const { extensions, commits } = service(

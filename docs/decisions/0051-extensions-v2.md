@@ -87,7 +87,11 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   (`ExtensionsModule.forRoot`); `packages/db/src/extensions.ts` for the tables; the runtime of
   the routes copied into `packages/extension-sdk` (`@repo/extension-sdk`) on first need.
 - Table names and environment variables carry the prefix of the extension (`basic_auth_users`,
-  `BASIC_AUTH_SECRET`).
+  `BASIC_AUTH_SECRET`), and so do its enums and its indexes, which every table of the schema shares.
+- `packages/db/src/extensions.ts` names each export of a table file (#1969), `users as basicAuthUsers`:
+  with `export *`, two extensions with `users` stopped the migrations, and a default export was left
+  out. The names are read in the files, not kept in the lock. An extension already in a project keeps
+  the names its enums and indexes have in the database.
 
 ### Installing, updating, removing
 

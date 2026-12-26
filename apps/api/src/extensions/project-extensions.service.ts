@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
-import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
+import {
+  CONTROLLER_FILE,
+  extensionCalls,
+  readFile as readElements,
+  withTypedNodeCalls,
+} from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
   engineFile,
@@ -14,6 +19,7 @@ import {
   importsPackage,
   type Lock,
   type LockedExtension,
+  KEPT_FOLDER,
   keptPath,
   LOCK_FILES,
   lockSource,
@@ -58,6 +64,7 @@ import {
   readExtensionFile,
   readPlan,
 } from "@repo/extensions/store";
+import { declaresTable } from "@repo/extensions/tables";
 import { compareVersions, parseVersion } from "@repo/extensions/versions";
 import type {
   AddExtension,
@@ -82,6 +89,8 @@ import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
+
+import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 /** A note past it is cut: a changelog is a few lines by version, and the preview is asked often. */
 const MAX_NOTE = 20_000;
@@ -245,6 +254,8 @@ export class ProjectExtensionsService {
         plan: key,
         settings,
         installed: previous?.version ?? null,
+        baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
+        takenRoutes: [],
         conflicts: [],
         files: [],
         tables: [],
@@ -268,10 +279,21 @@ export class ProjectExtensionsService {
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
+    const locked = result.lock.extensions[key];
+    const takenRoutes = locked
+      ? takenByProject(
+          locked,
+          await this.projectRoutes(projectId, body.branch, locked.apps, (path) =>
+            this.read(projectId, body.branch, path),
+          ),
+        )
+      : [];
     return {
       plan: key,
       settings,
       installed: previous?.version ?? null,
+      baseAddress: result.lock.extensions[key]?.baseAddress ?? null,
+      takenRoutes,
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -426,6 +448,42 @@ export class ProjectExtensionsService {
     const changes = await this.changed(projectId, branch, result.changes, reader);
     const files = await this.toDrafts(projectId, branch, shown, changes);
     return { branch, files, extensions: Object.keys(allow ?? {}) };
+  }
+
+  /**
+   * The routes the controllers of the applications declare, as written literally. The controllers
+   * come from a search of the branch, so one only in a draft is not seen: the warning is not blocking.
+   */
+  private async projectRoutes(
+    projectId: string,
+    branch: string,
+    apps: readonly string[],
+    reader: (path: string) => Promise<string | undefined>,
+  ): Promise<ProjectRoute[]> {
+    const { files } = await this.executor.search(projectId, {
+      branch,
+      query: "@Controller(",
+      caseSensitive: true,
+      wholeWord: false,
+      regex: false,
+      drafts: [],
+    });
+    const paths = files
+      .map((file) => file.path)
+      .filter(
+        (path) => CONTROLLER_FILE.test(path) && apps.some((app) => path.startsWith(`apps/${app}/`)),
+      );
+    const read = await Promise.all(paths.map(async (path) => ({ path, text: await reader(path) })));
+    return read.flatMap(({ path, text }) =>
+      text === undefined
+        ? []
+        : (readElements(path, text).routes ?? []).map((route) => ({
+            app: /^apps\/([^/]+)\//.exec(path)![1]!,
+            method: route.method,
+            path: route.route,
+            file: path,
+          })),
+    );
   }
 
   /** The name of an extension of a project: its key when the instance no longer has it. */
@@ -715,7 +773,7 @@ export class ProjectExtensionsService {
         // A manifest that does not read brought nothing that can be told.
       }
     }
-    const linesOf = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.linesWith(projectId, branch, names);
     return (app: string, name: string) =>
       linesOf(name)?.some(
         (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
@@ -732,7 +790,7 @@ export class ProjectExtensionsService {
     lock: Lock,
     names: ReadonlySet<string>,
   ) {
-    const linesOf = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.linesWith(projectId, branch, names);
     const extensions = Object.entries(lock.extensions);
     const theirs = extensions.map(([key]) => `packages/${key}/`);
     const written = new Set(
@@ -750,10 +808,50 @@ export class ProjectExtensionsService {
   }
 
   /**
-   * The lines that name each package, in the branch as the editor shows it, its drafts included;
+   * The file of the project that declares a table one of its extensions would add (#1969). Asked of
+   * the names new to the project only. A search cut short says none: the migration then refuses.
+   */
+  private async projectTables(
+    projectId: string,
+    branch: string,
+    lock: Lock,
+    installs: readonly InstallInput[],
+    reader: (path: string) => Promise<string | undefined>,
+  ) {
+    const names = new Set(
+      installs.flatMap(({ extension, plan, renames }) => {
+        const own = [lock.extensions[extension.key], lock.kept?.[extension.key]]
+          .flatMap((each) => each?.tables ?? [])
+          .map((table) => table.file);
+        return plan.operations.flatMap((each) =>
+          each.op === "table" && !own.includes(each.file)
+            ? [renames?.[each.name]?.name ?? each.name]
+            : [],
+        );
+      }),
+    );
+    const linesOf = await this.linesWith(projectId, branch, names);
+    const declared = new Map<string, string>();
+    for (const name of names) {
+      const paths = new Set(
+        (linesOf(name) ?? [])
+          .map((line) => line.path)
+          .filter((path) => path.startsWith("packages/db/src/"))
+          .filter((path) => !path.startsWith(`${KEPT_FOLDER}/`)),
+      );
+      // The whole file: the name of a table with indexes is on a line of its own.
+      for (const path of paths) {
+        if (declaresTable((await reader(path)) ?? "", name)) declared.set(name, path);
+      }
+    }
+    return (name: string) => declared.get(name);
+  }
+
+  /**
+   * The lines that hold each name, in the branch as the editor shows it, its drafts included;
    * nothing for one whose search was cut short or failed.
    */
-  private async packageLines(projectId: string, branch: string, names: Iterable<string>) {
+  private async linesWith(projectId: string, branch: string, names: Iterable<string>) {
     const found = new Map<string, { path: string; text: string }[]>();
     await Promise.all(
       [...names].map(async (name) => {
@@ -963,6 +1061,7 @@ export class ProjectExtensionsService {
         ...(base ? { baseFile: (path: string) => base(path) } : {}),
         ...(here ? { renames: body.tables } : {}),
         eventUsers,
+        ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
         reason: step.reason,
       });
     }
@@ -976,7 +1075,8 @@ export class ProjectExtensionsService {
       ),
     );
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
-    for (const install of installs) install.usedInProject = usedInProject;
+    const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
+    for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,
       ...(body.services ? { services: body.services } : {}),

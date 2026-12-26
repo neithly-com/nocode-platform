@@ -15,6 +15,12 @@ export const registryBody = z.object({
   extensions: z.record(
     z.string(),
     z.object({
+      /**
+       * Where the extension is, and the number GitHub gives that repository: the tool compares both
+       * with the repository it reads. Optional, so a list made before them still checks out.
+       */
+      repository: z.string().optional(),
+      repositoryId: z.int().positive().optional(),
       /** Per version: the hash of the archive and of each screen file. */
       versions: z.record(
         z.string(),
@@ -71,6 +77,14 @@ export async function verifyRegistry(input: {
   return { ok: true, registry: body.data, stale: new Date(body.data.validUntil) < input.now };
 }
 
+/**
+ * A value of a record by its own key. The folders and versions come from files of a project, so a
+ * name like `constructor` or `__proto__` must find nothing, not a member of `Object.prototype`.
+ */
+export function own<Value>(record: Record<string, Value>, key: string): Value | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 async function hash(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -95,13 +109,14 @@ export async function isOfficial(
   const { registry } = verdict;
   if (registry.revoked.includes(key) || registry.revoked.includes(`${key}@${version}`))
     return { official: false, reason: "revoked" };
-  const known = registry.extensions[key]?.versions[version];
+  const listed = own(registry.extensions, key);
+  const known = listed ? own(listed.versions, version) : undefined;
   if (!known) return { official: false, reason: "unknown" };
   const names = Object.keys(screenFiles);
-  if (names.some((name) => !(name in known.screens)))
+  if (names.some((name) => !Object.hasOwn(known.screens, name)))
     return { official: false, reason: "extra_file" };
   for (const [name, expected] of Object.entries(known.screens)) {
-    const source = screenFiles[name];
+    const source = own(screenFiles, name);
     if (source === undefined || (await hash(source)) !== expected)
       return { official: false, reason: "modified" };
   }

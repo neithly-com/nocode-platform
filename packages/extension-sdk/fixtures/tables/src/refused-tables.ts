@@ -3,9 +3,9 @@ import { column, type Db, tableType, users } from "@neithly-com/sdk/table";
 import { text } from "drizzle-orm/pg-core";
 
 import { linked, tableTypes } from "../../../src/table/table-types";
+import { users as accounts } from "../../author/src/users.table";
 import { owned } from "./owned.type";
 import { people } from "./people";
-import { users as accounts } from "./users.table";
 
 declare const db: Db;
 
@@ -35,6 +35,8 @@ export const refused = [
   async () => (await people.find(db, { id: "1" }))?.email.length,
   // @ts-expect-error -- a type for several tables has no single one
   () => owned.find(db, { id: "1" }),
+  // @ts-expect-error -- it would stop the project from deleting a person
+  () => people.link({ onDelete: "restrict" }),
   // @ts-expect-error -- a name the type keeps
   () => users.with({ name: column("Name", text()) }),
   // @ts-expect-error -- one table or several has to be said

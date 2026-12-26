@@ -115,6 +115,7 @@
       "built_in": "L'outil a déjà ce type d'application.",
       "id_taken": "Une extension de cet identifiant vient d'un autre dépôt.",
       "kind_taken": "Un type d'application de ce nom vient d'une autre extension.",
+      "registry_unavailable": "Le registre des extensions ne répond pas. Réessayez dans un instant.",
       "tool_too_old": "Cette extension demande une version plus récente de l'outil : mettez d'abord l'outil à jour."
     },
     "compatible": "Installer plutôt la {{version}}, que cette version de l'outil accepte",
@@ -144,7 +145,15 @@
     "preview": "Ce qu'il écrit",
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
-    "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, en brouillons sur {{branch}}.",
+    "filesAdded_one": "{{count}} fichier ajouté",
+    "filesAdded_many": "{{count}} fichiers ajoutés",
+    "filesAdded_other": "{{count}} fichiers ajoutés",
+    "filesChanged_one": "{{count}} modifié",
+    "filesChanged_many": "{{count}} modifiés",
+    "filesChanged_other": "{{count}} modifiés",
+    "filesRemoved_one": "{{count}} retiré",
+    "filesRemoved_many": "{{count}} retirés",
+    "filesRemoved_other": "{{count}} retirés",
     "hookAfter": "après {{names}}",
     "hookBefore": "avant {{names}}",
     "hookPoints": {
@@ -152,7 +161,6 @@
       "nestjsModuleNote": "peut tout modifier dans l'API",
       "apiRequest": "chaque requête de l'API"
     },
-    "allFiles": "Voir tous les fichiers",
     "change": {
       "added": "+",
       "changed": "~",
@@ -171,8 +179,11 @@
     "conflicts_one": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichier : il est écrit avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_other": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_many": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
-    "tablesHint": "Renommez une table ou une colonne si son nom est pris ou ne vous convient pas. Seul le nom dans la base change : le code du module continue de fonctionner.",
-    "tableName": "Nom dans la base",
+    "tablesHint": "Seul le nom dans la base change : le code de l'extension continue de fonctionner.",
+    "tableName": "Nom de la table",
+    "columnKey": "Colonne",
+    "columnType": "Genre",
+    "columnName": "Nom dans la base",
     "columns_one": "{{count}} colonne",
     "columns_many": "{{count, number}} colonnes",
     "columns_other": "{{count}} colonnes",
@@ -221,6 +232,7 @@
     "back": "Retour",
     "next": "Continuer",
     "brings": {
+      "files": "Fichiers",
       "hooks": "Se branche sur",
       "tables": "Tables",
       "routes": "Routes",
@@ -374,6 +386,11 @@
       "notesFailed": "Les notes n'ont pas pu être lues."
     }
   },
+  "community": {
+    "title": "Extension communautaire, écrite par {{author}}",
+    "body": "Son code tourne dans votre application : il peut lire toutes vos données et vos variables secrètes, et les envoyer ailleurs. Ajoutez-la seulement si vous faites confiance à {{author}}.",
+    "read": "Lire son code"
+  },
   "maintenance": {
     "chip": "Non maintenue",
     "hide": "Masquer les extensions non maintenues",
@@ -445,6 +462,7 @@
     "settingElsewhere": "Le réglage {{setting}} passe aussi de {{before}} à {{after}} dans {{apps}} : une extension a les mêmes réglages dans tout le projet.",
     "noManifest": "apps/{{folder}} n'a pas de fichier package.json : ajoutez-le d'abord.",
     "tableTaken": "La table {{table}} appartient déjà à {{other}} : choisissez un autre nom.",
+    "tableInProject": "Le projet a déjà une table {{table}}, dans {{path}} : donnez un autre nom à celle de l'extension.",
     "tableTwice": "Deux tables de l'extension s'appellent {{table}} : donnez-leur des noms différents.",
     "notRenamable": "{{table}} : cette table ne peut pas être renommée, car elle n'est pas déclarée comme celles des extensions.",
     "badTableName": "{{table}} : {{name}} n'est pas un nom de table. Utilisez des minuscules, des chiffres et _.",

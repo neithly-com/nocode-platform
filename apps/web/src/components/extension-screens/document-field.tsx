@@ -401,6 +401,9 @@ export const ICONS = {
   minus: Minus,
 };
 
+/** A refused action: the red of an error, turned down, so that the icon is not taken for an allowed one. */
+const DENIED_CLASS = "border-status-failed/25 bg-status-failed/5 text-status-failed/50";
+
 const TONE_CLASS = {
   neutral: "border-border text-muted-foreground",
   info: "border-status-running/50 bg-status-running/10 text-status-running",
@@ -409,14 +412,14 @@ const TONE_CLASS = {
   danger: "border-status-failed/50 bg-status-failed/10 text-status-failed",
 } as const;
 
-const MARKS = {
+export const MARKS = {
   dot: "rounded-full",
   triangle: "[clip-path:polygon(50%_0,100%_100%,0_100%)]",
   square: "rounded-[1px]",
 } as const;
 
 /**
- * A value among options, drawn as one icon: its tone, a corner mark and a dotted or struck look say
+ * A value among options, drawn as one icon: its tone, a corner mark and a dotted or muted-red look say
  * which option is chosen, and its tooltip says it in words. A click, or Enter on the focused icon,
  * opens the menu of the options (ADR 0090).
  */
@@ -506,16 +509,13 @@ function ChoiceIcon({
               chosen?.state === "none" || !chosen
                 ? "border-dashed text-muted-foreground/60"
                 : TONE_CLASS[chosen.tone ?? "neutral"],
-              chosen?.state === "denied" && TONE_CLASS.danger,
+              // Refused: the action stays readable, in a muted red; its tooltip and its name say it.
+              chosen?.state === "denied" && DENIED_CLASS,
             )}
           />
         }
       >
         <Icon aria-hidden />
-        {/* Refused: the action stays readable, struck through. */}
-        {chosen?.state === "denied" && (
-          <span aria-hidden className="absolute h-0.5 w-5 -rotate-45 rounded-full bg-current" />
-        )}
         {mark && (
           <span
             aria-hidden

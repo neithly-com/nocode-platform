@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./nestjs": "./src/nestjs/index.ts",
+    "./screens": "./src/screens/index.ts",
     "./table": "./src/table/index.ts",
     "./table-types": "./src/table/table-types.ts",
     "./testing": "./src/testing.ts",
@@ -16,7 +17,7 @@
     "build": "node build.ts",
     "lint": "oxlint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author && tsc --noEmit -p fixtures/tables"
   },
   "dependencies": {
     "zod": "catalog:"
@@ -26,6 +27,7 @@
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/testing": "catalog:",
+    "@repo/extensions": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/supertest": "catalog:",

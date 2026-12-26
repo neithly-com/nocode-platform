@@ -1,5 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { GitMerge, Info, ShieldCheck, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
+import {
+  CircleAlert,
+  GitMerge,
+  Info,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DialogActions } from "#src/components/ui/dialog";
@@ -11,7 +19,7 @@ import { cn } from "#src/lib/utils";
 // dialog says its consequences by these blocks, never as a wall of sentences (R62).
 
 /** How a block of consequences is drawn: what is lost, what to look at, what is kept, a note. */
-export type ConsequenceTone = "lost" | "warning" | "kept" | "note";
+export type ConsequenceTone = "lost" | "warning" | "kept" | "note" | "error";
 
 const TONE: Record<
   ConsequenceTone,
@@ -19,6 +27,13 @@ const TONE: Record<
 > = {
   lost: {
     icon: Trash2,
+    frame: "border-status-failed/30 bg-status-failed/10",
+    tint: "text-status-failed",
+    title: "text-status-failed",
+  },
+  // Something is wrong and must be put right before going on: the red of a loss, with the circle of an error.
+  error: {
+    icon: CircleAlert,
     frame: "border-status-failed/30 bg-status-failed/10",
     tint: "text-status-failed",
     title: "text-status-failed",

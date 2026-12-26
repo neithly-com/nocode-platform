@@ -47,7 +47,11 @@ import {
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { Install, InstallingTag } from "#src/components/extensions/listed-install";
-import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
+import {
+  listingOf,
+  type MarketplaceItem,
+  withListedIcon,
+} from "#src/components/extensions/listing";
 import {
   MaintenanceNotice,
   MaintenanceTag,
@@ -71,6 +75,7 @@ import { Tooltip } from "#src/components/ui/tooltip";
 import { VersionList, type VersionRow } from "#src/components/version-list";
 import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
 import { type ExtensionPageTab } from "#src/lib/address/tabs";
+import { apiAddress } from "#src/lib/api-address";
 import { extensionsLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { day } from "#src/lib/time";
@@ -263,7 +268,7 @@ function Loaded({
       <header className="flex min-w-0 flex-col gap-3">
         {banner !== undefined && !bannerBroken && (
           <img
-            src={banner}
+            src={apiAddress(banner)}
             alt=""
             onError={() => setBannerBroken(true)}
             className="aspect-[4/1] w-full rounded-lg border object-cover"
@@ -272,7 +277,7 @@ function Loaded({
         <div className={cn("flex min-w-0 flex-wrap items-start gap-4", withBanner && "-mt-8")}>
           {extension ? (
             <ExtensionMark
-              extension={extension}
+              extension={withListedIcon(extension, listing)}
               className={cn(
                 "size-14 [&_svg]:size-7",
                 withBanner && "size-16 rounded-xl border-4 border-background",

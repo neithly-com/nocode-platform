@@ -1,39 +1,19 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { Controller, Inject, Query, Req, Res } from "@nestjs/common";
 import {
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Inject,
-  Query,
-  Req,
-  Res,
-  SerializeOptions,
-} from "@nestjs/common";
-import {
-  ApiConflictResponse,
-  ApiFoundResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-} from "@nestjs/swagger";
-import {
+  type GithubCallbackQuery,
   githubAccountSchema,
   githubCallbackQuery,
+  type GithubStartQuery,
   githubStartQuery,
   githubStatusSchema,
 } from "@repo/schemas";
-import type { z } from "zod";
 
 import { GithubService } from "#src/accounts/github.service";
 import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
-import {
-  ForReaders,
-  NoKeys,
-  Open,
-  type SignedInRequest,
-  signedInAccount,
-} from "#src/accounts/signed-in.guard";
+import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
+import { Route } from "#src/routes/route";
 
 /** The cookie that holds the state of the trip to GitHub, in the browser that started it. */
 const STATE_COOKIE = "neithly_studio_github";
@@ -65,20 +45,21 @@ const stateCookie = (request: Pick<IncomingMessage, "headers">, value: string, s
 export class GithubController {
   constructor(@Inject(GithubService) private readonly github: GithubService) {}
 
-  @Get("session/github")
-  @Open()
-  @SerializeOptions({ schema: githubStatusSchema })
-  @ApiOkResponse({ standardSchema: githubStatusSchema.meta({ id: "GithubStatus" }) })
+  @Route.get("session/github", {
+    access: "open",
+    returns: { schema: githubStatusSchema, id: "GithubStatus" },
+  })
   readGithubSignIn() {
     return { enabled: this.github.enabled() };
   }
 
   /** Sends the browser to GitHub, to sign in, to link its account, or to accept an invitation. */
-  @Get("session/github/start")
-  @Open()
-  @ApiFoundResponse({ description: "To GitHub, or back to the console if it is not offered" })
+  @Route.get("session/github/start", {
+    access: "open",
+    returns: { redirect: "To GitHub, or back to the console if it is not offered" },
+  })
   async startGithub(
-    @Query({ schema: githubStartQuery }) query: z.output<typeof githubStartQuery>,
+    @Query({ schema: githubStartQuery }) query: GithubStartQuery,
     @Req() request: IncomingMessage,
     @Res() response: ServerResponse,
   ) {
@@ -95,11 +76,12 @@ export class GithubController {
   }
 
   /** Where GitHub sends the browser back, with its code: the end of the trip. */
-  @Get("session/github/callback")
-  @Open()
-  @ApiFoundResponse({ description: "Back to the console, with the result in `?github=`" })
+  @Route.get("session/github/callback", {
+    access: "open",
+    returns: { redirect: "Back to the console, with the result in `?github=`" },
+  })
   async finishGithub(
-    @Query({ schema: githubCallbackQuery }) query: z.output<typeof githubCallbackQuery>,
+    @Query({ schema: githubCallbackQuery }) query: GithubCallbackQuery,
     @Req() request: IncomingMessage,
     @Res() response: ServerResponse,
   ) {
@@ -115,20 +97,20 @@ export class GithubController {
       .end();
   }
 
-  @Get("account/github")
-  @ForReaders()
-  @SerializeOptions({ schema: githubAccountSchema })
-  @ApiOkResponse({ standardSchema: githubAccountSchema.meta({ id: "GithubAccount" }) })
+  @Route.get("account/github", {
+    access: "reader",
+    returns: { schema: githubAccountSchema, id: "GithubAccount" },
+  })
   async readGithubAccount(@Req() request: SignedInRequest) {
     return this.github.linked(signedInAccount(request).id);
   }
 
-  @Delete("account/github")
-  @ForReaders()
-  @NoKeys()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "GitHub is unlinked" })
-  @ApiConflictResponse({ description: "The account has no password and no passkey" })
+  @Route.delete("account/github", {
+    access: "reader",
+    noKeys: true,
+    returns: { none: "GitHub is unlinked" },
+    errors: { 409: "The account has no password and no passkey" },
+  })
   async unlinkGithub(@Req() request: SignedInRequest) {
     await this.github.unlink(signedInAccount(request).id, agentOf(request));
   }

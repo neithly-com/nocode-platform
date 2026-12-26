@@ -312,3 +312,154 @@ export class ClientsController {
     expect(move(one!.at.from, { after: two!.at.from })).not.toHaveProperty("refused");
   });
 });
+
+describe("what a transaction of a route cannot undo, written by hand", () => {
+  const written = (
+    inside: string,
+  ) => `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { clientsTable, type Db } from "@repo/db";
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(
+    private readonly db: Db,
+    @Inject(Workflows) private readonly workflows: Workflows,
+  ) {}
+
+  @Post()
+  async add(@Body() body: { name: string }) {
+    await this.db.transaction(async (tx) => {
+${inside}
+    });
+    return { ok: true };
+  }
+}
+`;
+  const codes = (text: string) => readFile(PATH, text).problems.map((problem) => problem.code);
+
+  it("flags a workflow run in it as an error that says to put it after", () => {
+    const text = written("      await this.workflows.run(CreateClientWorkflow, body);");
+    const problem = readFile(PATH, text).problems.find(
+      (one) => one.code === "launch-in-transaction",
+    );
+    expect(problem).toMatchObject({ severity: "error" });
+    expect(JSON.stringify(problem)).toContain("after the transaction");
+  });
+
+  it("flags an HTTP call in it, as the transaction of a workflow does", () => {
+    const text = written('      await fetch("https://example.com/hook");');
+    expect(codes(text)).toContain("http-in-transaction");
+  });
+
+  it("says nothing of a transaction that only writes", () => {
+    const text = written("      await tx.insert(clientsTable).values({ name: body.name });");
+    expect(codes(text)).not.toContain("launch-in-transaction");
+    expect(codes(text)).not.toContain("http-in-transaction");
+  });
+});
+
+describe("a part that is the value of a return (#1920)", () => {
+  const text = `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { clientsTable, type Db } from "@repo/db";
+import { Workflows } from "#src/workflows/workflows.module";
+import { CreateClientWorkflow } from "#src/clients/workflows/create-client.workflow";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(
+    private readonly db: Db,
+    @Inject(Workflows) private readonly workflows: Workflows,
+  ) {}
+
+  @Post()
+  async add(@Body() body: { name: string }) {
+    await this.db.delete(clientsTable);
+    return await this.workflows.run(CreateClientWorkflow, body);
+  }
+}
+`;
+  const launchAt = () =>
+    readFile(PATH, text).flows?.[0]?.outline.find((node) => node.kind === "launch")?.at
+      .from as number;
+
+  it("is put in a variable, which the route returns, when it is moved", () => {
+    const result = editWorkflow(PATH, text, {
+      kind: "move",
+      at: launchAt(),
+      place: { first: "run" },
+    });
+    expect("changes" in result).toBe(true);
+    const written = applyChanges(text, (result as { changes: never[] }).changes);
+    expect(written).toMatch(
+      /const result = await this\.workflows\.run\(CreateClientWorkflow, body\);\s+await this\.db\.delete\(clientsTable\);\s+return result;/,
+    );
+  });
+
+  it("numbers the variable when `result` is taken", () => {
+    const taken = text.replace(
+      "await this.db.delete(clientsTable);",
+      "const result = 1;\n    await this.db.delete(clientsTable);",
+    );
+    const at = readFile(PATH, taken).flows?.[0]?.outline.find((node) => node.kind === "launch")?.at
+      .from as number;
+    const done = editWorkflow(PATH, taken, { kind: "move", at, place: { first: "run" } });
+    expect(done).toHaveProperty("changes");
+    const written = applyChanges(taken, (done as { changes: never[] }).changes);
+    expect(written).toContain("const result2 = await this.workflows.run");
+    expect(written).toContain("return result2;");
+  });
+
+  it("puts the whole value in the variable when the part is in a larger expression", () => {
+    const either = text.replace(
+      "return await this.workflows.run(CreateClientWorkflow, body);",
+      "return body.name ? await this.workflows.run(CreateClientWorkflow, body) : null;",
+    );
+    const at = either.indexOf("this.workflows.run");
+    const done = editWorkflow(PATH, either, { kind: "move", at, place: { first: "run" } });
+    expect(done).toHaveProperty("changes");
+    expect(applyChanges(either, (done as { changes: never[] }).changes)).toContain(
+      "const result = body.name ?",
+    );
+  });
+
+  it("keeps a part of a return that no gesture asks for as it is", () => {
+    const result = editWorkflow(PATH, text, {
+      kind: "attempts",
+      attempts: 1,
+      at: launchAt(),
+    } as never);
+    expect(result).toBeDefined();
+    if ("changes" in result)
+      expect(applyChanges(text, result.changes)).not.toContain("const result");
+  });
+});
+
+describe("a transaction that is not the database's", () => {
+  it("is not flagged for a workflow run", () => {
+    const text = `import { Controller, Inject, Post } from "@nestjs/common";
+import { type Db } from "@repo/db";
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(
+    private readonly db: Db,
+    private readonly cache: Cache,
+    @Inject(Workflows) private readonly workflows: Workflows,
+  ) {}
+
+  @Post()
+  async add() {
+    await this.cache.transaction(async () => {
+      await this.workflows.run(CreateClientWorkflow, {});
+    });
+    return { ok: true };
+  }
+}
+`;
+    expect(readFile(PATH, text).problems.map((problem) => problem.code)).not.toContain(
+      "launch-in-transaction",
+    );
+  });
+});

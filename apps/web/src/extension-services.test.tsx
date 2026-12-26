@@ -128,6 +128,8 @@ beforeEach(async () => {
 
 /** A plan with nothing to say but what is `given`. */
 const planOf = (given: Partial<ExtensionPreview>): ExtensionPreview => ({
+  baseAddress: null,
+  takenRoutes: [],
   plan: "test=true",
   settings: { test: true },
   installed: null,

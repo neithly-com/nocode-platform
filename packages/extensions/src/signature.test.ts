@@ -51,6 +51,32 @@ describe("verifyRegistry", () => {
     expect((await verdict(await body())).stale).toBe(false);
   });
 
+  it("reads the repository and its number beside an extension, and a list without them as well", async () => {
+    const withRepository = JSON.stringify({
+      sequence: 5,
+      validUntil: "2027-06-01T00:00:00.000Z",
+      extensions: {
+        permissions: {
+          repository: "neithly-com/neithly-studio-extensions",
+          repositoryId: 1503860221,
+          versions: {},
+        },
+      },
+    });
+    const kept = await verdict(withRepository);
+    expect(kept.ok && kept.registry.extensions.permissions).toMatchObject({
+      repository: "neithly-com/neithly-studio-extensions",
+      repositoryId: 1503860221,
+    });
+    expect((await verdict(await body())).ok).toBe(true);
+    const wrong = JSON.stringify({
+      sequence: 5,
+      validUntil: "2027-06-01T00:00:00.000Z",
+      extensions: { permissions: { repositoryId: -1, versions: {} } },
+    });
+    await expect(verdict(wrong)).rejects.toThrow("bad_format");
+  });
+
   it("refuses a payload changed after it was signed", async () => {
     const payload = await body();
     const result = await verifyRegistry({
@@ -139,6 +165,25 @@ describe("isOfficial", () => {
       official: false,
       reason: "unknown",
     });
+  });
+
+  it("takes a folder or a version named like a member of Object as unknown, never as a crash", async () => {
+    const known = await verdict(await body());
+    for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      expect(await isOfficial(known, name, "1.0.0", files)).toEqual({
+        official: false,
+        reason: "unknown",
+      });
+      expect(await isOfficial(known, "permissions", name, files)).toEqual({
+        official: false,
+        reason: "unknown",
+      });
+      // A file named so is not one the registry signed.
+      expect(await isOfficial(known, "permissions", "1.0.0", { ...files, [name]: "{}" })).toEqual({
+        official: false,
+        reason: "extra_file",
+      });
+    }
   });
 
   it("refuses a revoked extension even with the right hashes", async () => {

@@ -3449,7 +3449,8 @@ describe("the checks of the branch", () => {
     expect(box.width).toBe(1);
     expect(box.height).toBeGreaterThanOrEqual(16);
     expect(box.height).toBeLessThan(header.getBoundingClientRect().height);
-    // Each badge of the bar is as tall as the button, and two badges a quarter of a rem apart.
+    // Each badge of the bar is as tall as the button, and two badges half a rem apart, as every block
+    // of the bar is (the owner, 2026-12-26: one gap; `header-gaps.test.tsx` measures them all).
     const height = tester.getBoundingClientRect().height;
     const badges = [
       ...header.querySelectorAll<HTMLElement>('[role="group"] > a, [role="group"] > button'),
@@ -3460,7 +3461,7 @@ describe("the checks of the branch", () => {
     }
     const group = header.querySelector<HTMLElement>('[role="group"]')!;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    expect(Number.parseFloat(getComputedStyle(group).columnGap)).toBe(rem / 4);
+    expect(Number.parseFloat(getComputedStyle(group).columnGap)).toBe(rem / 2);
   });
 
   it("says which step failed, and what it wrote", async () => {

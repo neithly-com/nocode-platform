@@ -604,14 +604,14 @@ describe("neithly-studio extension", () => {
     const read = async (path: string) => JSON.parse(await readFile(join(folder, path), "utf8"));
     const { operations } = await read("plans/hashing=scrypt,registration=true.json");
     expect(operations.slice(1)).toEqual([
-      { op: "table", name: "basic_auth_passwords", file: "src/passwords.table.ts" },
       { op: "table", name: "basic_auth_users", file: "src/users.table.ts" },
       { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
       { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
       { op: "node", file: "src/hash-password.node.ts", category: "basic-auth" },
-      { op: "route", method: "POST", path: "/block", file: "src/block.route.ts" },
       { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
+      { op: "route", method: "GET", path: "/auth/me", file: "src/me.route.ts" },
       { op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" },
+      { op: "route", method: "GET", path: "/auth/key", file: "src/secret-key.route.ts" },
       { op: "route", method: "POST", path: "/webhook", file: "src/webhook.route.ts" },
       { op: "event", file: "src/payment-received.event.ts", label: "Payment received" },
     ]);

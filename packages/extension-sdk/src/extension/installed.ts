@@ -31,6 +31,11 @@ export type InstalledExtension = {
   allows?: readonly string[];
   /** What binds it to the engine of the application, made by `./workflow`: imported with the rest. */
   modules?: readonly NestImport[];
+  /**
+   * The address all its routes are mounted under, after the global prefix of the project: the tool
+   * writes it from the lock (ADR 0103).
+   */
+  baseAddress?: `/${string}`;
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */
   overrides?: Record<string, RouteOverride>;
   /**
