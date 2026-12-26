@@ -162,5 +162,22 @@ const answer = await callRoute(
 const user = await authenticate(basic, { authorization: `Bearer ${token}` }, { env });
 ```
 
+To test the whole extension, with no project, `testExtension` finds its routes by their suffix as the
+tool does (from the folder the tests run in, or `root`), and answers calls to them:
+
+```ts
+import { testExtension } from "@neithly/sdk/testing";
+
+import extension from "./extension";
+
+const app = await testExtension(extension, { services: { db }, settings: { tokenTtl: 60 } });
+const answer = await app.post("/auth/login", { email: "ada@example.com", password: "wrong" });
+// answer.status is 401. `app.as({ id: "u1", roles: ["admin"] }).get("/admin")` calls as that user.
+```
+
+The access, the rate limit (kept across the calls), the check of the input and of the output run as
+in an application. A secret the tool generates is there with a fixed value, and a variable is read
+from `env`. What the extension sends as events cannot be read yet (#1856).
+
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.
