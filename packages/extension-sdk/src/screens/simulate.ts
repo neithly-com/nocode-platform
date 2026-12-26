@@ -38,7 +38,7 @@ export function simulate<R, P = never>(
     person?: boolean;
     /**
      * What the person chooses to simulate besides a role and profiles: a person and a group, each
-     * one row of a table of the app. Waits for the format to know it (#1878).
+     * one row of a table of the app. Waits for the format to know it (#2071).
      */
     choose?: {
       person?: { label: string; rows: { table: string; label: string; value: string } };

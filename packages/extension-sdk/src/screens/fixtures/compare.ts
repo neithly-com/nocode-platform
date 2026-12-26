@@ -1,6 +1,6 @@
 import { screen as screenSchema } from "@repo/extensions/screens";
 
-import type { ScreenDefinition } from "./screen";
+import type { ScreenDefinition } from "../screen";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 

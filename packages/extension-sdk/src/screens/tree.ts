@@ -1,6 +1,5 @@
-import type { Icon } from "./fields";
 import { made, type Part } from "./json";
-import type { Generated, NewRow } from "./list";
+import type { NewRow } from "./list";
 import { type MenuItem, menuItems } from "./overlay";
 import { DOCUMENT, dotted, type ListRef, type Place, type Ref, rowOf } from "./refs";
 
@@ -32,8 +31,6 @@ export type TreeOptions<I> = {
   /** The fields of the card chosen, written as paths inside it: `node.name`. */
   detail?: (node: Ref<I>) => readonly Part[];
 };
-
-export type { Generated, Icon };
 
 /** Cards nested by a `parent` field of the rows of a list (roles, profiles…). */
 export function tree<I>(source: ListRef<I>, options: TreeOptions<I>): Part {

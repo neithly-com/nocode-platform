@@ -1,4 +1,3 @@
-import type { KeyOf } from "./fields";
 import { made, type Part } from "./json";
 import { DOCUMENT, dotted, type ListRef, type Ref, rowOf } from "./refs";
 
@@ -39,5 +38,3 @@ export function rowList<I>(
     fields,
   );
 }
-
-export type { KeyOf };

@@ -122,7 +122,7 @@ export type GridOptions = {
   rowTitle?: string;
   search?: boolean;
   legend?: readonly { text: string; tone?: Tone }[];
-  /** Under a row, where the code of the app checks it. Waits for the format to know it (#1878). */
+  /** Under a row, where the code of the app checks it. Waits for the format to know it (#2071). */
   usedBy?: { title: string; tool: "permissions" };
 };
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { compared } from "./compare";
+import { compared } from "./fixtures/compare";
 import * as matrix from "./fixtures/ts/matrix";
 import * as named from "./fixtures/ts/named";
 import * as profiles from "./fixtures/ts/profiles";
@@ -25,6 +25,7 @@ describe("the screens of extensions PR 23 to 26, written in TypeScript", () => {
     ] as const) {
       const both = compared(read(name), words, built);
       expect(both.sdk).toEqual(both.hand);
+      expect(both.dropped).toEqual([]);
     }
   });
 
