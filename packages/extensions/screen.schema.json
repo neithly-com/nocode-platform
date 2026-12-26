@@ -2397,9 +2397,14 @@
                 },
                 "default": {
                   "$ref": "#/$defs/__schema2"
+                },
+                "position": {
+                  "default": "bottom",
+                  "type": "string",
+                  "enum": ["top", "bottom"]
                 }
               },
-              "required": ["label", "default"],
+              "required": ["label", "default", "position"],
               "additionalProperties": false
             },
             "removable": {
@@ -2411,9 +2416,14 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            },
+            "layout": {
+              "default": "stack",
+              "type": "string",
+              "enum": ["stack", "table"]
             }
           },
-          "required": ["type", "document", "path", "item", "removable", "maxItems"],
+          "required": ["type", "document", "path", "item", "removable", "maxItems", "layout"],
           "additionalProperties": false
         },
         {

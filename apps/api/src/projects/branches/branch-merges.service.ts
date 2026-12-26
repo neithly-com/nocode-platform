@@ -175,6 +175,7 @@ export class BranchMergesService {
     // branch of a protected environment, as it cannot write there.
     if (viaKey) await this.branchCommits.refuseProtected(projectId, target);
     const comparison = await this.executor.compare(projectId, source, target);
+    this.branchCommits.refuseMarked(comparison);
     const unwritten = await this.branchCommits.refuseUnwritten(projectId, comparison);
     let merged;
     try {

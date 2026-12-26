@@ -3,15 +3,16 @@ import { SearchX, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import type { Project } from "#src/api/generated/api.schemas";
 import { ApplicationView } from "#src/components/application-view";
-import { usePlace } from "#src/components/environment-state";
+import { useEnvironmentPage } from "#src/components/environment-page";
 import { BackLink, Loading, PageLoadError, PageState } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
+import { HeaderAction, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { APPLICATION_TABS } from "#src/lib/address/tabs";
-import { environmentSettingsLink, type EnvironmentPlace, homeLink } from "#src/lib/links";
+import { environmentSettingsLink, homeLink } from "#src/lib/links";
 
 // In `$app/index.tsx`: a route file whose name starts with `$` reloads the page of a browser test.
 export const Route = createFileRoute("/projects/$project/environments/$environment/apps/$app/")({
@@ -42,22 +43,13 @@ function ApplicationPage() {
   const params = Route.useParams();
   const { tab, trace } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const application = project?.applications.find((candidate) => candidate.slug === params.app);
-  const ids: EnvironmentPlace = place ?? {
-    project: params.project,
-    environment: params.environment,
-    projectId: "",
-    environmentId: "",
-  };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: application?.name ?? t("common:words.application") },
-  );
+  const applicationOf = (project: Project | undefined) =>
+    project?.applications.find((candidate) => candidate.slug === params.app);
+  const page = useEnvironmentPage(params, (_, project) => [
+    { label: applicationOf(project)?.name ?? t("common:words.application") },
+  ]);
+  const { projects, project, environment, place, crumbs } = page;
+  const application = applicationOf(project);
 
   if (!project || !environment || !place || !application) {
     const title =

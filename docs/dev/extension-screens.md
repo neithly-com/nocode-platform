@@ -126,6 +126,11 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   row for which the tool found no use shows a dash that says so, never "unused": the tool does not
   read every file, so a use may exist elsewhere. The names come from strings only: a constant or a
   template with `${}` is not read.
+- `layout: "table"` on a `list` draws its items as the rows of a table: the fields of an item side by
+  side, their `label` written once as the header of their column (and kept as the accessible name of
+  each field), the remove button at the end of the row. The default, `stack`, shows each item as a
+  line of labelled fields. `add.position: "top"` puts the add button above the list, at the right;
+  the default, `bottom`, puts it under the rows.
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows
   no columns. Every extension writes only in its own `data/`.

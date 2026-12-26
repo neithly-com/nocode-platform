@@ -42,6 +42,51 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 | `middleware` | Exécutés dans l'ordre avant `handle`                        |
 | `handle`     | Répond `{ status, body, headers }`                          |
 
+## Fonctions courtes
+
+La même extension, avec des fonctions qui disent d'abord leur nom et donnent les types à l'éditeur. Elles font ce que font les fonctions ci-dessus, qui marchent toujours.
+
+> Une extension qui s'en sert demande `"engines": { "neithly-studio": ">=2026.12.26" }` dans `extension.json` : un Neithly Studio plus ancien ne les a pas.
+
+| Fonction                                          | Importée de                 | Pareil que                                                                              |
+| ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                           |
+| `node(nom, options, handler)`                     | `@repo/extension-sdk`       | `defineNode`                                                                            |
+| `field(nom, schéma)`                              | `@repo/extension-sdk`       | Un champ d'un nœud, et son nom                                                          |
+| `table(nom, colonnes)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                           |
+| `secret(colonne)`                                 | `@repo/extension-sdk/table` | `privateColumn`                                                                         |
+| `toggle(nom)`, `choice(nom, [...])`               | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                     |
+| `text(nom)`, `number(nom)`, `generated(nom)`      | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
+
+```ts
+import { error, route } from "@repo/extension-sdk";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import { orders } from "./orders.table";
+
+export default route.get(
+  "/orders/:id",
+  { access: "user", output: { id: z.string(), total: z.number() }, errors: [404], limit: "60/min" },
+  async ({ params, db }) => {
+    const [order] = await db.select().from(orders).where(eq(orders.id, params.id));
+    if (!order) throw error(404, "No such order");
+    return order;
+  },
+);
+```
+
+- Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`.
+- `throw error(statut, message, { code })` répond `{ message, code }`. Sans `code`, c'est celui du statut : `not_found`.
+- Ce que rend la route est vérifié et réduit à `output`. `status` change son statut, 200 sinon.
+- `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
+- `errors` liste les statuts qu'elle lève, pour le document OpenAPI.
+- `table("users", …)` s'appelle `basic_auth_users` dans le projet : le nom de l'extension est ajouté devant à l'installation. `permissions.tables` donne le nom entier.
+- Un nœud sans `category` est rangé sous le nom de l'extension.
+- `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
+- Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
+- `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
+
 ## Fournisseurs, services et la personne qui appelle
 
 - `kind: "roles"` dit quel rôle a une personne (`roleOf`, et `setRole` pour en donner un). L'extension Permissions est celle qui le fait.

@@ -341,6 +341,8 @@ describe("installing a module", () => {
         ancestor: "export const hash = 1;\n",
         ours: "export const hash = 1; // mine\n",
         theirs: "export const hash = 2;\n",
+        // The conflict marks of the merge name the update, not "someone else" (#1462).
+        labels: { ours: "Today", theirs: "Update of Basic Auth 1.1.0" },
       },
     ]);
     expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.version).toBe("1.1.0");

@@ -1197,7 +1197,20 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * lockfile that does not have what the manifests ask.
    */
   private async install(projectId: string, folder: string, live?: Live, options: string[] = []) {
-    const shared = await this.installShared(projectId, folder, live, options);
+    // An install that may resolve still links from the shared store when the lockfile is already
+    // what the manifests ask (the editor sends the one the preview wrote): the store is filled with
+    // `--frozen-lockfile`, which refuses a lockfile that is out of date, and the install then falls
+    // back to the project's own store below, as it did. Without this, every check over drafts that
+    // touch a manifest gave the project a store of its own (~100 MB) that only the daily cleaning
+    // removed.
+    const resolves =
+      options.includes("--no-frozen-lockfile") && !options.includes("--lockfile-only");
+    const shared = await this.installShared(
+      projectId,
+      folder,
+      live,
+      resolves ? options.filter((option) => option !== "--no-frozen-lockfile") : options,
+    );
     if (shared) return shared;
     return this.pnpm(
       projectId,
@@ -3538,7 +3551,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
-  mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+  mergeTexts(
+    projectId: string,
+    input: {
+      ours: string;
+      ancestor: string;
+      theirs: string;
+      labels?: { ours: string; theirs: string } | undefined;
+    },
+  ) {
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       return repository.mergeTexts(input);

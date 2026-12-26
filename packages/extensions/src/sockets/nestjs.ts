@@ -80,6 +80,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         "  {",
         `    slug: ${JSON.stringify(slug)},`,
         `    settings: ${JSON.stringify(locked.settings)},`,
+        ...(locked.variables ? [`    variables: ${JSON.stringify(locked.variables)},`] : []),
         `    env: ${JSON.stringify(locked.env.map((variable) => variable.name))},`,
         `    routes: [${routes.join(", ")}],`,
         `    providers: [${providers.join(", ")}],`,

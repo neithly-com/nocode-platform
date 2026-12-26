@@ -12,9 +12,13 @@ export function targetOf(path: string) {
   return path === "package.json" ? "." : path.slice(0, -"/package.json".length);
 }
 
-/** The manifests among the paths of a branch, the root first, then by name. */
+/**
+ * The manifests among the paths of a branch, the root first, then by name. A path is listed once:
+ * a manifest with a draft is among the committed paths and among those of the drafts, and it would
+ * be an application twice in the list, both rows opening the first.
+ */
 export function manifestsOf(paths: readonly string[]) {
-  return paths
+  return [...new Set(paths)]
     .filter((path) => MANIFEST.test(path))
     .toSorted((a, b) =>
       a === "package.json" ? -1 : b === "package.json" ? 1 : a.localeCompare(b),

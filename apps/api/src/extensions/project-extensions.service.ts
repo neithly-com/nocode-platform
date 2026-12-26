@@ -33,6 +33,7 @@ import { type Extension, extensionSchema } from "@repo/extensions/extension";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
   ExtensionStore,
@@ -90,7 +91,13 @@ export class ExtensionNotRemoved extends ConflictException {
 /** Why routes of a module cannot be overridden so. */
 export class RoutesNotChanged extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "routes_not_changed", message, problems });
+    super({
+      statusCode: 409,
+      problem: "routes_not_changed",
+      message,
+      problems,
+      said: saidOf(problems),
+    });
   }
 }
 
@@ -1001,7 +1008,9 @@ export class ProjectExtensionsService {
       ...slugs.flatMap((slug) =>
         (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
       ),
-      ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
+      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES].map(
+        (path) => `${SDK_FOLDER}/${path}`,
+      ),
       ...[...folders].flatMap((folder) =>
         [
           "package.json",

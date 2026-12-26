@@ -19,16 +19,16 @@ const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLo
 
 /**
  * The `key: type(` lines of the columns, in the order the file has them. A column may be wrapped
- * in `privateColumn(…)` (R52): the type is the call inside it.
+ * in `privateColumn(…)` (R52), or `secret(…)` in the short writing: the type is the call inside it.
  */
-const COLUMN = /^(\s{2,})(\w+):\s*(?:privateColumn\(\s*)?(\w+)\(([^)]*)/gm;
+const COLUMN = /^(\s{2,})(\w+):\s*(?:(?:privateColumn|secret)\(\s*)?(\w+)\(([^)]*)/gm;
 
 /**
  * The span of the object that lists the columns, the first `{ … }` after `.table(name,`: what
  * follows it (indexes, constraints) looks like a column line but is not one.
  */
 function columnsSpan(content: string): { start: number; end: number } | undefined {
-  const table = /\.table\(\s*["'`][^"'`]*["'`]\s*,\s*\{/.exec(content);
+  const table = /\btable\(\s*["'`][^"'`]*["'`]\s*,\s*\{/.exec(content);
   if (table === null) return undefined;
   const start = table.index + table[0].length;
   let depth = 1;
@@ -53,7 +53,7 @@ export function columnsOf(content: string): TableColumn[] {
 
 /** The name of the table a file declares, if it declares one the way modules do. */
 export function tableNameOf(content: string) {
-  return /\.table\(\s*["'`]([a-z][a-z0-9_]*)["'`]/.exec(content)?.[1];
+  return /\btable\(\s*["'`]([a-z][a-z0-9_]*)["'`]/.exec(content)?.[1];
 }
 
 /**
@@ -72,7 +72,7 @@ export function renameTable(
     } else if (!SQL_NAME.test(rename.name) || rename.name.length > 63) {
       problems.push(`${rename.name} is not a table name: lower-case letters, digits and _`);
     } else {
-      next = next.replace(/(\.table\(\s*)(["'`])[a-z][a-z0-9_]*\2/, `$1"${rename.name}"`);
+      next = next.replace(/(\btable\(\s*)(["'`])[a-z][a-z0-9_]*\2/, `$1"${rename.name}"`);
     }
   }
   const known = new Set(columnsOf(content).map((column) => column.key));
@@ -87,7 +87,7 @@ export function renameTable(
     }
     // The name goes first among the arguments, replacing one already there.
     const line = new RegExp(
-      `^(\\s{2,}${key}:\\s*(?:privateColumn\\(\\s*)?\\w+\\()(\\s*["'\`][A-Za-z0-9_]+["'\`]\\s*,?\\s*)?`,
+      `^(\\s{2,}${key}:\\s*(?:(?:privateColumn|secret)\\(\\s*)?\\w+\\()(\\s*["'\`][A-Za-z0-9_]+["'\`]\\s*,?\\s*)?`,
       "m",
     );
     if (!line.test(next)) {

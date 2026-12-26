@@ -153,11 +153,11 @@ describe("the extensions of the instance", () => {
   it("lists those installed, official from the official repositories, with the applications of their kind", async () => {
     const installed = temporary();
     cpSync(FIXTURE_EXTENSIONS, installed, { recursive: true });
-    const { extensions } = service(github({}).gitHub, installed, { fastapi: [use] });
+    const { extensions } = service(github({}).gitHub, installed, { "example-python": [use] });
     const { extensions: listed } = await extensions.list();
     expect(listed).toEqual([
       expect.objectContaining({
-        id: "neithly-com--fastapi",
+        id: "neithly-com--example-python",
         tier: "official",
         source: expect.objectContaining({ repository: "neithly-com/neithly-studio-extensions" }),
         model: true,
@@ -165,6 +165,74 @@ describe("the extensions of the instance", () => {
         uses: [use],
       }),
     ]);
+  });
+
+  it("serves the icon and the banner an extension names, and nothing the tool may not show", async () => {
+    const installed = temporary();
+    const folder = join(installed, "hello");
+    mkdirSync(join(folder, "assets"), { recursive: true });
+    const manifest = (more: object) =>
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "alice/hello",
+        name: "Hello",
+        version: "1.2.0",
+        targets: ["nestjs"],
+        ...more,
+      });
+    writeFileSync(
+      join(folder, ".source.json"),
+      JSON.stringify({
+        repository: "alice/extensions",
+        folder: "hello",
+        ref: "v1",
+        commit: COMMIT,
+        installedAt: "2026-12-24T00:00:00Z",
+      }),
+    );
+    const svg = (inside: string) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">${inside}<rect width="8" height="8"/></svg>`;
+    writeFileSync(join(folder, "assets", "icon.svg"), svg(""));
+    writeFileSync(join(folder, "assets", "bad.svg"), svg("<script>alert(1)</script>"));
+    writeFileSync(join(folder, "assets", "fake.png"), "not an image at all");
+    // A link out of the folder, to a file that would pass as an image.
+    writeFileSync(join(installed, "outside.svg"), svg(""));
+    symlinkSync(join(installed, "outside.svg"), join(folder, "assets", "link.svg"));
+    writeFileSync(join(folder, "extension.json"), manifest({ icon: "assets/icon.svg" }));
+    const { extensions } = service(github({}).gitHub, installed);
+
+    const [item] = (await extensions.list()).extensions;
+    expect(item).toMatchObject({
+      icon: "/extensions/alice--hello/images/icon?v=1.2.0",
+      banner: null,
+    });
+    const icon = await extensions.image("alice--hello", "icon");
+    expect(icon.type).toBe("image/svg+xml");
+    expect(icon.data.toString()).toContain("<svg");
+    // No banner named: nothing to serve.
+    await expect(extensions.image("alice--hello", "banner")).rejects.toMatchObject({
+      response: { problem: "no_image" },
+    });
+    await expect(extensions.image("nobody--here", "icon")).rejects.toMatchObject({
+      response: { problem: "no_image" },
+    });
+
+    // A SVG with a script, a file that is no image, a file not there, a file of the extension
+    // that is not an image, a link that leaves the folder. (A path with `..` never gets in: the manifest schema refuses it.)
+    for (const icon of [
+      "assets/bad.svg",
+      "assets/fake.png",
+      "assets/none.png",
+      ".source.json",
+      "assets/link.svg",
+    ]) {
+      writeFileSync(join(folder, "extension.json"), manifest({ icon }));
+      const fresh = service(github({}).gitHub, installed).extensions;
+      await expect(fresh.image("alice--hello", "icon")).rejects.toMatchObject({
+        response: { problem: "no_image" },
+      });
+    }
   });
 
   it("counts the applications a module is added to, from the lock of the branches (#1729)", async () => {

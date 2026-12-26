@@ -194,6 +194,44 @@ const screens = {
       },
     },
     {
+      // The same rows drawn as a table: labels once as headers, the add button above (#1910).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "profiles-table",
+        title: "Profiles table",
+        at: "ui.project-page@1",
+        rank: 61,
+        body: [
+          {
+            type: "list",
+            layout: "table",
+            document: "profiles.json",
+            path: "profiles",
+            item: [
+              {
+                type: "field",
+                document: "profiles.json",
+                path: "name",
+                label: "Name",
+                control: "text",
+              },
+              {
+                type: "field",
+                document: "profiles.json",
+                path: "about",
+                label: "About",
+                control: "text",
+              },
+            ],
+            add: { label: "Add a profile", default: { name: "New" }, position: "top" },
+            removable: true,
+            maxItems: 50,
+          },
+        ],
+      },
+    },
+    {
       extension: "hello",
       screen: {
         ui: 1,
@@ -811,6 +849,41 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("orders/c.controller.ts")).toBeVisible();
     await expect.element(screen.getByText("et 2 autres")).toBeVisible();
     await expect.element(screen.getByText("orders/d.controller.ts")).not.toBeInTheDocument();
+  });
+
+  it("draws a list as a table: the labels once as headers, the add button above, a name for each field", async () => {
+    document = JSON.stringify({
+      profiles: [{ name: "Seller", about: "Sells" }, { name: "Driver" }],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/profiles-table?branch=main");
+    // One header per field, not one label per row.
+    await expect.element(screen.getByText("Name", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("About", { exact: true })).toBeVisible();
+    expect(screen.getByText("Name", { exact: true }).elements()).toHaveLength(1);
+    expect(screen.getByText("Name", { exact: true }).element().tagName).toBe("TH");
+    // Each field still has its own name, for a screen reader and for a test.
+    await expect
+      .element(screen.getByRole("textbox", { name: "Name" }).first())
+      .toHaveValue("Seller");
+    await expect
+      .element(screen.getByRole("textbox", { name: "About" }).first())
+      .toHaveValue("Sells");
+    // The button is over the table, at the right.
+    const add = screen.getByRole("button", { name: "Add a profile" });
+    const table = screen.getByRole("table");
+    await expect.element(add).toBeVisible();
+    expect(
+      add.element().compareDocumentPosition(table.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await add.click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content)).toEqual({
+      profiles: [{ name: "Seller", about: "Sells" }, { name: "Driver" }, { name: "New" }],
+    });
+    await screen.getByRole("button", { name: "Retirer" }).first().click();
+    await expect.poll(() => written.length).toBe(2);
+    expect(JSON.parse(written[1]!.content).profiles[0]).toEqual({ name: "Driver" });
+    await page.screenshot({ path: "./.shots/extension-list-table.png" });
   });
 
   it("draws a grid of icons: rows from the tables, columns from a document and from another extension", async () => {

@@ -23,6 +23,16 @@ describe("columnRenames", () => {
     ).toEqual([{ table: "products", from: "in_stock", to: "units_left" }]);
   });
 
+  it("knows the names the table of an extension in short functions writes", () => {
+    expect(
+      columnRenames(
+        PATH,
+        table("  inStock: integer(),\n", "table"),
+        table("  unitsLeft: integer(),\n", "table"),
+      ),
+    ).toEqual([{ table: "products", from: "in_stock", to: "units_left" }]);
+  });
+
   it("takes the keys as they are in a table that does not change their case", () => {
     expect(
       columnRenames(

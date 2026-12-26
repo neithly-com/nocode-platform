@@ -55,12 +55,14 @@ export const firstAccountSchema = z.object({
     .max(100, { error: () => say("account.name") }),
   password: passwordSchema,
 });
+export type FirstAccount = z.output<typeof firstAccountSchema>;
 
 /** No rule on the password here: one made before a rule changed still signs in. */
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(PASSWORD_MAX),
 });
+export type SignIn = z.output<typeof signInSchema>;
 
 /** A person of the tool, as the admins see them. */
 /** No `hasPassword`: an admin has no use of it, and what they read holds nothing of the secret. */
@@ -315,6 +317,7 @@ export const apiKeySchema = z.object({
 export const apiKeysSchema = z.object({ apiKeys: z.array(apiKeySchema) });
 export type ApiKey = z.infer<typeof apiKeySchema>;
 export const apiKeyParams = z.object({ apiKeyId: z.uuid() });
+export type ApiKeyParams = z.output<typeof apiKeyParams>;
 
 export const newApiKeySchema = z.object({
   name: z
@@ -325,6 +328,7 @@ export const newApiKeySchema = z.object({
   /** The key only reads, whatever the role of the account. */
   readOnly: z.boolean().default(false),
 });
+export type NewApiKey = z.output<typeof newApiKeySchema>;
 
 /** A key just made: the only time its text is given. */
 export const createdApiKeySchema = apiKeySchema.extend({ key: z.string() });

@@ -1,5 +1,5 @@
 import { Checkbox } from "@base-ui/react/checkbox";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { DraftsDraftsItem } from "#src/api/generated/api.schemas";
@@ -51,7 +51,6 @@ export function CommitFiles({
       <ul aria-label={t("files.title")} className="flex min-h-0 flex-col gap-1 overflow-auto">
         {groups.map(({ folder, files }, at) => {
           const open = isOpen(folder);
-          const Chevron = open ? ChevronDown : ChevronRight;
           const name = folder || t("files.root");
           return (
             <li key={folder} className="flex flex-col gap-1">
@@ -61,14 +60,18 @@ export function CommitFiles({
                 aria-controls={open ? `${id}-folder-${at}` : undefined}
                 aria-label={t("commit.folder", { folder: name, count: files.length })}
                 onClick={() => onOpen([folder], !open)}
-                className="hit-area flex items-center gap-1.5 px-1 py-0.5 text-xs text-muted-foreground"
+                className="hit-area flex min-h-[24px] items-center gap-1.5 px-1 text-xs text-muted-foreground"
               >
-                <Chevron aria-hidden className="size-3.5 shrink-0" />
                 <span className="truncate font-mono">{name}</span>
                 <span className="rounded bg-muted px-1.5 tabular-nums">{files.length}</span>
-                <span className="ml-auto shrink-0">
-                  {open ? t("commit.fold") : t("commit.unfold")}
-                </span>
+                {/* At the right edge of the row, as in the elements and the packages. */}
+                <ChevronDown
+                  aria-hidden
+                  className={cn(
+                    "ml-auto size-3.5 shrink-0 transition-transform duration-fast",
+                    !open && "-rotate-90",
+                  )}
+                />
               </button>
               {open && (
                 <ul id={`${id}-folder-${at}`} className="flex flex-col gap-1">

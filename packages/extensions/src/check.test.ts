@@ -106,8 +106,8 @@ describe("the first level of checking an extension", () => {
       "assets/banner.png: the banner is 1280 × 400, and should be 1280 × 320",
     ]);
     expect(checkExtension({ manifest, definition, files: withPlans(), images: {} })).toEqual([
-      "assets/icon.png: the icon is not a PNG of the extension",
-      "assets/banner.png: the banner is not a PNG of the extension",
+      "assets/icon.png: the icon is not an image of the extension (SVG or PNG)",
+      "assets/banner.png: the banner is not an image of the extension (PNG, JPEG or WebP)",
     ]);
   });
 

@@ -1,16 +1,12 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import type { LucideIcon } from "lucide-react";
-import { type ComponentProps, type FormEvent, type ReactNode, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { FormError } from "#src/components/form";
+import { FormDialog } from "#src/components/form-dialog";
 import { pieceRefusal, type useMissingPieces } from "#src/components/missing-pieces";
 import { saveCreation, settledFile, type Shown } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import { Button } from "#src/components/ui/button";
-import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { i18n } from "#src/i18n/i18n";
 
 // The window of a new element (V3-nouvel-element): its frame, and for an element listed in one
@@ -70,12 +66,31 @@ async function createBeside({
   }
 }
 
+/**
+ * What failed on « Create », said until one of `inputs` (what the user can still change: the
+ * folder, a name) is not what was sent. A refusal about a folder left by the one chosen after it
+ * is stale, and the window has no other moment to compute it again.
+ */
+export function useFailure(inputs: readonly unknown[]) {
+  const [said, setSaid] = useState<{ text: string; at: readonly unknown[] }>();
+  const current =
+    said !== undefined &&
+    said.at.length === inputs.length &&
+    said.at.every((one, at) => Object.is(one, inputs[at]));
+  // Dropped for good, not hidden: back at the first folder, nothing was refused there yet.
+  if (said !== undefined && !current) setSaid(undefined);
+  const failure = current ? said.text : undefined;
+  const setFailure = (text: string | undefined) =>
+    setSaid(text === undefined ? undefined : { text, at: inputs });
+  return [failure, setFailure] as const;
+}
+
 /** What a window of a new element holds while it creates: tried, sending, what failed. */
-export function useCreation() {
+export function useCreation(inputs: readonly unknown[] = []) {
   const queryClient = useQueryClient();
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useFailure(inputs);
   return {
     tried,
     setTried,
@@ -123,58 +138,21 @@ export function useFolderError(
   );
 }
 
-export function ElementDialog({
-  icon: Icon,
-  title,
-  sending,
-  error,
-  disabled,
-  onSubmit,
-  children,
-  className = "flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5",
-  formClassName = "flex flex-col gap-4",
-  ...dialog
-}: Pick<ComponentProps<typeof DialogShell>, "open" | "onOpenChange" | "initialFocus"> & {
-  icon: LucideIcon;
-  title: string;
-  sending: boolean;
-  /** What is said above the buttons. */
-  error: string | undefined;
-  /** « Créer » cannot be asked. */
-  disabled: boolean;
-  onSubmit: () => void;
-  className?: string;
-  formClassName?: string;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation(["creating", "common"]);
+/** The window of a new element: wider, high on the screen, and « Créer ». */
+export function ElementDialog(
+  props: Omit<
+    ComponentProps<typeof FormDialog>,
+    "placement" | "submitLabel" | "actionsClassName" | "onClose"
+  >,
+) {
+  const { t } = useTranslation("creating");
   return (
-    <DialogShell {...dialog} placement="top" className={className}>
-      <div className="flex items-start gap-3">
-        <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
-        </div>
-      </div>
-      <form
-        noValidate
-        onSubmit={(formEvent: FormEvent) => {
-          formEvent.preventDefault();
-          onSubmit();
-        }}
-        className={formClassName}
-      >
-        {children}
-        <FormError message={error} />
-        <DialogActions className="mt-2">
-          <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
-            {t("common:actions.cancel")}
-          </Dialog.Close>
-          <Button type="submit" disabled={sending || disabled}>
-            {sending ? t("common:creating") : t("create")}
-          </Button>
-        </DialogActions>
-      </form>
-    </DialogShell>
+    <FormDialog
+      className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
+      {...props}
+      placement="top"
+      submitLabel={t("create")}
+      actionsClassName="mt-2"
+    />
   );
 }

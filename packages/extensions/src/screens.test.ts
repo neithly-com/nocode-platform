@@ -731,6 +731,38 @@ describe("the « Used by » column of a table", () => {
   });
 });
 
+describe("a list drawn as a table, its add button above", () => {
+  const list = (more: Record<string, unknown>) => ({
+    type: "list",
+    document: "p.json",
+    path: "permissions",
+    item: [
+      { type: "field", document: "p.json", path: "name", label: { key: "name" }, control: "text" },
+    ],
+    add: { label: { key: "add" }, default: {}, ...(more.add as object) },
+    ...Object.fromEntries(Object.entries(more).filter(([key]) => key !== "add")),
+  });
+  const read = (component: unknown) =>
+    readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [component] }) });
+
+  it("reads the layout and the place of the add button, stack and bottom by default", () => {
+    const plain = read(list({})).screens[0]?.body[0] as {
+      layout: string;
+      add: { position: string };
+    };
+    expect([plain.layout, plain.add.position]).toEqual(["stack", "bottom"]);
+    const drawn = read(list({ layout: "table", add: { position: "top" } }));
+    expect(drawn.problems).toEqual([]);
+    const body = drawn.screens[0]?.body[0] as { layout: string; add: { position: string } };
+    expect([body.layout, body.add.position]).toEqual(["table", "top"]);
+  });
+
+  it("refuses a layout or a place the console does not draw", () => {
+    expect(read(list({ layout: "grid" })).problems.length).toBeGreaterThan(0);
+    expect(read(list({ add: { position: "left" } })).problems.length).toBeGreaterThan(0);
+  });
+});
+
 describe("a simulation of one person", () => {
   const simulate = (extra: object) => ({
     ...valid,

@@ -49,7 +49,7 @@ export function NewFunctionDialog({
   const { t } = useTranslation(["creating", "common"]);
   const nameId = useId();
   const [typed, setTyped] = useState("");
-  const element = useModuleElement({
+  const moduleElement = useModuleElement({
     projectId,
     branch,
     folder,
@@ -57,7 +57,8 @@ export function NewFunctionDialog({
     open,
     nothing: t("function.nothing"),
   });
-  const { creation, elementFolder, nameRef, pieces, elements, module, placeProblem } = element;
+  const { creation, elementFolder, nameRef, pieces, elements, module, placeProblem } =
+    moduleElement;
   const { tried, sending, failure } = creation;
   const { place } = elementFolder;
 
@@ -70,7 +71,7 @@ export function NewFunctionDialog({
   const problem =
     checkNewFunction(fn) ??
     (takenBy ? t("nameTaken", { name: fn.slug, path: takenBy.path }) : undefined) ??
-    element.fileTaken(file);
+    moduleElement.fileTaken(file);
 
   const reset = () => {
     setTyped("");
@@ -79,7 +80,7 @@ export function NewFunctionDialog({
   };
 
   const submit = () =>
-    element.create({
+    moduleElement.create({
       problem,
       create: (beside) => createFunction(fn, beside),
       onMade: (made) => {
@@ -89,7 +90,7 @@ export function NewFunctionDialog({
     });
 
   // A name taken is said under its field, once.
-  const shown = element.folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
+  const shown = moduleElement.folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
   return (
     <FolderElementDialog
       folder={folder}
@@ -99,7 +100,6 @@ export function NewFunctionDialog({
       title={t("function.title")}
       open={open}
       onOpenChange={(next) => {
-        if (sending) return;
         if (!next) reset();
         onOpenChange(next);
       }}

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { defineRoute } from "./index";
+import type { InstalledExtension } from "../extension/installed";
+import { defineRoute } from "./define-route";
 import { openApiPathsOf } from "./openapi";
-import type { InstalledExtension } from "./runtime";
 
 const login = defineRoute({
   method: "POST",

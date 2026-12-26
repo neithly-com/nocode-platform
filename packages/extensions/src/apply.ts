@@ -22,7 +22,9 @@ import {
 import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
+import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
+import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
@@ -66,7 +68,7 @@ export type Change = { path: string; content: string | null };
 export type TargetApp = { folder: string; kind: string };
 
 /** The files of the runtime package of the tool, by their path in it. */
-export type SdkFiles = readonly { path: string; content: string }[];
+export type SdkFiles = readonly RuntimeFile[];
 
 export type InstallInput = {
   extension: Extension;
@@ -102,7 +104,14 @@ export type InstallInput = {
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
-export type FileMerge = { path: string; ancestor: string; ours: string; theirs: string };
+export type FileMerge = {
+  path: string;
+  ancestor: string;
+  ours: string;
+  theirs: string;
+  /** What names the new version in the conflict marks of the merge: the update, not "someone else". */
+  labels: { ours: string; theirs: string };
+};
 
 export type InstallResult = {
   changes: Change[];
@@ -353,9 +362,13 @@ function writeRegistries(
   sdkFiles: SdkFiles,
   problems: string[],
 ) {
-  for (const file of sdkFiles) {
+  const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
+  for (const file of projectRuntime(sdkFiles, { database })) {
     const path = `${SDK_FOLDER}/${file.path}`;
-    if (!sameFile(path, changes.get(path), file.content)) changes.set(path, file.content);
+    const now = changes.get(path);
+    if (file.content === null) {
+      if (now !== undefined) changes.set(path, null);
+    } else if (!sameFile(path, now, file.content)) changes.set(path, file.content);
   }
   for (const folder of apps) {
     const { files, problem } = SOCKETS[LOCKED_KIND]!(lock, folder, (path) => changes.get(path));
@@ -377,6 +390,20 @@ export function generatedBytes(extension: Extension, env: string) {
     if (setting.type === "secret" && setting.env === env) return setting.generate;
   }
   return undefined;
+}
+
+/** The settings of the extension kept in a variable, by name, as the SDK reads them. */
+function variablesOf(extension: Extension): NonNullable<LockedExtension["variables"]> {
+  if (extension.kind !== "module") return {};
+  return Object.fromEntries(
+    Object.entries(extension.settings ?? {}).flatMap(([name, setting]) => {
+      if (!("env" in setting)) return [];
+      const { env, type } = setting;
+      const said =
+        setting.type === "secret" ? { length: setting.generate } : { default: setting.default };
+      return [[name, { env, type, ...said }]];
+    }),
+  );
 }
 
 /** What installing `input.extension` writes, or why it cannot. */
@@ -438,16 +465,21 @@ export function planInstall(input: InstallInput): InstallResult {
   const files: string[] = [];
   const merges: FileMerge[] = [];
   const shown: { original: string; file: string; content: string }[] = [];
-  const base = (path: string) => (previous ? input.baseFile?.(path) : undefined);
+  const inProject = (path: string, text: string | undefined) =>
+    text === undefined ? undefined : asInstalled(path, text, extension.slug);
+  const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
+  let short = false;
   for (const operation of plan.operations) {
     if (operation.op !== "files" || !forApps(operation.target, apps)) continue;
     for (const path of operation.paths) {
-      let theirs = input.extensionFile(path);
+      const given = input.extensionFile(path);
+      let theirs = inProject(path, given);
       if (theirs === undefined) {
         problems.push(`The extension lacks ${path}, which its plan copies`);
         continue;
       }
       files.push(path);
+      short ||= path.endsWith(".ts") && isShortWriting(given ?? "");
       const target = `${folder}/${path}`;
       const ours = input.projectFile(target);
       const ancestor = base(path);
@@ -477,7 +509,13 @@ export function planInstall(input: InstallInput): InstallResult {
       }
       if (ours !== undefined && ancestor !== undefined && ours !== ancestor && ours !== theirs) {
         if (theirs === ancestor) continue;
-        merges.push({ path: target, ancestor, ours, theirs });
+        merges.push({
+          path: target,
+          ancestor,
+          ours,
+          theirs,
+          labels: { ours: "Today", theirs: `Update of ${extension.name} ${extension.version}` },
+        });
       } else if (previous && ours !== undefined && ancestor === undefined && ours !== theirs) {
         warnings.push(
           `${target} is replaced: the version installed could not be read to keep your changes`,
@@ -684,6 +722,7 @@ export function planInstall(input: InstallInput): InstallResult {
       };
     }),
     ...(extension.secretColumns ? { secretColumns: extension.secretColumns } : {}),
+    ...(short && Object.keys(variables).length > 0 ? { variables: variablesOf(extension) } : {}),
     routes,
     providers: plan.operations.flatMap((each) =>
       each.op === "provider" ? [{ kind: each.kind, name: each.name, file: each.file }] : [],

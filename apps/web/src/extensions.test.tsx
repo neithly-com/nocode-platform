@@ -47,6 +47,8 @@ const fastapi: ExtensionItem = {
   model: true,
   targets: [],
   planSettings: [],
+  icon: null,
+  banner: null,
   tools: [
     { name: "python", version: "3.13.18" },
     { name: "uv", version: "0.14.0" },
@@ -82,6 +84,8 @@ const django: ExtensionItem = {
   model: true,
   targets: [],
   planSettings: [],
+  icon: null,
+  banner: null,
   tools: [],
   uses: [],
 };
@@ -300,6 +304,50 @@ describe("the extensions page", () => {
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
   });
 
+  it("tells the type of each card of « Découvrir » as « Installées » does, from the same component", async () => {
+    const screen = await renderApp("/extensions?view=discover");
+
+    const module = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
+    await expect.element(module.getByText("Module", { exact: true })).toBeVisible();
+    const kind = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(kind.getByText("Type d'application", { exact: true })).toBeVisible();
+    // The registry's list says no language, family nor tool: no empty tag stands for them.
+    expect(kind.element().querySelectorAll("ul li")).toHaveLength(1);
+  });
+
+  it("tells the language, the family and the tools of a card of « Découvrir » when the index gives them", async () => {
+    const [basic, fast] = market.extensions as [
+      Marketplace["extensions"][number],
+      Marketplace["extensions"][number],
+    ];
+    const told = (version: string) =>
+      listedVersion(version, {
+        family: "api",
+        language: "python",
+        tools: [
+          { name: "python", version: "3.13.18" },
+          { name: "uv", version: "0.14.0" },
+        ],
+      });
+    worker.use(
+      http.get("*/marketplace", () =>
+        HttpResponse.json({
+          ...market,
+          extensions: [basic, { ...fast, versions: [told("1.2.0"), told("1.1.0")] }],
+        }),
+      ),
+    );
+    const screen = await renderApp("/extensions?view=discover");
+
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(card.getByText("python", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("API", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("python, uv", { exact: true })).toBeVisible();
+    // A module of the same list, which gives none, keeps the type alone.
+    const module = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
+    expect(module.element().querySelectorAll("ul li")).toHaveLength(1);
+  });
+
   describe("an extension its author or the registry says is not maintained", () => {
     const [basic, fast] = market.extensions as [
       Marketplace["extensions"][number],
@@ -422,6 +470,92 @@ describe("the extensions page", () => {
     expect(names.indexOf("Django")).toBeLessThan(names.indexOf("FastAPI"));
     expect(screen.getByText("Utilisée par ce projet").elements()).toHaveLength(1);
     expect(screen.router.state.location.search).toMatchObject({ project: "boutique" });
+  });
+});
+
+describe("the icon and the banner an author gives", () => {
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>`;
+  const withImages = {
+    ...fastapi,
+    icon: "/extensions/fastapi/images/icon?v=1.1.0",
+    banner: "/extensions/fastapi/images/banner?v=1.1.0",
+  };
+  const imageOf = (card: { element(): Element }) => card.element().querySelector("img");
+
+  it("shows the icon on its card, in place of the mark of its type", async () => {
+    worker.use(
+      getListExtensionsMockHandler({
+        extensions: [withImages, django],
+        unread: 0,
+      }),
+      http.get(
+        "*/extensions/fastapi/images/:kind",
+        () =>
+          new HttpResponse(drawing, {
+            headers: { "Content-Type": "image/svg+xml" },
+          }),
+      ),
+    );
+    const screen = await renderApp("/extensions");
+
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect
+      .poll(() => imageOf(card)?.getAttribute("src"))
+      .toBe("/extensions/fastapi/images/icon?v=1.1.0");
+    // One that gives none keeps the mark of its type.
+    const other = screen.getByRole("listitem").filter({ hasText: "Django" });
+    expect(imageOf(other)).toBeNull();
+    expect(other.element().querySelector("svg")).not.toBeNull();
+  });
+
+  it("falls back to the mark of its type when the tool refuses the file", async () => {
+    worker.use(
+      // Another address than the other tests, whose image the browser keeps and would not ask again.
+      getListExtensionsMockHandler({
+        extensions: [{ ...withImages, icon: "/extensions/fastapi/images/icon?v=refused" }],
+        unread: 0,
+      }),
+      http.get("*/extensions/fastapi/images/:kind", () => new HttpResponse(null, { status: 404 })),
+    );
+    const screen = await renderApp("/extensions");
+
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.poll(() => imageOf(card), { timeout: 5000 }).toBeNull();
+    expect(card.element().querySelector("svg")).not.toBeNull();
+  });
+
+  it("opens its page with the banner, the icon over it, and no banner when it has none", async () => {
+    worker.use(
+      getListExtensionsMockHandler({ extensions: [withImages], unread: 0 }),
+      http.get(
+        "*/extensions/fastapi/images/:kind",
+        () =>
+          new HttpResponse(drawing, {
+            headers: { "Content-Type": "image/svg+xml" },
+          }),
+      ),
+    );
+    const screen = await renderApp("/extensions/fastapi");
+
+    const heading = screen.getByRole("heading", { level: 1, name: "FastAPI" });
+    await expect.element(heading).toBeVisible();
+    const header = heading.element().closest("header")!;
+    const sources = [...header.querySelectorAll("img")].map((image) => image.getAttribute("src"));
+    expect(sources).toEqual([
+      "/extensions/fastapi/images/banner?v=1.1.0",
+      "/extensions/fastapi/images/icon?v=1.1.0",
+    ]);
+    // The banner is above the title, which the icon overlaps.
+    const banner = header.querySelectorAll("img")[0]!.getBoundingClientRect();
+    expect(banner.bottom).toBeLessThanOrEqual(heading.element().getBoundingClientRect().top);
+  });
+
+  it("keeps the header as it was for an extension with no images", async () => {
+    const screen = await renderApp("/extensions/fastapi");
+
+    const heading = screen.getByRole("heading", { level: 1, name: "FastAPI" });
+    await expect.element(heading).toBeVisible();
+    expect(heading.element().closest("header")!.querySelector("img")).toBeNull();
   });
 });
 
@@ -1849,6 +1983,66 @@ describe("adding a module to a project", () => {
     ]);
   });
 
+  it("says in the console's language why the routes are refused (#1730)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: { registration: true, session: "token" },
+              tables: ["basic_auth_users"],
+              routes: [
+                { method: "POST", path: "/auth/login" },
+                { method: "GET", path: "/auth/me" },
+              ],
+              overrides: { "GET /auth/me": { access: "key" } },
+            },
+          ],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, installed: "1.0.0" }),
+      ),
+      http.put("*/projects/:projectId/extensions/:id/overrides", () => {
+        const message = {
+          code: "routeTaken" as const,
+          key: "basic-auth",
+          other: "neithly-com--other",
+          route: "POST /login",
+        };
+        const text = messageText(message);
+        return HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "routes_not_changed",
+            message: "The routes of basic-auth cannot change so",
+            problems: [text],
+            said: [{ text, message }],
+          },
+          { status: 409 },
+        );
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await screen.getByRole("button", { name: "Routes" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    await dialog.getByRole("textbox", { name: "Chemin" }).first().fill("/login");
+    await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
+
+    await expect
+      .element(dialog.getByText(/changez d'abord le chemin de cette route/))
+      .toBeVisible();
+  });
+
   it("asks to open a project first when there is none, and a repository for the project", async () => {
     worker.use(
       getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
@@ -2028,6 +2222,44 @@ describe("the marketplace", () => {
       .toHaveTextContent(
         "La marketplace a retiré la version 1.1.0, qu'utilise 1 application : mettez-la à jour.",
       );
+  });
+
+  it("draws an extension that is not listed with a dashed outline and its tag on the line of its name", async () => {
+    const screen = await renderApp("/extensions");
+    const django = screen.getByRole("listitem").filter({ hasText: "Django" });
+    const fastapi = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(django.getByText("Non listée", { exact: true })).toBeVisible();
+
+    expect(getComputedStyle(django.element()).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(fastapi.element()).borderTopStyle).toBe("solid");
+    // The tag is in the header, at the right of the name and above the description, not among the tags below it.
+    const name = django.getByRole("link", { name: "Django" }).element().getBoundingClientRect();
+    const tag = django.getByText("Non listée", { exact: true }).element().getBoundingClientRect();
+    const description = django
+      .getByText(/A Python API with Django/)
+      .element()
+      .getBoundingClientRect();
+    expect(tag.left).toBeGreaterThan(name.right);
+    expect(tag.bottom).toBeLessThan(description.top);
+    // Under the badge that says who stands behind it, at the right of the header.
+    const badge = django
+      .getByText("Communautaire", { exact: true })
+      .element()
+      .getBoundingClientRect();
+    expect(tag.top).toBeGreaterThanOrEqual(badge.bottom);
+    expect(tag.right).toBeCloseTo(badge.right, 0);
+  });
+
+  it("says on the page of an extension that is not listed what it means, as a hover and not a paragraph", async () => {
+    const screen = await renderApp("/extensions/django");
+    const heading = screen.getByRole("heading", { level: 1, name: "Django" });
+    await expect.element(heading).toBeVisible();
+    const header = heading.element().closest("header")!;
+    await expect.element(screen.getByText("Non listée", { exact: true })).toBeVisible();
+    expect(header.textContent).not.toContain("Importée depuis son dépôt");
+
+    await screen.getByText("Non listée", { exact: true }).hover();
+    await expect.element(screen.getByText(/Importée depuis son dépôt/)).toBeVisible();
   });
 
   it("knows an extension installed under the former name of the repository as the listed one", async () => {
