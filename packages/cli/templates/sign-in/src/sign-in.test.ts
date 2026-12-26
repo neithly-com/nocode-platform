@@ -16,11 +16,13 @@ const account = {
 };
 /** The database of a project, reduced to what the routes ask of it: one account. */
 const db = { select: () => ({ from: () => ({ where: async () => [account] }) }) };
+/** A hash is slow on purpose: 0.3 s alone, several seconds on a machine that is busy. */
+const HASHING = { timeout: 30_000 };
 const headers = (token: string) => ({ authorization: `Bearer ${token}` });
 const signIn = (password: string) =>
   callRoute(login, { body: { email: account.email, password } }, { settings, services: { db } });
 
-it("gives a token for the right password, which says who calls", async () => {
+it("gives a token for the right password, which says who calls", HASHING, async () => {
   const { status, body } = await signIn("correct horse battery");
   expect(status).toBe(200);
   const { token } = body as { token: string };
@@ -28,7 +30,7 @@ it("gives a token for the right password, which says who calls", async () => {
   expect(await authenticate(provider, headers(token), { env })).toEqual({ id: account.id });
 });
 
-it("refuses a wrong password", async () => {
+it("refuses a wrong password", HASHING, async () => {
   expect(await signIn("something else")).toMatchObject({
     status: 401,
     body: { code: "wrong_password" },

@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
-import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
+import {
+  CONTROLLER_FILE,
+  extensionCalls,
+  readFile as readElements,
+  withTypedNodeCalls,
+} from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
   answerFile,
@@ -63,11 +68,14 @@ import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
+import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
+
+import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -125,6 +133,7 @@ export class ProjectExtensionsService {
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
@@ -178,6 +187,7 @@ export class ProjectExtensionsService {
 
   /** What adding the module of `slug` would write, and why it could not. */
   async preview(projectId: string, slug: string, body: AddExtension): Promise<ExtensionPreview> {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const work = await this.work(projectId, slug, body);
     const { resolution, installed, key, settings, plan, result, previous, conflicts } = work;
     const set = this.setOf(resolution, work.pending);
@@ -213,6 +223,8 @@ export class ProjectExtensionsService {
         plan: key,
         settings,
         installed: previous?.version ?? null,
+        baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
+        takenRoutes: [],
         conflicts: [],
         files: [],
         tables: [],
@@ -234,10 +246,21 @@ export class ProjectExtensionsService {
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
+    const locked = result.lock.extensions[key];
+    const takenRoutes = locked
+      ? takenByProject(
+          locked,
+          await this.projectRoutes(projectId, body.branch, locked.apps, (path) =>
+            this.read(projectId, body.branch, path),
+          ),
+        )
+      : [];
     return {
       plan: key,
       settings,
       installed: previous?.version ?? null,
+      baseAddress: result.lock.extensions[key]?.baseAddress ?? null,
+      takenRoutes,
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -274,6 +297,42 @@ export class ProjectExtensionsService {
     };
   }
 
+  /**
+   * The routes the controllers of the applications declare, as written literally. The controllers
+   * come from a search of the branch, so one only in a draft is not seen: the warning is not blocking.
+   */
+  private async projectRoutes(
+    projectId: string,
+    branch: string,
+    apps: readonly string[],
+    reader: (path: string) => Promise<string | undefined>,
+  ): Promise<ProjectRoute[]> {
+    const { files } = await this.executor.search(projectId, {
+      branch,
+      query: "@Controller(",
+      caseSensitive: true,
+      wholeWord: false,
+      regex: false,
+      drafts: [],
+    });
+    const paths = files
+      .map((file) => file.path)
+      .filter(
+        (path) => CONTROLLER_FILE.test(path) && apps.some((app) => path.startsWith(`apps/${app}/`)),
+      );
+    const read = await Promise.all(paths.map(async (path) => ({ path, text: await reader(path) })));
+    return read.flatMap(({ path, text }) =>
+      text === undefined
+        ? []
+        : (readElements(path, text).routes ?? []).map((route) => ({
+            app: /^apps\/([^/]+)\//.exec(path)![1]!,
+            method: route.method,
+            path: route.route,
+            file: path,
+          })),
+    );
+  }
+
   /** The name of an extension of a project: its key when the instance no longer has it. */
   private nameOf(key: string) {
     return this.store.find(key)?.extension.name ?? key;
@@ -303,6 +362,8 @@ export class ProjectExtensionsService {
    * all or none. The tool commits nothing: the developer reads the changes and commits them.
    */
   async add(projectId: string, slug: string, body: AddExtension) {
+    // Before any plan is worked out: a protected branch receives no extension, no update, no setting.
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const work = await this.work(projectId, slug, body);
     const { result, installed, resolution } = work;
     if (resolution.choices.length > 0) {
@@ -385,6 +446,7 @@ export class ProjectExtensionsService {
     slug: string,
     body: RemoveProjectExtension,
   ): Promise<ExtensionRemoval> {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const { result, removes, lock } = await this.removal(projectId, slug, body);
     const neededBy = dependantsOf(lock, slug).map((key) => ({ key, name: this.nameOf(key) }));
     const existing = await this.existingOf(
@@ -422,6 +484,7 @@ export class ProjectExtensionsService {
    * `withDependants` says so, those that need others first: the tool commits nothing.
    */
   async remove(projectId: string, slug: string, body: RemoveProjectExtension) {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     // Its rows go with the next migration: the name typed again says it was meant.
     if (body.deleteTables && body.confirm !== slug) {
       throw new ExtensionNotRemoved(`Type ${slug} to delete its tables`, [
@@ -447,6 +510,7 @@ export class ProjectExtensionsService {
    * file and the lists of its apps, never its files.
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
     const shown = await this.drafts.shown(projectId, body.branch);
     const reader = async (path: string) => (await shown.read(path))?.content;
     const project = await this.projectFiles(projectId, body.branch, [slug], [], reader);
@@ -796,6 +860,7 @@ export class ProjectExtensionsService {
         ...(base ? { baseFile: (path: string) => base(path) } : {}),
         ...(here ? { renames: body.tables } : {}),
         eventUsers,
+        ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
         reason: step.reason,
       });
     }

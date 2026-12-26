@@ -1,55 +1,42 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { Body, Controller, Inject, Param, Query, Req, Res } from "@nestjs/common";
 import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Req,
-  Res,
-  SerializeOptions,
-} from "@nestjs/common";
-import {
-  ApiConflictResponse,
-  ApiCreatedResponse,
-  ApiForbiddenResponse,
-  ApiNoContentResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-} from "@nestjs/swagger";
-import {
+  type AcceptInvitation,
   acceptInvitationSchema,
+  type Account,
   accountSchema,
   createdInvitationSchema,
   createdPasswordResetSchema,
   invitationParams,
+  type InvitationParams,
   invitationsSchema,
   invitationStateSchema,
   invitationToken,
+  type InvitationToken,
+  type NewInvitation,
   newInvitationSchema,
+  type NewPasswordReset,
   newPasswordResetSchema,
+  type NewRole,
   newRoleSchema,
   passwordResetStateSchema,
   peopleSchema,
   personParams,
+  type PersonParams,
   personSchema,
+  type ResetPassword,
   resetPasswordSchema,
+  type SecurityLogQuery,
   securityLogQuerySchema,
   securityLogSchema,
 } from "@repo/schemas";
-import type { z } from "zod";
 
 import { PasswordResetsService } from "#src/accounts/password-resets.service";
 import { PeopleService } from "#src/accounts/people.service";
 import { SecurityLog } from "#src/accounts/security-log";
 import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
-import { AdminOnly, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { Owner, Route } from "#src/routes/route";
 
 /** The people of the tool and their invitations (ADR 0039): the admins alone. */
 @Controller()
@@ -60,113 +47,108 @@ export class PeopleController {
     @Inject(SecurityLog) private readonly log: SecurityLog,
   ) {}
 
-  @Get("people")
-  @AdminOnly()
-  @SerializeOptions({ schema: peopleSchema })
-  @ApiOkResponse({ standardSchema: peopleSchema.meta({ id: "People" }) })
-  @ApiForbiddenResponse({ description: "Only an admin" })
+  @Route.get("people", {
+    access: "admin",
+    returns: { schema: peopleSchema, id: "People" },
+    errors: { 403: "Only an admin" },
+  })
   async listPeople() {
     return { people: await this.people.list() };
   }
 
   /** Their role and their projects, at once: the next request of that person is read with them. */
-  @Patch("people/:accountId")
-  @AdminOnly()
-  @SerializeOptions({ schema: personSchema })
-  @ApiOkResponse({ standardSchema: personSchema.meta({ id: "Person" }) })
-  @ApiConflictResponse({ description: "It would leave the tool with no admin" })
-  @ApiNotFoundResponse({ description: "No such person, or a project that is gone" })
+  @Route.patch("people/:accountId", {
+    access: "admin",
+    returns: { schema: personSchema, id: "Person" },
+    errors: {
+      409: "It would leave the tool with no admin",
+      404: "No such person, or a project that is gone",
+    },
+  })
   setPersonRole(
-    @Param({ schema: personParams }) { accountId }: z.output<typeof personParams>,
-    @Body({ schema: newRoleSchema }) body: z.output<typeof newRoleSchema>,
-    @Req() request: SignedInRequest,
+    @Param({ schema: personParams }) { accountId }: PersonParams,
+    @Body({ schema: newRoleSchema }) body: NewRole,
+    @Owner() admin: Account,
   ) {
-    return this.people.setRole(accountId, body, request.account);
+    return this.people.setRole(accountId, body, admin);
   }
 
-  @Post("people/:accountId/disable")
-  @AdminOnly()
-  @HttpCode(200)
-  @SerializeOptions({ schema: personSchema })
-  @ApiOkResponse({ standardSchema: personSchema })
-  @ApiConflictResponse({ description: "Themselves, or the last admin" })
+  @Route.post("people/:accountId/disable", {
+    access: "admin",
+    returns: { schema: personSchema, status: 200 },
+    errors: { 409: "Themselves, or the last admin" },
+  })
   disablePerson(
-    @Param({ schema: personParams }) { accountId }: z.output<typeof personParams>,
-    @Req() request: SignedInRequest,
+    @Param({ schema: personParams }) { accountId }: PersonParams,
+    @Owner() admin: Account,
   ) {
-    return this.people.setDisabled(accountId, true, request.account!);
+    return this.people.setDisabled(accountId, true, admin);
   }
 
-  @Post("people/:accountId/enable")
-  @AdminOnly()
-  @HttpCode(200)
-  @SerializeOptions({ schema: personSchema })
-  @ApiOkResponse({ standardSchema: personSchema })
+  @Route.post("people/:accountId/enable", {
+    access: "admin",
+    returns: { schema: personSchema, status: 200 },
+  })
   enablePerson(
-    @Param({ schema: personParams }) { accountId }: z.output<typeof personParams>,
-    @Req() request: SignedInRequest,
+    @Param({ schema: personParams }) { accountId }: PersonParams,
+    @Owner() admin: Account,
   ) {
-    return this.people.setDisabled(accountId, false, request.account!);
+    return this.people.setDisabled(accountId, false, admin);
   }
 
   /** The admin role goes to them, and the caller steps down to developer, in one move. */
-  @Post("people/:accountId/hand-over")
-  @AdminOnly()
-  @HttpCode(200)
-  @SerializeOptions({ schema: personSchema })
-  @ApiOkResponse({ standardSchema: personSchema })
-  @ApiConflictResponse({ description: "Themselves, or an account that is disabled" })
+  @Route.post("people/:accountId/hand-over", {
+    access: "admin",
+    returns: { schema: personSchema, status: 200 },
+    errors: { 409: "Themselves, or an account that is disabled" },
+  })
   handOverAdmin(
-    @Param({ schema: personParams }) { accountId }: z.output<typeof personParams>,
-    @Req() request: SignedInRequest,
+    @Param({ schema: personParams }) { accountId }: PersonParams,
+    @Owner() admin: Account,
   ) {
-    return this.people.handOver(accountId, request.account!);
+    return this.people.handOver(accountId, admin);
   }
 
   /** The link is in the answer, once: only its hash is kept. */
-  @Post("people/:accountId/password-reset")
-  @AdminOnly()
-  @SerializeOptions({ schema: createdPasswordResetSchema })
-  @ApiCreatedResponse({ standardSchema: createdPasswordResetSchema })
-  @ApiNotFoundResponse({ description: "No such person" })
+  @Route.post("people/:accountId/password-reset", {
+    access: "admin",
+    returns: { schema: createdPasswordResetSchema },
+    errors: { 404: "No such person" },
+  })
   createPasswordReset(
-    @Param({ schema: personParams }) { accountId }: z.output<typeof personParams>,
-    @Body({ schema: newPasswordResetSchema }) { force }: z.output<typeof newPasswordResetSchema>,
-    @Req() request: SignedInRequest,
+    @Param({ schema: personParams }) { accountId }: PersonParams,
+    @Body({ schema: newPasswordResetSchema }) { force }: NewPasswordReset,
+    @Owner() admin: Account,
   ) {
-    return this.resets.create(accountId, request.account!.id, force);
+    return this.resets.create(accountId, admin.id, force);
   }
 
-  @Get("people-security-log")
-  @AdminOnly()
-  @SerializeOptions({ schema: securityLogSchema })
-  @ApiOkResponse({ standardSchema: securityLogSchema })
-  async readSecurityLog(
-    @Query({ schema: securityLogQuerySchema }) query: z.output<typeof securityLogQuerySchema>,
-  ) {
+  @Route.get("people-security-log", {
+    access: "admin",
+    returns: { schema: securityLogSchema },
+  })
+  async readSecurityLog(@Query({ schema: securityLogQuerySchema }) query: SecurityLogQuery) {
     return this.log.read(undefined, query);
   }
 
   /** What the page of a reset link shows: open, as its owner cannot sign in. */
-  @Get("session/password-resets/:token")
-  @Open()
-  @SerializeOptions({ schema: passwordResetStateSchema })
-  @ApiOkResponse({ standardSchema: passwordResetStateSchema.meta({ id: "PasswordResetState" }) })
-  @ApiNotFoundResponse({ description: "Unknown, used or ended" })
-  readPasswordReset(
-    @Param({ schema: invitationToken }) { token }: z.output<typeof invitationToken>,
-  ) {
+  @Route.get("session/password-resets/:token", {
+    access: "open",
+    returns: { schema: passwordResetStateSchema, id: "PasswordResetState" },
+    errors: { 404: "Unknown, used or ended" },
+  })
+  readPasswordReset(@Param({ schema: invitationToken }) { token }: InvitationToken) {
     return this.resets.read(token);
   }
 
   /** The new password, and the person signed in with it. */
-  @Post("session/password-resets")
-  @Open()
-  @SerializeOptions({ schema: accountSchema })
-  @ApiCreatedResponse({ standardSchema: accountSchema })
-  @ApiNotFoundResponse({ description: "Unknown, used or ended" })
+  @Route.post("session/password-resets", {
+    access: "open",
+    returns: { schema: accountSchema },
+    errors: { 404: "Unknown, used or ended" },
+  })
   async resetPassword(
-    @Body({ schema: resetPasswordSchema }) body: z.output<typeof resetPasswordSchema>,
+    @Body({ schema: resetPasswordSchema }) body: ResetPassword,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
@@ -175,70 +157,68 @@ export class PeopleController {
     return account;
   }
 
-  @Delete("people/:accountId")
-  @AdminOnly()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "Removed, and signed out everywhere" })
-  @ApiConflictResponse({ description: "It would leave the tool with no admin" })
+  @Route.delete("people/:accountId", {
+    access: "admin",
+    returns: { none: "Removed, and signed out everywhere" },
+    errors: { 409: "It would leave the tool with no admin" },
+  })
   async removePerson(
-    @Param({ schema: personParams }) { accountId }: z.output<typeof personParams>,
-    @Req() request: SignedInRequest,
+    @Param({ schema: personParams }) { accountId }: PersonParams,
+    @Owner() admin: Account,
   ) {
-    await this.people.remove(accountId, request.account?.id);
+    await this.people.remove(accountId, admin.id);
   }
 
-  @Get("invitations")
-  @AdminOnly()
-  @SerializeOptions({ schema: invitationsSchema })
-  @ApiOkResponse({ standardSchema: invitationsSchema.meta({ id: "Invitations" }) })
+  @Route.get("invitations", {
+    access: "admin",
+    returns: { schema: invitationsSchema, id: "Invitations" },
+  })
   async listInvitations() {
     return { invitations: await this.people.pending() };
   }
 
-  @Post("invitations")
-  @AdminOnly()
-  @SerializeOptions({ schema: createdInvitationSchema })
-  @ApiCreatedResponse({ standardSchema: createdInvitationSchema.meta({ id: "CreatedInvitation" }) })
-  @ApiNotFoundResponse({ description: "A project that is gone" })
+  @Route.post("invitations", {
+    access: "admin",
+    returns: { schema: createdInvitationSchema, id: "CreatedInvitation" },
+    errors: { 404: "A project that is gone" },
+  })
   createInvitation(
-    @Body({ schema: newInvitationSchema }) body: z.output<typeof newInvitationSchema>,
-    @Req() request: SignedInRequest,
+    @Body({ schema: newInvitationSchema }) body: NewInvitation,
+    @Owner() admin: Account,
   ) {
-    // The guard let an admin through: the account is there.
-    return this.people.invite(request.account!, body);
+    return this.people.invite(admin, body);
   }
 
-  @Delete("invitations/:invitationId")
-  @AdminOnly()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "Revoked" })
-  @ApiNotFoundResponse({ description: "No such invitation" })
+  @Route.delete("invitations/:invitationId", {
+    access: "admin",
+    returns: { none: "Revoked" },
+    errors: { 404: "No such invitation" },
+  })
   async revokeInvitation(
-    @Param({ schema: invitationParams }) { invitationId }: z.output<typeof invitationParams>,
-    @Req() request: SignedInRequest,
+    @Param({ schema: invitationParams }) { invitationId }: InvitationParams,
+    @Owner() admin: Account,
   ) {
-    await this.people.revoke(invitationId, request.account!);
+    await this.people.revoke(invitationId, admin);
   }
 
   /** What the page of an invitation shows: open, as its owner has no account yet. */
-  @Get("session/invitations/:token")
-  @Open()
-  @SerializeOptions({ schema: invitationStateSchema })
-  @ApiOkResponse({ standardSchema: invitationStateSchema.meta({ id: "InvitationState" }) })
-  @ApiNotFoundResponse({ description: "Unknown, used or ended" })
-  readInvitation(@Param({ schema: invitationToken }) { token }: z.output<typeof invitationToken>) {
+  @Route.get("session/invitations/:token", {
+    access: "open",
+    returns: { schema: invitationStateSchema, id: "InvitationState" },
+    errors: { 404: "Unknown, used or ended" },
+  })
+  readInvitation(@Param({ schema: invitationToken }) { token }: InvitationToken) {
     return this.people.previewOf(token);
   }
 
   /** The account of an invitation, signed in at once. */
-  @Post("session/invitations")
-  @Open()
-  @SerializeOptions({ schema: accountSchema })
-  @ApiCreatedResponse({ standardSchema: accountSchema })
-  @ApiNotFoundResponse({ description: "Unknown, used or ended" })
-  @ApiConflictResponse({ description: "An account has this email address already" })
+  @Route.post("session/invitations", {
+    access: "open",
+    returns: { schema: accountSchema },
+    errors: { 404: "Unknown, used or ended", 409: "An account has this email address already" },
+  })
   async acceptInvitation(
-    @Body({ schema: acceptInvitationSchema }) body: z.output<typeof acceptInvitationSchema>,
+    @Body({ schema: acceptInvitationSchema }) body: AcceptInvitation,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {

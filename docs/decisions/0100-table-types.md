@@ -135,7 +135,8 @@ export const groups = tableType("Groups", {
 
 `people.link()` gives a column of the SQL type of the matched identifier (`integer` for a
 `serial`, `bigint` for a `bigserial`), with a foreign key `ON DELETE CASCADE`. Deleting a person's row
-deletes what the extensions hold about them. A role can no longer be given to someone who has no row:
+deletes what the extensions hold about them. An author may ask for `SET NULL` instead, and for nothing else:
+`RESTRICT` would let an extension stop the project from deleting its own rows. A role can no longer be given to someone who has no row:
 create the row first.
 
 ### Signing in
@@ -172,6 +173,37 @@ create the row first.
 - **The identifier of a token** is text. It is checked against the kind of the column before the
   query, so a malformed one gets 401 rather than an error of the database.
 
+### An action of an extension on a person
+
+Such as « Create an access link », in the tab « Extensions » of the row. Its warning has two authors:
+
+```ts
+export default action(
+  "Create an access link",
+  {
+    on: people,
+    allows: [
+      "Whoever opens it enters the account and chooses a new password.",
+      "It works once, for 24 hours.",
+    ],
+    keeps: ["The current password, until the link is used."],
+  },
+  async ({ row, db }) => createLink(db, row.id),
+);
+```
+
+- **The author writes** the name of the action, what it allows and what stays: only they know what their code does.
+- **The tool writes and imposes** the rest: the name of the extension, the environment, the name to type to
+  confirm, that only an Admin of the tool may do it in Production, and that it is noted under their name in the
+  activity. An author can neither change nor remove any of it.
+- An author who writes nothing gets a general warning: the action comes from this extension and acts on the
+  account of this person. An action is never shown without a warning.
+- The text of the author is shown as plain text, never as Markdown or HTML, its length limited (checked when
+  the extension is, and cut again on screen), and set apart from the sentences of the tool.
+- The server checks who may do it and writes the activity, before the code of the extension runs.
+
+The exact names (`action`, `on`, `allows`, `keeps`) are settled when it is built (#1956).
+
 ### Existing projects
 
 Nothing moves. `auth_users` receives the type Users when the code of the tool is updated in the
@@ -185,10 +217,10 @@ Settled on 26 December 2026.
 
 | Before the release                                                                                        | After                                         |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Type Users, matching, label in the list of tables, add window                                             | A type shared with another extension          |
-| `link()` with its foreign key; tables of the four permission extensions                                   | "Blocked" read from a date or a reversed flag |
-| Workflow « New person », access link, Basic Auth 2, GitHub Auth 2                                         | Import of existing password hashes            |
-| Types of an extension, for Scope: shipping its own table of groups first would mean moving its rows later | Several tables of people                      |
+| Type Users, matching, label in the list of tables, add window; a type shared through `public.ts`          | "Blocked" read from a date or a reversed flag |
+| `link()` with its foreign key; tables of the four permission extensions                                   | Import of existing password hashes            |
+| Workflow « New person », access link, Basic Auth 2, GitHub Auth 2                                         | Several tables of people                      |
+| Types of an extension, for Scope: shipping its own table of groups first would mean moving its rows later |                                               |
 
 The format carries the types of extensions from the start, so adding Groups later moves no data.
 

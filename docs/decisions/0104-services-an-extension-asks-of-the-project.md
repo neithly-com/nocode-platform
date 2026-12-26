@@ -42,7 +42,7 @@ of the kind `service` (ADR 0076) does not help: whoever asks has to name the ext
   An extension answers only in the applications it is installed on.
 - **What the tool reads.** `build` finds what an extension asks for in its imports, and what it answers in its
   `*.answer.ts`. The plan says both (`ask`, `answer`), and so do `permissions.asks` and `permissions.answers`,
-  which a person reads before they install. The lock file takes the version 7.
+  which a person reads before they install. The lock file takes the version 9.
 - **When nobody answers**, the install says so and goes on, as does what removes the one who did. A call throws
   a 503 whose code is `service_missing`, and says where to choose. `email.available` lets an extension do without. An error
   of who answers goes up to the extension: a call never succeeds when they failed.

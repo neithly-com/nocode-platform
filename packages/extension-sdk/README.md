@@ -9,18 +9,18 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
-- `@repo/extension-sdk/table`: `table` and `secret`, `users`, `tableType` and `column`, apart because they
-  need Drizzle.
-- `@repo/extension-sdk/table-types`: `linked` and `tableTypes`, what a project says of its tables with.
 - `@repo/extension-sdk/workflow`: what gives the events of an extension to the engine of the application
   (ADR 0097). The list the tool writes, `src/extensions.ts`, is the only one to import it, and hands it the
   parts of the engine: this package never depends on `@repo/workflow`, which a project may not have.
+- `@repo/extension-sdk/table`: `table` and `secret`, `users`, `tableType` and `column`, apart because they
+  need Drizzle.
+- `@repo/extension-sdk/table-types`: `linked` and `tableTypes`, what a project says of its tables with.
 
 `src` has a folder per subject (`route`, `node`, `event`, `table`, `settings`, `provider`, `hook`, `check`,
 `extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
 
 The short functions (ADR 0096) make the same objects as `define…()`: `route.post(…)`, `node(…)`,
-`table(…)`, `toggle(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
+`table(…)`, `toggle(…)`, `signIn(…)`, `roles(…)`, `hook.beforeRequest(…)`, `check(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
 types, and `src/editor.test.ts` what the editor offers in it. `settings` is typed there by
 `neithly.d.ts`, which an author writes once.
 
@@ -90,7 +90,9 @@ export const passwords = table("passwords", { person: people.link().primaryKey()
   linked. Reading a row while a required column is linked to nothing throws `NotLinked`. `people.columns.email` and `people.table` are for a query of your own.
 - An id is a text, whatever its type is in the project, and a value may be `null`: a table that had rows has
   some with nothing in a new column. `name` may be several columns: it is only read.
-- `link()` makes a column that points at the row, and goes with it.
+- `link()` makes a column that points at the row, and goes with it. With `{ onDelete: "set null" }` the row
+  of your table stays and points at nothing. Nothing else: an extension never stops the project from
+  deleting a row of its own.
 - Give the transaction in place of `db`, and all of it is in the transaction.
 
 An extension brings a type of its own with `tableType("Groups", { unique: true, columns: { … } })`, for one
@@ -248,5 +250,26 @@ const answer = await callRoute(
 const user = await authenticate(basic, { authorization: `Bearer ${token}` }, { env });
 ```
 
+To test the whole extension, with no project, `testExtension` finds its routes by their suffix as the
+tool does (from the folder the tests run in, or `root`), and answers calls to them:
+
+```ts
+import { testExtension } from "@repo/extension-sdk/testing";
+
+import extension from "./extension";
+
+const app = await testExtension(extension, { services: { db }, settings: { tokenTtl: 60 } });
+const answer = await app.post("/auth/login", { email: "ada@example.com", password: "wrong" });
+// answer.status is 401. `app.as({ id: "u1", roles: ["admin"] }).get("/admin")` calls as that user.
+```
+
+The access, the rate limit (kept across the calls), the check of the input and of the output run as
+in an application. A secret the tool generates is there with a fixed value, and a variable is read
+from `env`. What the extension sends as events cannot be read yet (#1856).
+
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.
+
+- `@repo/extension-sdk/screens`: the screens of an extension written in TypeScript (`screen`, `data`,
+  `grid`, `heatmap`, `section`, `columns`, `extend`) and built into the `*.screen.json` the tool reads.
+  See `docs/dev/extension-screens.md`.

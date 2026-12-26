@@ -11,6 +11,7 @@ import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import type { ApplicationsService } from "#src/projects/applications.service";
+import type { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import type { DraftsService } from "#src/projects/branches/drafts.service";
 import { type ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import type { RepositoryService } from "#src/projects/repository/repository.service";
@@ -341,6 +342,7 @@ function service(
     down = false,
     drafted = {},
     meanwhile,
+    protectedBranch,
     ...searched
   }: {
     downloads?: string[];
@@ -350,6 +352,8 @@ function service(
     drafted?: Record<string, string>;
     /** A file another tab saves once the branch was first read. */
     meanwhile?: string;
+    /** The branch a protected environment runs: nothing is written there. */
+    protectedBranch?: string;
     timedOut?: boolean;
     truncated?: boolean;
   } = {},
@@ -357,10 +361,15 @@ function service(
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
   const formatted: string[] = [];
-  const searchIn = (files: Record<string, string>, { query }: { query: string }) => ({
+  const searchIn = (
+    files: Record<string, string>,
+    { query, wholeWord }: { query: string; wholeWord?: boolean },
+  ) => ({
     ...searched,
     files: Object.keys(files)
-      .filter((path) => files[path]!.includes(query))
+      .filter((path) =>
+        wholeWord ? new RegExp(`\\b${query}\\b`).test(files[path]!) : files[path]!.includes(query),
+      )
       .map((path) => ({
         path,
         lines: files[path]!.split("\n")
@@ -377,7 +386,8 @@ function service(
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    search: async (_: string, query: { query: string }) => searchIn(project, query),
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
+      searchIn(project, query),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -428,7 +438,7 @@ function service(
       };
     },
     // The files of the branch, the drafts over them.
-    search: async (_: string, query: { query: string }) =>
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
       searchIn({ ...project, ...drafted }, query),
     saveMany: async (
       _: string,
@@ -470,6 +480,13 @@ function service(
       repositories as unknown as RepositoryService,
       github(downloads, down) as unknown as GitHub,
       drafts as unknown as DraftsService,
+      {
+        refuseProtected: async (_: string, branch: string) => {
+          if (branch === protectedBranch) {
+            throw new ExecutorError(409, "branch_protected", `The branch ${branch} is protected`);
+          }
+        },
+      } as unknown as BranchCommits,
       marketplace as unknown as MarketplaceService,
       { TOOL_VERSION: "2026.12.27" },
     ),
@@ -477,6 +494,41 @@ function service(
 }
 
 describe("adding a module to a project", () => {
+  it("refuses a protected branch before any plan: no preview, no add, no removal, no routes", async () => {
+    const { extensions, commits, saved } = service(PROJECT, {
+      protectedBranch: "main",
+    });
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    await expect(extensions.preview("p", "alice--hello", body)).rejects.toMatchObject({
+      problem: "branch_protected",
+    });
+    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject({
+      problem: "branch_protected",
+    });
+    await expect(
+      extensions.previewRemoval("p", "alice--hello", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    ).rejects.toMatchObject({ problem: "branch_protected" });
+    await expect(
+      extensions.remove("p", "alice--hello", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    ).rejects.toMatchObject({ problem: "branch_protected" });
+    await expect(
+      extensions.setOverrides("p", "alice--hello", {
+        branch: "main",
+        overrides: {},
+      }),
+    ).rejects.toMatchObject({ problem: "branch_protected" });
+    expect(commits).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
   it("shows what its plan would write, for the settings given, before writing anything", async () => {
     const { extensions, commits } = service();
     const preview = await extensions.preview("p", "alice--hello", {
@@ -1285,7 +1337,7 @@ describe("an extension that sends events (ADR 0097)", () => {
 describe("an extension that asks for a service the project answers (ADR 0104)", () => {
   it("leaves the file of the project as it is, a draft included", async () => {
     const file = "apps/api/src/email.answer.ts";
-    const lock = JSON.stringify({ version: 7, extensions: {}, services: { email: "project" } });
+    const lock = JSON.stringify({ version: 9, extensions: {}, services: { email: "project" } });
     const add = { branch: "main", apps: ["api"], settings: { loud: false } };
     const written = async (project: Record<string, string>, drafted?: Record<string, string>) => {
       const { extensions, commits } = service(

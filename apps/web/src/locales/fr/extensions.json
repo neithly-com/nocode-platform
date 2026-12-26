@@ -115,6 +115,7 @@
       "built_in": "L'outil a déjà ce type d'application.",
       "id_taken": "Une extension de cet identifiant vient d'un autre dépôt.",
       "kind_taken": "Un type d'application de ce nom vient d'une autre extension.",
+      "registry_unavailable": "Le registre des extensions ne répond pas. Réessayez dans un instant.",
       "tool_too_old": "Cette extension demande une version plus récente de l'outil : mettez d'abord l'outil à jour."
     },
     "compatible": "Installer plutôt la {{version}}, que cette version de l'outil accepte",
@@ -144,9 +145,15 @@
     "preview": "Ce qu'il écrit",
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
-    "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, en brouillons sur {{branch}}.",
-    "hooks": "Se branche sur :",
-    "hookDetails": "{{hook}} ({{details}})",
+    "filesAdded_one": "{{count}} fichier ajouté",
+    "filesAdded_many": "{{count}} fichiers ajoutés",
+    "filesAdded_other": "{{count}} fichiers ajoutés",
+    "filesChanged_one": "{{count}} modifié",
+    "filesChanged_many": "{{count}} modifiés",
+    "filesChanged_other": "{{count}} modifiés",
+    "filesRemoved_one": "{{count}} retiré",
+    "filesRemoved_many": "{{count}} retirés",
+    "filesRemoved_other": "{{count}} retirés",
     "hookAfter": "après {{names}}",
     "hookBefore": "avant {{names}}",
     "hookPoints": {
@@ -154,11 +161,6 @@
       "nestjsModuleNote": "peut tout modifier dans l'API",
       "apiRequest": "chaque requête de l'API"
     },
-    "tables": "Tables :",
-    "routes": "Routes :",
-    "env": "Variables :",
-    "dependencies": "Paquets :",
-    "allFiles": "Voir tous les fichiers",
     "change": {
       "added": "+",
       "changed": "~",
@@ -170,14 +172,18 @@
     "done": "{{name}} est ajouté en brouillons sur {{branch}}. Rien n'est commité : relisez les changements dans l'éditeur, puis commitez-les. Une table qu'il ajoute est créée par la migration que l'outil écrit à la fusion.",
     "openBranch": "Ouvrir la branche dans l'éditeur",
     "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches.",
+    "allProtected": "Toutes les branches du dépôt sont protégées, et une branche protégée ne reçoit pas de module : créez d'abord une autre branche.",
     "confirmUpdate": "Mettre à jour en brouillons",
     "update": "La version {{from}} est sur {{branch}} : ceci la met à jour en {{to}}. Les fichiers que vous avez modifiés gardent vos changements.",
     "sameVersion": "La version {{version}} est déjà sur {{branch}} : ceci applique les réglages choisis.",
     "conflicts_one": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichier : il est écrit avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_other": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_many": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
-    "tablesHint": "Renommez une table ou une colonne si son nom est pris ou ne vous convient pas. Seul le nom dans la base change : le code du module continue de fonctionner.",
-    "tableName": "Nom dans la base",
+    "tablesHint": "Seul le nom dans la base change : le code de l'extension continue de fonctionner.",
+    "tableName": "Nom de la table",
+    "columnKey": "Colonne",
+    "columnType": "Genre",
+    "columnName": "Nom dans la base",
     "columns_one": "{{count}} colonne",
     "columns_many": "{{count, number}} colonnes",
     "columns_other": "{{count}} colonnes",
@@ -215,7 +221,24 @@
     "updateTogetherHint": "{{names}}. Un seul jeu de brouillons.",
     "stay": "Rester sur la version {{version}}",
     "stayHint": "Aucun changement.",
-    "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous."
+    "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous.",
+    "steps": {
+      "where": "Où l'ajouter",
+      "settings": "Réglages",
+      "tables": "Tables",
+      "brings": "Ce qu'elle apporte"
+    },
+    "stepsLabel": "Étapes de l'ajout",
+    "back": "Retour",
+    "next": "Continuer",
+    "brings": {
+      "files": "Fichiers",
+      "hooks": "Se branche sur",
+      "tables": "Tables",
+      "routes": "Routes",
+      "env": "Variables",
+      "packages": "Paquets"
+    }
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -358,6 +381,11 @@
       "needs": "Demande",
       "checks": "Contrôle"
     }
+  },
+  "community": {
+    "title": "Extension communautaire, écrite par {{author}}",
+    "body": "Son code tourne dans votre application : il peut lire toutes vos données et vos variables secrètes, et les envoyer ailleurs. Ajoutez-la seulement si vous faites confiance à {{author}}.",
+    "read": "Lire son code"
   },
   "maintenance": {
     "chip": "Non maintenue",

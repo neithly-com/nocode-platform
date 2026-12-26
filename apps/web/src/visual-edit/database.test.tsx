@@ -484,9 +484,21 @@ type Input = z.output<typeof chargeInput>;
     const values = drawer.getByRole("region", { name: "Valeurs" });
     await expect
       .element(values)
-      .toMatchTextContent(
-        "Obligatoires, sans valeur : client, total_cents.Les autres colonnes prennent leur valeur par défaut, ou null.",
-      );
+      .toMatchTextContent("Les autres colonnes prennent leur valeur par défaut, ou null.");
+    // The step wears a mark that names each of them, since TypeScript names the first one only.
+    await expect
+      .element(
+        screen.getByRole("img", {
+          name: "Erreur : Colonnes obligatoires sans valeur : client, total_cents. Ouvrez l'étape pour les remplir.",
+        }),
+      )
+      .toBeVisible();
+    // The columns it must give and does not are said in a block of their own, as loud as a dialog's.
+    const missing = drawer.getByRole("alert");
+    await expect.element(missing).toMatchTextContent(/2 colonnes obligatoires sans valeur/);
+    await expect
+      .element(missing.getByRole("list", { name: "Les colonnes obligatoires" }))
+      .toMatchTextContent("clienttotal_cents");
 
     // Those it must give first, then the others; those the database fills apart, last.
     await values.getByRole("button", { name: "Ajouter une valeur" }).click();
@@ -510,8 +522,57 @@ type Input = z.output<typeof chargeInput>;
       .poll(() => formats.at(-1), SOON)
       .toContain('.values({ status: "paid", client: "Ada" })');
     await expect
-      .element(values, SOON)
-      .toMatchTextContent("Obligatoire, sans valeur : total_cents.Les autres colonnes");
+      .element(drawer.getByRole("alert"), SOON)
+      .toMatchTextContent(/1 colonne obligatoire sans valeur.*total_cents/);
+  });
+
+  it("adds every required column the row lacks to the form with one button", async () => {
+    served.chargeOrder = STOCK.replace(
+      'await this.db.update(ordersTable).set({ status: "paid" }).where(eq(ordersTable.id, orderId));',
+      'await this.db.insert(ordersTable).values({ status: "paid" });',
+    );
+    const column = (name: string, more: object = {}) => ({ name, type: "text", at: AT, ...more });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: [
+              column("id", { filled: true }),
+              column("client", { required: true }),
+              column("total_cents", { required: true }),
+            ],
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Insérer une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "mark · Insérer une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter ces 2 valeurs" }).click();
+    // Each column gets an empty row, marked as required, with its message; nothing is written, since
+    // a column with no value cannot be (an `undefined` hid what was left to fill).
+    const values = drawer.getByRole("region", { name: "Valeurs" });
+    const client = values.getByRole("group", { name: "client Obligatoire", exact: true });
+    await expect.element(client).toBeVisible();
+    await expect.element(client).toMatchTextContent(/Obligatoire.*Pas encore de valeur/);
+    await expect
+      .element(values.getByRole("group", { name: "total_cents Obligatoire", exact: true }))
+      .toBeVisible();
+    expect(formats).toHaveLength(0);
+    // The block stays, and says to fill the rows instead of offering the button again.
+    await expect.element(drawer.getByRole("alert")).toMatchTextContent(/Choisissez la valeur/);
+    expect(drawer.getByRole("button", { name: /^Ajouter ces/ }).query()).toBeNull();
+    // A value chosen writes that column only; the block then lists the other.
+    await client.getByRole("button", { name: "Valeur fixe" }).click();
+    await client.getByRole("textbox").fill("Ada");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain('client: "Ada"');
+    expect(formats.at(-1)).not.toContain("undefined");
+    await expect
+      .element(drawer.getByRole("alert"), SOON)
+      .toMatchTextContent(/1 colonne obligatoire sans valeur.*total_cents/);
   });
 
   it("gives a value of a column its own control, as its table types it: a value of its list, yes or no, a Date, a number (P15)", async () => {

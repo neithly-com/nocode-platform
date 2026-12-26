@@ -13,6 +13,7 @@ import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./eve
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
+  BASE_ADDRESS,
   type Lock,
   LOCK_FILE,
   lockText,
@@ -29,7 +30,14 @@ import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
 import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
-import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
+import {
+  columnsOf,
+  renameTable,
+  type TableRename,
+  tableNameOf,
+  type TypedColumn,
+  typedColumnsOf,
+} from "./tables";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -88,6 +96,11 @@ export type InstallInput = {
   /** A file of the project, at the head of the branch the install starts from. */
   projectFile: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
+  /**
+   * The address all its routes are mounted under (`/billing`). Absent keeps what an update finds in
+   * the lock; an empty string takes it away (ADR 0103).
+   */
+  baseAddress?: string;
   /**
    * A file of the version installed before, read again from its release: the base of a three-way
    * merge when the person changed a file the new version changes too. Absent for a first install.
@@ -150,7 +163,7 @@ export type InstallResult = {
    */
   merges: FileMerge[];
   /** The tables it brings with the names they will have, for the console to let a person rename them. */
-  tables: { original: string; name: string; columns: TableColumn[] }[];
+  tables: { original: string; name: string; columns: TypedColumn[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -325,6 +338,10 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   return [...problems];
 }
 
+/** Where a route of `locked` answers, under its base address (the global prefix is the project's). */
+const addressOf = (locked: LockedExtension, path: string) =>
+  `${locked.baseAddress ?? ""}${path === "/" && locked.baseAddress ? "" : path}`;
+
 /**
  * A path as the requests that match it see it: neither the names of its parameters, nor its case,
  * nor a slash at its end make a difference to Express.
@@ -343,7 +360,7 @@ function takenRoutes(lock: Lock, key: string) {
   const own = lock.extensions[key]!;
   const answered = (locked: LockedExtension) =>
     locked.routes.map(({ method, path }) => {
-      const now = locked.overrides[`${method} ${path}`]?.path ?? path;
+      const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);
       return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
     });
   return Object.entries(lock.extensions).flatMap(([other, locked]) => {
@@ -419,6 +436,18 @@ function variablesOf(extension: Extension): NonNullable<LockedExtension["variabl
       return [[name, { env, type, ...said }]];
     }),
   );
+}
+
+/** The base address as the lock keeps it, or why it is not one: nothing when there is none. */
+function baseOf(base: string | undefined, problems: string[]) {
+  if (base === undefined || base === "") return {};
+  if (!BASE_ADDRESS.test(base)) {
+    problems.push(
+      `The base address ${base} is not valid: start with a slash and use letters, digits, - and _ only, like /billing`,
+    );
+    return {};
+  }
+  return { baseAddress: base };
 }
 
 /** What installing `input.extension` writes, or why it cannot. */
@@ -837,6 +866,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(allows.length > 0 ? { allows } : {}),
     ...(answers.length > 0 ? { answers } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
+    ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
   forgetAnswers(lock);
   // The first that can answer does. One that could already was left out by a choice of the project.
@@ -865,7 +895,7 @@ export function planInstall(input: InstallInput): InstallResult {
     tables: shown.map(({ original, name, content }) => ({
       original,
       name,
-      columns: columnsOf(content),
+      columns: typedColumnsOf(content),
     })),
   };
 }
@@ -971,7 +1001,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   const answered = new Map<string, string>();
   for (const route of locked.routes) {
     const key = `${route.method} ${route.path}`;
-    const at = `${route.method} ${overrides[key]?.path ?? route.path}`;
+    const at = `${route.method} ${addressOf(locked, overrides[key]?.path ?? route.path)}`;
     const other = answered.get(at);
     if (other) problems.push(`${key} and ${other} would both answer ${at}`);
     answered.set(at, key);

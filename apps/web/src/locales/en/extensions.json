@@ -110,6 +110,7 @@
       "built_in": "The tool already has this application type.",
       "id_taken": "An extension of this id comes from another repository.",
       "kind_taken": "An application type of this name comes from another extension.",
+      "registry_unavailable": "The registry of extensions could not be reached. Try again in a moment.",
       "tool_too_old": "This extension needs a newer version of the tool: update the tool first."
     },
     "compatible": "Install {{version}} instead, which this version of the tool accepts",
@@ -139,9 +140,12 @@
     "preview": "What it writes",
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
-    "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, as drafts on {{branch}}.",
-    "hooks": "Plugs into:",
-    "hookDetails": "{{hook}} ({{details}})",
+    "filesAdded_one": "{{count}} file added",
+    "filesAdded_other": "{{count}} files added",
+    "filesChanged_one": "{{count}} changed",
+    "filesChanged_other": "{{count}} changed",
+    "filesRemoved_one": "{{count}} removed",
+    "filesRemoved_other": "{{count}} removed",
     "hookAfter": "after {{names}}",
     "hookBefore": "before {{names}}",
     "hookPoints": {
@@ -149,11 +153,6 @@
       "nestjsModuleNote": "can change anything in the API",
       "apiRequest": "every request of the API"
     },
-    "tables": "Tables:",
-    "routes": "Routes:",
-    "env": "Variables:",
-    "dependencies": "Packages:",
-    "allFiles": "See every file",
     "change": {
       "added": "+",
       "changed": "~",
@@ -165,13 +164,17 @@
     "done": "{{name}} is added as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them. A table it adds is created by the migration the tool writes when you merge.",
     "openBranch": "Open the branch in the editor",
     "noRepository": "Connect a repository to the project first: a module is added on a branch of it.",
+    "allProtected": "Every branch of the repository is protected, and a protected branch receives no module: create another branch first.",
     "confirmUpdate": "Update as drafts",
     "update": "Version {{from}} is on {{branch}}: this updates it to {{to}}. Files you changed keep your changes.",
     "sameVersion": "Version {{version}} is already on {{branch}}: this applies the settings chosen.",
     "conflicts_one": "You and the new version changed the same lines of {{count}} file: it is written with both, to settle in the editor before you merge the branch.",
     "conflicts_other": "You and the new version changed the same lines of {{count}} files: they are written with both, to settle in the editor before you merge the branch.",
-    "tablesHint": "Rename a table or a column if its name is taken or does not suit you. Only the name in the database changes: the code of the module keeps working.",
-    "tableName": "Name in the database",
+    "tablesHint": "Only the name in the database changes: the extension keeps working.",
+    "tableName": "Table name",
+    "columnKey": "Column",
+    "columnType": "Type",
+    "columnName": "Name in the database",
     "columns_one": "{{count}} column",
     "columns_other": "{{count}} columns",
     "setTitle": "Added together",
@@ -205,7 +208,24 @@
     "updateTogetherHint": "{{names}}. One set of drafts.",
     "stay": "Stay on version {{version}}",
     "stayHint": "Nothing changes.",
-    "updateRefused": "Update refused. Nothing is written: the version {{version}} stays in the project, and the reason is below."
+    "updateRefused": "Update refused. Nothing is written: the version {{version}} stays in the project, and the reason is below.",
+    "steps": {
+      "where": "Where to add it",
+      "settings": "Settings",
+      "tables": "Tables",
+      "brings": "What it brings"
+    },
+    "stepsLabel": "Steps of the addition",
+    "back": "Back",
+    "next": "Continue",
+    "brings": {
+      "files": "Files",
+      "hooks": "Plugs into",
+      "tables": "Tables",
+      "routes": "Routes",
+      "env": "Variables",
+      "packages": "Packages"
+    }
   },
   "remove": {
     "open": "Remove from {{project}}",
@@ -346,6 +366,11 @@
       "needs": "Needs",
       "checks": "Checked"
     }
+  },
+  "community": {
+    "title": "Community extension, written by {{author}}",
+    "body": "Its code runs in your application: it can read all your data and your secret variables, and send them elsewhere. Add it only if you trust {{author}}.",
+    "read": "Read its code"
   },
   "maintenance": {
     "chip": "Unmaintained",

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { type InjectionToken, Logger, type OnModuleInit } from "@nestjs/common";
-import type { HttpAdapterHost, ModuleRef } from "@nestjs/core";
+import { ApplicationConfig, type HttpAdapterHost, type ModuleRef } from "@nestjs/core";
 
 import type { ExtensionRequest } from "../extension/context";
 import { type InstalledExtension, LENT } from "../extension/installed";
@@ -14,18 +14,21 @@ import {
   personCreated,
   simulate,
   simulatorsOf,
+  unprefixed,
 } from "../hook/run-hooks";
 import { lendToNodes } from "../node/run-node";
 import { roleOf, roleRefOf, setRoleOf } from "../provider/roles";
 import { lentServices, servicesMissing } from "../provider/services";
 import { checked, type PersonCheck, signedInOf } from "../provider/sign-in";
 import type { RouteResult } from "../route/define-route";
+import { errorBody } from "../route/error";
 import { openApiPathsOf } from "../route/openapi";
 import { RateLimiter } from "../route/rate-limit";
-import { type RawRequest, routesToMount, runRoute } from "../route/run-route";
+import { type MountedRoute, type RawRequest, routesToMount, runRoute } from "../route/run-route";
 import { allowedIn, answersOf } from "../service/answers";
 import { lendAnswers } from "../service/service";
 import { loggable } from "./loggable";
+import { behindProject, handlerOf, prefixed } from "./project-rules";
 
 export type Request = IncomingMessage & {
   body?: unknown;
@@ -121,43 +124,94 @@ export class ExtensionRoutes implements OnModuleInit {
         `The application does not start: a service that another extension reads could not be built (${missing.join(", ")})`,
       );
     }
-    for (const mounted of routesToMount(this.extensions)) {
+    const mountedRoutes = routesToMount(this.extensions);
+    const config = this.config();
+    // A guard or an interceptor scoped to the request is built for each request, by Nest: it cannot
+    // stand before routes mounted outside its router. Said at the start, not left to let them through.
+    const perRequest = [
+      ...config.getGlobalRequestGuards(),
+      ...config.getGlobalRequestInterceptors(),
+    ].map((wrapper) => wrapper.name ?? "a provider");
+    if (mountedRoutes.length > 0 && perRequest.length > 0) {
+      throw new Error(
+        `The application does not start: ${perRequest.join(", ")} is scoped to the request (Scope.REQUEST) and cannot stand before the routes of the extensions. Make it a singleton guard or interceptor, or remove the extensions that have routes`,
+      );
+    }
+    for (const mounted of mountedRoutes) {
+      const address = this.addressOf(mounted);
+      const handler = handlerOf({
+        extension: mounted.extension.slug,
+        method: mounted.route.method,
+        path: address,
+        access: mounted.access,
+      });
       const method = mounted.route.method.toLowerCase() as
         | "get"
         | "post"
         | "put"
         | "patch"
         | "delete";
-      adapter[method](mounted.path, async (request: Request, response: ServerResponse) => {
+      adapter[method](address, async (request: Request, response: ServerResponse) => {
         try {
-          if (this.hooked && isAdminPath(requestOf(request).path)) {
+          if (this.hooked && this.isAdmin(requestOf(request).path)) {
             const message = "This path is kept for the admin API";
-            return this.reply(response, { status: 404, body: { message } });
+            return this.reply(response, {
+              status: 404,
+              body: errorBody(404, message, "not_found"),
+            });
           }
-          const result = await runRoute(
-            mounted,
-            rawOf(request),
-            this.extensions,
-            services,
-            this.limiter,
-            process.env,
-            this.check,
+          const result = await behindProject(this.config(), request, response, handler, () =>
+            runRoute(
+              mounted,
+              rawOf(request),
+              this.extensions,
+              services,
+              this.limiter,
+              process.env,
+              this.check,
+            ),
           );
           this.reply(response, result);
         } catch (error) {
           // A handler that throws answers a 500 that says nothing of its inside, as Nest does.
           // Through the logger of the app, so that the cause is in its log and at its level:
           // under the message of the error, which says why.
-          const route = `${mounted.route.method} ${mounted.path} of ${mounted.extension.slug}`;
+          const route = `${mounted.route.method} ${address} of ${mounted.extension.slug}`;
           const logged = loggable(error);
           this.logger.error(
             { err: logged, route },
             logged instanceof Error ? logged.message : `The route ${route} failed`,
           );
-          adapter.reply(response, { message: "Internal server error" }, 500);
+          adapter.reply(response, errorBody(500, "Internal server error", "internal_error"), 500);
         }
       });
     }
+  }
+
+  /** The guards, interceptors and prefix the project gave to Nest, which the adapter does not apply. */
+  private config() {
+    return this.modules.get(ApplicationConfig, { strict: false });
+  }
+
+  /** Whether a path is one of the admin API, which the project may serve under its prefix. */
+  isAdmin(path: string) {
+    return isAdminPath(unprefixed(path, this.config().getGlobalPrefix()));
+  }
+
+  /**
+   * The path of a request as the project names it: without its global prefix, unless the project
+   * leaves that address, or its health, out of the prefix.
+   */
+  private projectPath({ method, path }: ExtensionRequest) {
+    const config = this.config();
+    const bare = unprefixed(path, config.getGlobalPrefix());
+    const isLeftOut = (each: string) => prefixed(config, method, each) === each;
+    return isLeftOut(path) || (/^\/health$/i.test(bare) && isLeftOut("/health")) ? path : bare;
+  }
+
+  /** Where a route answers: under the global prefix of the project, as a controller of it does. */
+  private addressOf(mounted: MountedRoute) {
+    return prefixed(this.config(), mounted.route.method, mounted.path);
   }
 
   private reply(response: ServerResponse, result: RouteResult) {
@@ -175,13 +229,23 @@ export class ExtensionRoutes implements OnModuleInit {
       let result: RouteResult | undefined;
       try {
         services ??= this.services();
-        result = await answerBefore(requestOf(request), this.extensions, services);
+        const asked = requestOf(request);
+        result = await answerBefore(
+          asked,
+          this.extensions,
+          services,
+          process.env,
+          this.projectPath(asked),
+        );
       } catch (error) {
         // That request fails, and the log names the extension: the route is not left unguarded.
         const extension = error instanceof HookError ? error.extension : undefined;
         const cause = loggable(error instanceof HookError ? error.cause : error);
         this.logger.error({ err: cause, extension }, (error as Error).message);
-        result = { status: 500, body: { message: "Internal server error" } };
+        result = {
+          status: 500,
+          body: errorBody(500, "Internal server error", "internal_error"),
+        };
       }
       if (result) this.reply(response, result);
       else next();
@@ -238,7 +302,7 @@ export class ExtensionRoutes implements OnModuleInit {
    * Nest writes from its controllers alone (`createOpenApiDocument`).
    */
   openApiPaths() {
-    return openApiPathsOf(this.extensions);
+    return openApiPathsOf(this.extensions, (mounted) => this.addressOf(mounted));
   }
 
   /** From now on, the routes that ask for a user ask `check` too: the app gives it as it starts. */

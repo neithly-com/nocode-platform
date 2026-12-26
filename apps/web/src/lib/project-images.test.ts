@@ -1,7 +1,7 @@
 import { PROJECT_IMAGE_MAX_BYTES } from "@repo/schemas";
 import { describe, expect, it } from "vitest";
 
-import { readImageFile } from "#src/lib/project-images";
+import { projectImageUrl, readImageFile } from "#src/lib/project-images";
 
 /** A PNG of noise, which does not compress: well over the limit of an icon. */
 async function noise(width: number, height: number) {
@@ -53,5 +53,21 @@ describe("an image of a project over its limit", () => {
   it("is refused when it cannot be decoded", async () => {
     const file = new File([new Uint8Array(300 * 1024)], "big.png", { type: "image/png" });
     expect(await readImageFile(file, "icon")).toEqual({ refused: "size" });
+  });
+});
+
+describe("the address of an image of a project", () => {
+  // The API is served under /api (Caddy, the dev proxy): at the root the page of the console answers.
+  it("is read under the prefix of the API, with its version", () => {
+    const project = { id: "p1", iconImageAt: "2026-12-26T10:00:00Z", bannerImageAt: "b/1" };
+    expect(projectImageUrl(project, "icon")).toBe(
+      "/api/projects/p1/images/icon?v=2026-12-26T10%3A00%3A00Z",
+    );
+    expect(projectImageUrl(project, "banner")).toBe("/api/projects/p1/images/banner?v=b%2F1");
+  });
+
+  it("is none for a project that has no such image", () => {
+    expect(projectImageUrl({ id: "p1", iconImageAt: null }, "icon")).toBeUndefined();
+    expect(projectImageUrl({ id: "p1" }, "banner")).toBeUndefined();
   });
 });

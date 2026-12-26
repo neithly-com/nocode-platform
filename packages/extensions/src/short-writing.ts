@@ -11,13 +11,15 @@ export const SHORT_WRITING_SINCE = "2026.12.26";
 const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`;
 const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
-const SHORT_NAME = new RegExp(
-  `\\bimport\\s*\\{[^}]*\\b(?:route|node|event|field|reply|error|email|files|notify|ai)\\b[^}]*\\}\\s*${FROM_SDK}["']`,
-);
+const FROM_ROOT = new RegExp(`\\bimport\\s*\\{([^{}]*)\\}\\s*${FROM_SDK}["']`, "g");
+const SHORT_NAME =
+  /\b(?:route|node|event|field|reply|error|signIn|roles|hook|check|email|files|notify|ai)\b/;
 
 /** Whether a file needs the short functions: an older tool has none to give it. */
 export const isShortWriting = (text: string) =>
-  PUBLIC_NAME.test(text) || FROM_TABLE.test(text) || SHORT_NAME.test(text);
+  PUBLIC_NAME.test(text) ||
+  FROM_TABLE.test(text) ||
+  [...text.matchAll(FROM_ROOT)].some(([, names]) => SHORT_NAME.test(names!));
 
 /** `table("users", …)`, not `snakeCase.table("basic_auth_users", …)`, which says its whole name. */
 const SHORT_TABLE = /(?<![.\w$])(table\s*\(\s*)(["'`])([a-z][a-z0-9_]*)\2/g;
@@ -53,3 +55,10 @@ export function asInstalled(
     ? withTablePrefix(imported, slug)
     : withOwnServices(imported, key);
 }
+
+/** What the plan names a sign-in by: its text in lower case, the words joined by dashes (the SDK says the same). */
+export const providerName = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-|-$/g, "");

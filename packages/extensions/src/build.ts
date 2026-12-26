@@ -2,9 +2,17 @@ import { matchesGlob } from "node:path";
 
 import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
-import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import {
+  HOOK_POINT,
+  npmName,
+  npmRange,
+  type Plan,
+  PLAN_VERSION,
+  type PlanOperation,
+  planKey,
+} from "./plan";
 import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
-import { withTablePrefix } from "./short-writing";
+import { providerName, withTablePrefix } from "./short-writing";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -165,6 +173,71 @@ function categoryOf(text: string, slug: string) {
     : (given(ownKeys(text, short), "category") ?? slug);
 }
 
+/**
+ * What `export default signIn("Email and password", …)` (or `roles(…)`) says: the kind of provider
+ * and its name.
+ */
+function shortSignIn(text: string) {
+  const name = /\bexport\s+default\s+(signIn|roles)\s*\(\s*(?:["'`]([^"'`]+)["'`])?/.exec(text);
+  return name
+    ? {
+        kind: name[1] === "roles" ? "roles" : "auth",
+        name: name[2] === undefined ? undefined : providerName(name[2]),
+      }
+    : undefined;
+}
+
+/** The hook point each function of `hook` is for. */
+const SHORT_HOOKS: Record<string, string> = {
+  beforeRequest: "api.request@1",
+  personCreated: "api.person-created@1",
+  nestModule: "nestjs.imports@1",
+};
+
+/**
+ * What `export default hook.beforeRequest({ order: "first" }, …)` says: its point, and the object of
+ * its own keys, the one the call is given (not what its handler holds).
+ */
+function shortHook(text: string) {
+  const call = /\bexport\s+default\s+hook\s*\.\s*(\w+)\s*\(/.exec(text);
+  if (!call) return undefined;
+  // A handler as the only argument is no options object: its body would be read as one.
+  const rest = text.slice(call.index + call[0].length);
+  const options = call[1] === "nestModule" || /^\s*\{/.test(rest);
+  return { at: SHORT_HOOKS[call[1]!], own: options ? ownKeys(text, call[0]) : "" };
+}
+
+/** The names the SDK has: a project holds its own copy, which an install links by itself. */
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@repo/extension-sdk"]);
+
+/**
+ * The npm packages the code of an extension needs in a project: the `dependencies` of its author's
+ * `package.json`. What only the author uses is in the `devDependencies`.
+ */
+function neededPackages(text: string | undefined, problems: string[]) {
+  if (text === undefined) return {};
+  let dependencies: unknown;
+  try {
+    ({ dependencies } = JSON.parse(text) as { dependencies?: unknown });
+  } catch {
+    problems.push("package.json cannot be read");
+    return {};
+  }
+  const needed = Object.entries((dependencies ?? {}) as Record<string, unknown>)
+    .filter(([name]) => !SDK_PACKAGES.has(name))
+    .sort(([a], [b]) => byPath(a, b));
+  for (const [name, asked] of needed) {
+    if (!npmName.safeParse(name).success) {
+      problems.push(`package.json: ${name} is not the name of an npm package`);
+    } else if (!npmRange.safeParse(asked).success) {
+      problems.push(
+        `package.json: ${name} is asked as ${JSON.stringify(asked)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
+      );
+    }
+  }
+  return Object.fromEntries(needed.map(([name, asked]) => [name, String(asked)]));
+}
+
 /** A licence file at the root of a module, whatever its extension. */
 const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 
@@ -190,6 +263,7 @@ export function buildPlans(
     }
   }
 
+  const catalog = neededPackages(files["package.json"], problems);
   const plans = planCombinations(definition.settings).map((combination): BuiltPlan => {
     const settings = settingsFor(definition.settings, combination);
     const copied = sources.filter((path) =>
@@ -199,6 +273,7 @@ export function buildPlans(
     );
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
+    if (Object.keys(catalog).length > 0) operations.push({ op: "dependency", catalog });
     for (const file of of(".table.ts")) {
       const name = tableName(withTablePrefix(files[file]!, slug));
       if (name === undefined) problems.push(`${file}: no table name written as a string`);
@@ -217,8 +292,9 @@ export function buildPlans(
       }
     }
     for (const file of of(".provider.ts")) {
-      const kind = given(files[file]!, "kind");
-      const name = given(files[file]!, "name");
+      const short = shortSignIn(files[file]!);
+      const kind = short ? short.kind : given(files[file]!, "kind");
+      const name = short ? short.name : given(files[file]!, "name");
       if (kind === undefined || name === undefined) {
         problems.push(`${file}: its kind and its name are not written as strings`);
       } else operations.push({ op: "provider", kind, name, file });
@@ -261,8 +337,9 @@ export function buildPlans(
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {
-      const text = ownKeys(files[file]!, "defineHook(");
-      const at = given(text, "at");
+      const short = shortHook(files[file]!);
+      const text = short ? short.own : ownKeys(files[file]!, "defineHook(");
+      const at = short ? short.at : given(text, "at");
       const order = given(text, "order");
       if (at === undefined || !HOOK_POINT.test(at)) {
         problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);

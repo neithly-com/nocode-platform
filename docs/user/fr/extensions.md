@@ -58,10 +58,10 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 ![La fenêtre qui ajoute un module à un projet](../images/fr/extensions-add-module.webp)
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
-2. Choisissez la branche, les applications et les réglages. Vous pouvez renommer ses tables et colonnes ici : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
+2. La fenêtre avance par étapes, chacune seulement quand elle a quelque chose à demander. **Où l'ajouter** : un avertissement vient d'abord pour une extension qui n'est pas officielle (son code tourne dans votre application, avec vos données et vos secrets : ajoutez-la seulement si vous faites confiance à son auteur, et lisez son code par le lien). Ensuite, choisissez la branche (une branche protégée est grisée : elle ne reçoit ni module, ni mise à jour, ni réglage) et les applications. **Réglages**, quand le module en a. **Tables**, quand le module en apporte : nommez la table et donnez à chaque colonne le nom qu'elle aura dans la base, avec son genre à côté (avec plusieurs tables, chacune est une section repliée par un chevron, la première ouverte) ; seuls les noms dans la base changent, donc l'extension continue de fonctionner, et une mise à jour garde les vôtres. **Ce qu'elle apporte** : ce que le module écrirait, par sorte (ce qu'il touche, tables, routes, variables, paquets), chaque sorte repliée par un chevron quand la liste est longue.
 3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement. Si un fichier qu'il écrit a été enregistré entre-temps, depuis un autre onglet par exemple, rien n'est écrit : recommencez.
 
-Avant d'écrire, la fenêtre montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
+Avant d'écrire, la dernière étape montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
 
 | Il se branche sur           | Ce qu'il peut faire                                            |
 | --------------------------- | -------------------------------------------------------------- |
@@ -139,6 +139,16 @@ Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extensi
 ```
 
 Seul `status` est obligatoire. `replacedBy` est le `<propriétaire>/<nom>` d'une autre extension. Si vous ne répondez pas, les mainteneurs du registre peuvent écrire le même bloc dans votre entrée de `neithly-studio-registry`, par une pull request publique ; le leur l'emporte, et il se lève en le retirant.
+
+### Déplacer une extension vers un autre compte
+
+L'identifiant d'une extension (`propriétaire/nom`) ne change plus une fois publié, même quand son dépôt passe à un autre compte, d'une personne ou d'une organisation, ou quand le compte est renommé. Le registre garde le lien entre l'identifiant et le dépôt, et l'outil suit ce lien, pas le nom du compte. Prévenez les mainteneurs avant de renommer votre compte ou de transférer le dépôt, pour que le lien change d'abord : tant qu'il ne change pas, il désigne encore l'ancien dépôt. Pour déplacer la vôtre :
+
+1. Déplacez ou transférez le dépôt sur GitHub, et laissez `id` dans `extension.json` tel quel.
+2. Ouvrez une issue dans `neithly-studio-registry` avec l'identifiant et le nouveau dépôt. Les mainteneurs la relisent et changent `repository` dans `registry/<propriétaire>/<nom>.json` : eux seuls le peuvent.
+3. Publiez une version dans le nouveau dépôt. Les instances se mettent à jour depuis celui-ci ; une extension installée depuis l'ancien dépôt passe au nouveau à sa prochaine mise à jour.
+
+Une extension qui n'est pas dans le registre s'importe depuis un dépôt de son propriétaire, comme avant.
 
 ## Écrans des extensions officielles
 

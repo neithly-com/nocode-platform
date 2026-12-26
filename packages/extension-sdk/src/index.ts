@@ -9,6 +9,7 @@
  *
  * One folder per subject; what runs them in an application is `./nestjs`.
  */
+export * from "./check/check";
 export * from "./check/define-check";
 export type { Emit } from "./event/emit";
 export * from "./event/event";
@@ -18,9 +19,11 @@ export type * from "./extension/label";
 export type * from "./extension/register";
 export type * from "./extension/shape";
 export * from "./hook/define-hook";
+export * from "./hook/hook";
 export * from "./node/define-node";
 export * from "./node/node";
 export * from "./provider/define-provider";
+export * from "./provider/provider";
 export * from "./route/define-route";
 export { error } from "./route/error";
 export { reply, route } from "./route/route";
