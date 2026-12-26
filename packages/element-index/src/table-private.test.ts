@@ -53,3 +53,48 @@ describe("a private column of a table", () => {
     });
   });
 });
+
+describe("a secret column of an extension in short functions", () => {
+  const path = "packages/ada--auth/src/users.table.ts";
+  const users = `import { secret, table } from "@repo/extension-sdk/table";
+import { text, uuid } from "drizzle-orm/pg-core";
+
+export const users = table("auth_users", {
+  id: uuid().primaryKey(),
+  passwordHash: secret(text().notNull()),
+});
+`;
+  const read = (text: string) => (readFile(path, text).elements as IndexedTable[])[0]!;
+
+  it("is read as the column it wraps, and marked private", () => {
+    expect(read(users).name).toBe("auth_users");
+    expect(read(users).columns[1]).toMatchObject({
+      name: "passwordHash",
+      type: "text",
+      notNull: true,
+      private: true,
+    });
+  });
+
+  it("is not one when `secret` is a function of the project", () => {
+    const own = users
+      .replace("secret, table", "table")
+      .replace("import { text", 'import { secret } from "./secret";\nimport { text');
+
+    expect(read(own).columns[1]).not.toHaveProperty("private");
+  });
+
+  it("is shown again by taking the call off, with its import", () => {
+    const result = editWorkflow(path, users, {
+      kind: "column-private",
+      table: 0,
+      column: "passwordHash",
+      private: false,
+    });
+    if ("refused" in result) throw new Error(result.refused);
+    const after = applyChanges(users, result.changes);
+
+    expect(after).toContain("  passwordHash: text().notNull(),\n");
+    expect(after).toContain('import { table } from "@repo/extension-sdk/table";');
+  });
+});

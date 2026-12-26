@@ -3,7 +3,8 @@
 Date: 22 December 2026. Status: accepted, built (#1204): the points have a name, the
 wiring of NestJS is behind its kind, an operation without a point is refused, and `hook` works with
 `nestjs.imports@1` and `api.request@1`. It replaces in ADR 0051 the shape of the `hook` operation and the way
-an application is linked to its extensions, and completes ADR 0032 (a kind says what it can do).
+an application is linked to its extensions, and completes ADR 0032 (a kind says what it can do). ADR 0097
+gives the `workflow` operation its point, and plans `workflow.events@1`.
 
 ## Context
 

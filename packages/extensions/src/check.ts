@@ -1,9 +1,10 @@
 import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
-import { type Extension, extensionSchema, slugOf } from "./extension";
+import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { missingHookPoints } from "./hook-points";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { screenProblems } from "./screens";
+import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
 
 /**
  * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
@@ -132,6 +133,17 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
   }
   if (definition.id !== extension.id) {
     problems.push(`extension.ts: its id ${definition.id} is not ${extension.id} of extension.json`);
+  }
+
+  // An older tool has none of these functions to give a project: it must not offer the extension.
+  const engine = toolEngine((extension as { engines?: Parameters<typeof toolEngine>[0] }).engines);
+  const short = Object.entries(files).find(
+    ([path, text]) => path.endsWith(".ts") && isShortWriting(text),
+  );
+  if (short && (engine === undefined || engineVersion(engine) < SHORT_WRITING_SINCE)) {
+    problems.push(
+      `extension.json: engines["neithly-studio"] has to be >=${SHORT_WRITING_SINCE} or later, the first version with the short functions ${short[0]} uses`,
+    );
   }
 
   const built = buildPlans(definition, files);

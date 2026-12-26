@@ -2,13 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { EnvironmentForm } from "#src/components/environment-form";
-import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment, missingPlace } from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, PageHeader, ProductionMark } from "#src/components/page-header";
+import { PageHeader, ProductionMark } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { WritersOnly } from "#src/components/writers-only";
-import type { EnvironmentPlace } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/settings/")({
   component: EnvironmentSettingsPage,
@@ -18,26 +16,11 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
 function EnvironmentSettingsPage() {
   const { t } = useTranslation(["environments", "common"]);
   const params = Route.useParams();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.environmentSettings") },
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.environmentSettings") }]);
+  const { project, environment, crumbs } = page;
 
   if (!project || !environment) {
-    const title = missing ? missingPlace(project) : t("common:words.environment");
-    return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} width="form" />
-      </>
-    );
+    return <EnvironmentUnread page={page} name={t("common:words.environment")} width="form" />;
   }
 
   return (

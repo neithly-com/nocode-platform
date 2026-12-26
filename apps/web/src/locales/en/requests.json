@@ -11,6 +11,7 @@
     "commits_other": "{{count, number}} commits go into {{target}}.",
     "confirm": "{{target}} is the branch of {{environment}}. To confirm, type the name of the environment: <b>{{environment}}</b>",
     "done": "{{source}} merged into {{target}}.",
+    "settle": "Settle the conflicts",
     "anyway": "Merge anyway"
   },
   "compare": {
@@ -50,6 +51,10 @@
     "unrelated": "The two branches have no commit in common: they cannot be merged."
   },
   "warnings": {
+    "marked_one": "{{branch}} still holds conflict marks in {{count, number}} file",
+    "marked_other": "{{branch}} still holds conflict marks in {{count, number}} files",
+    "markedWhy": "Merging would put them in {{target}}, whose code could no longer be read. Settle them on {{source}}, then merge.",
+    "markedList": "Files that still hold conflict marks",
     "checks": "The checks of {{branch}} failed",
     "checksAt": "The step failed: {{step}}. The merge brings this code into {{target}} all the same.",
     "checksAlone": "The merge brings this code into {{target}} all the same.",

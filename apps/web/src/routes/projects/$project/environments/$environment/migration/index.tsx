@@ -2,12 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment, missingPlace } from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { FixMigration } from "#src/components/migration-fix/fix-migration";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, PageHeader } from "#src/components/page-header";
-import type { EnvironmentPlace } from "#src/lib/links";
+import { PageHeader } from "#src/components/page-header";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/migration/")({
   // The branch whose migrations Dev would refuse: the one the person is merging.
@@ -20,24 +18,11 @@ function FixMigrationPage() {
   const { t } = useTranslation(["fixMigration", "common"]);
   const params = Route.useParams();
   const { branch } = Route.useSearch();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("heading") },
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("heading") }]);
+  const { project, environment, place, crumbs } = page;
   if (!project || !environment || !place || branch === "") {
-    const title = missing ? missingPlace(project) : t("heading");
     return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} error={t("loadFailed", { why: "" })} />
-      </>
+      <EnvironmentUnread page={page} name={t("heading")} error={t("loadFailed", { why: "" })} />
     );
   }
   return (

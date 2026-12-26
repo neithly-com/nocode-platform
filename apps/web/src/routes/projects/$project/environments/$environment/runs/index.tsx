@@ -13,14 +13,9 @@ import {
 import type { AdminCalls, EnvironmentHealth } from "#src/api/generated/api.schemas";
 import { RouteCalls, RunsParts } from "#src/components/calls/route-calls";
 import { OutageCard, useOutage } from "#src/components/environment-outage";
-import { usePlace } from "#src/components/environment-state";
-import {
-  Loading,
-  MissingEnvironment,
-  QueryState,
-  StaleNotice,
-  missingPlace,
-} from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
+import type { usePlace } from "#src/components/environment-state";
+import { Loading, QueryState, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { describesNoWorkflow, NoWorkflowState } from "#src/components/no-workflow-state";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
@@ -88,30 +83,17 @@ type Place = ReturnType<typeof usePlace>;
 function RunsPage() {
   const { t } = useTranslation(["runs", "common"]);
   const params = Route.useParams();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.runs") }]);
+  const { project, environment, place } = page;
 
   if (!project || !environment || !place) {
-    const ids: EnvironmentPlace = { ...params, projectId: "", environmentId: "" };
-    const crumbs = environmentCrumbs(
-      ids,
-      { project: project?.name, environment: environment?.name, missing },
-      { label: t("common:nav.runs") },
-    );
-    const title = missing ? missingPlace(project) : t("common:nav.runs");
     return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment
-          query={projects}
-          heading={title}
-          loading={t("loading")}
-          error={t("loadFailed")}
-        />
-      </>
+      <EnvironmentUnread
+        page={page}
+        name={t("common:nav.runs")}
+        loading={t("loading")}
+        error={t("loadFailed")}
+      />
     );
   }
 

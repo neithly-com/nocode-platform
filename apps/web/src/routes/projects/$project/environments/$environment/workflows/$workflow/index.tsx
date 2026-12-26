@@ -3,14 +3,12 @@ import { ListTree } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment, missingPlace } from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { LocalGated } from "#src/components/local-gated";
-import { PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
+import { HeaderAction, PageHeader } from "#src/components/page-header";
 import { WorkflowView } from "#src/components/workflow-view";
 import { WORKFLOW_TABS } from "#src/lib/address/tabs";
-import { type EnvironmentPlace, runsLink, workflowsLink } from "#src/lib/links";
+import { runsLink, workflowsLink } from "#src/lib/links";
 
 // In `$workflow/index.tsx`: a route file whose name starts with `$` reloads the page of a browser
 // test.
@@ -30,31 +28,15 @@ function WorkflowPage() {
   const params = Route.useParams();
   const { tab } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const ids: EnvironmentPlace = place ?? {
-    project: params.project,
-    environment: params.environment,
-    projectId: "",
-    environmentId: "",
-  };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
+  const page = useEnvironmentPage(params, (ids) => [
     { label: t("common:nav.workflows"), link: workflowsLink(ids) },
     { label: params.workflow },
-  );
+  ]);
+  const { project, environment, place, crumbs } = page;
 
   if (!project || !environment || !place) {
-    const title = missing ? missingPlace(project) : t("common:words.workflow");
     return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} error={t("loadFailed")} />
-      </>
+      <EnvironmentUnread page={page} name={t("common:words.workflow")} error={t("loadFailed")} />
     );
   }
 

@@ -424,9 +424,13 @@ export function readOf(node: SyntaxNode, source: Source): Read | undefined {
 /**
  * The fields of an object literal of plain `name: schema` properties, those of an object after it;
  * none when it holds a spread, a shorthand, a method or a computed key: the fields read would not
- * be all of them.
+ * be all of them. `schemaIn` finds the schema in a value that wraps it.
  */
-function fieldsOf(object: SyntaxNode | undefined, source: Source): SchemaField[] | undefined {
+export function fieldsOf(
+  object: SyntaxNode | undefined,
+  source: Source,
+  schemaIn: (value: SyntaxNode) => SyntaxNode = (value) => value,
+): SchemaField[] | undefined {
   if (object?.name !== "ObjectExpression") return undefined;
   const fields: SchemaField[] = [];
   for (const property of children(object)) {
@@ -440,12 +444,13 @@ function fieldsOf(object: SyntaxNode | undefined, source: Source): SchemaField[]
     ) {
       return undefined;
     }
-    const { fields: inner, ...read } = readOf(entry.value, source) ?? { type: "code" as const };
+    const value = schemaIn(entry.value);
+    const { fields: inner, ...read } = readOf(value, source) ?? { type: "code" as const };
     fields.push({
       name: entry.key,
       ...read,
-      code: source.of(entry.value),
-      at: source.at(entry.value),
+      code: source.of(value),
+      at: source.at(value),
     });
     // Its own fields, under the path of the list or the object it is: `items[]`.
     const path = `${entry.key}${read.array ? "[]" : ""}`;

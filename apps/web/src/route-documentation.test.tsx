@@ -108,6 +108,7 @@ it("adds a route to the controller, and takes one out", async () => {
   await page.getByRole("button", { name: "Créer" }).click();
   await pause(2500);
   expect(codeOf()).toContain('@Get("ping")');
+  await page.getByRole("tab", { name: "Réglages" }).click();
   await page.getByRole("button", { name: "Supprimer la route" }).click();
   await page.getByRole("button", { name: "Supprimer", exact: true }).click();
   await pause(2500);

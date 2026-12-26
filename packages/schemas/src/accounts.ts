@@ -315,6 +315,7 @@ export const apiKeySchema = z.object({
 export const apiKeysSchema = z.object({ apiKeys: z.array(apiKeySchema) });
 export type ApiKey = z.infer<typeof apiKeySchema>;
 export const apiKeyParams = z.object({ apiKeyId: z.uuid() });
+export type ApiKeyParams = z.output<typeof apiKeyParams>;
 
 export const newApiKeySchema = z.object({
   name: z
@@ -325,6 +326,7 @@ export const newApiKeySchema = z.object({
   /** The key only reads, whatever the role of the account. */
   readOnly: z.boolean().default(false),
 });
+export type NewApiKey = z.output<typeof newApiKeySchema>;
 
 /** A key just made: the only time its text is given. */
 export const createdApiKeySchema = apiKeySchema.extend({ key: z.string() });
