@@ -10,7 +10,9 @@ import { type Extension, extensionSchema } from "@repo/extensions/extension";
 import type { RuntimeFile } from "@repo/extensions/project-runtime";
 import { rawProjectFiles } from "@repo/generator/starter-raw";
 
+import { type Database, type DatabaseInput, startDatabase } from "#src/dev-database";
 import { definitionIn, ExtensionError, readExtension } from "#src/extension";
+import { cacheFolder } from "#src/postgres-binaries";
 
 /**
  * `neithly-studio extension dev` (ADR 0105): a test project made beside the extension, the extension
@@ -31,15 +33,22 @@ export interface DevAssets {
   sdkFiles: () => RuntimeFile[];
 }
 
-/** Runs a program and says whether it ended well: `pnpm install`, then the dev server. */
+/**
+ * Runs a program: whether it ended well and what it printed. `quiet` keeps the output for the
+ * caller; else it goes to the terminal as it comes.
+ */
 export type Command = (
   program: string,
   args: readonly string[],
   cwd: string,
   options?: { quiet?: boolean },
-) => Promise<boolean>;
+) => Promise<{ ok: boolean; output: string }>;
 
 export interface DevInput {
+  /** Where the binaries of Postgres are kept (an extension with tables runs on one): the machine's cache. */
+  cache?: string;
+  /** Starts the database of the test project; `startDatabase` unless a test gives its own. */
+  database?: (input: DatabaseInput) => Promise<Database>;
   folder: string;
   /** The folders of other extensions that this one requires, as `--with` gives them. */
   with: readonly string[];
@@ -258,11 +267,6 @@ export async function installInto(
       problems.push(`${loaded.extension.id}: no plan for these settings`);
       continue;
     }
-    if (plan.operations.some((operation) => operation.op === "table")) {
-      problems.push(
-        `${loaded.extension.id} has tables, and the test project has no database yet (#2061)`,
-      );
-    }
     inputs.push({
       extension: loaded.extension,
       plan,
@@ -287,12 +291,17 @@ export async function installInto(
 }
 
 /** The test project, made once: the starter of the tool with an API, installed and ready. */
-async function createProject(project: string, input: DevInput, title: string) {
+async function createProject(
+  project: string,
+  input: DevInput,
+  title: string,
+  pieces: readonly "database"[],
+) {
   const { path: base, cleanup } = await input.assets.base();
   try {
     const files = rawProjectFiles(
       title,
-      { pieces: [], apps: [{ id: APP, port: input.port }] },
+      { pieces, apps: [{ id: APP, port: input.port }] },
       { base },
     );
     for (const { path, content } of files) {
@@ -311,6 +320,14 @@ export interface Dev {
   /** Installs again from the folders, and says what happened. */
   refresh: () => Promise<boolean>;
   project: string;
+  /** Stops what the project runs on: its database, when it has one. */
+  stop: () => Promise<void>;
+}
+
+/** Whether the plan of an extension makes a table: then the project it runs in has a database. */
+function hasTables(loaded: Loaded, given: readonly string[]) {
+  const plan = planOf(loaded, given).plan;
+  return plan?.operations.some((operation) => operation.op === "table") ?? false;
 }
 
 /**
@@ -327,10 +344,25 @@ export async function startDev(input: DevInput): Promise<Dev | undefined> {
   await mkdir(join(folder, DEV_FOLDER), { recursive: true });
   // What the author must not commit: the project, with its packages.
   await writeFile(join(folder, DEV_FOLDER, ".gitignore"), "*\n");
+  // The database is a piece of the project: made with it, or not at all (the piece is not added later).
+  const withDatabase = [main, ...(await required(main, input.with))].some((loaded, index) =>
+    hasTables(loaded, index === 0 ? input.settings : []),
+  );
   if (first) {
     input.out(`Making the test project in ${project}\n`);
-    await createProject(project, input, `${main.extension.name} test`);
+    await createProject(
+      project,
+      input,
+      `${main.extension.name} test`,
+      withDatabase ? ["database"] : [],
+    );
+  } else if (withDatabase && !existsSync(join(project, "packages/db"))) {
+    throw new ExtensionError(
+      `The test project was made before this extension had tables: delete ${join(folder, DEV_FOLDER)} and run the command again`,
+    );
   }
+  let database: Database | undefined;
+  let pushed = false;
 
   const refresh = async () => {
     // Read again: what was saved since.
@@ -343,11 +375,46 @@ export async function startDev(input: DevInput): Promise<Dev | undefined> {
     const packages = result.changed.some((path) => NEEDS_INSTALL.test(path));
     if (packages || !installed) {
       input.out("pnpm install\n");
-      if (!(await input.command("pnpm", ["install", "--no-frozen-lockfile"], project))) {
+      if (!(await input.command("pnpm", ["install", "--no-frozen-lockfile"], project)).ok) {
         input.err("✗ pnpm install failed in the test project\n");
         return false;
       }
       installed = true;
+    }
+    if (withDatabase) {
+      database ??= await (input.database ?? startDatabase)({
+        root: join(folder, DEV_FOLDER),
+        project,
+        command: input.command,
+        say: input.out,
+        cache: input.cache ?? cacheFolder(),
+      });
+      // `push` takes the tables as the project declares them: nothing to migrate while it is written.
+      if (!pushed || result.changed.some((path) => path.startsWith("packages/db/"))) {
+        input.out("Updating the tables of the test project\n");
+        const pushing = await input.command(
+          "pnpm",
+          [
+            "--filter",
+            "@repo/db",
+            "exec",
+            "node",
+            "--env-file-if-exists=.env",
+            "node_modules/drizzle-kit/bin.cjs",
+            "push",
+            "--force",
+          ],
+          project,
+          { quiet: true },
+        );
+        if (!pushing.ok) {
+          input.err(
+            `✗ The tables could not be made: ${pushing.output.trim().split("\n").slice(-4).join(" | ")}\n`,
+          );
+          return false;
+        }
+        pushed = true;
+      }
     }
     input.out(
       result.changed.length === 0
@@ -358,12 +425,18 @@ export async function startDev(input: DevInput): Promise<Dev | undefined> {
   };
   if (!(await refresh())) return undefined;
   // Bootstrap writes the .env of the API: where it is missing, an earlier run failed before it.
-  const bootstrapped = existsSync(join(project, "apps/api/.env"));
-  if (!bootstrapped && !(await input.command("pnpm", ["bootstrap"], project))) {
+  const bootstrapped = withDatabase || existsSync(join(project, "apps/api/.env"));
+  if (!bootstrapped && !(await input.command("pnpm", ["bootstrap"], project)).ok) {
     input.err("✗ pnpm bootstrap failed in the test project\n");
     return undefined;
   }
-  return { refresh, project };
+  return {
+    refresh,
+    project,
+    stop: async () => {
+      await database?.stop();
+    },
+  };
 }
 
 /** How long a burst of saves is waited out before installing again. */
@@ -412,15 +485,22 @@ export async function runDev(input: DevInput): Promise<number> {
   for (const watcher of watchers) watcher.close();
   clearTimeout(timer);
   server.kill();
+  await dev.stop();
   return 0;
 }
 
-/** Runs a program in a folder, its output shown. */
+/** Runs a program in a folder, its output shown or kept. */
 export const spawnCommand: Command = (program, args, cwd, options) =>
   new Promise((resolve) => {
-    const child = spawn(program, [...args], { cwd, stdio: options?.quiet ? "ignore" : "inherit" });
-    child.once("error", () => resolve(false));
-    child.once("exit", (code) => resolve(code === 0));
+    const child = spawn(program, [...args], {
+      cwd,
+      stdio: options?.quiet ? ["ignore", "pipe", "pipe"] : "inherit",
+    });
+    let output = "";
+    child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stderr?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.once("error", (error) => resolve({ ok: false, output: error.message }));
+    child.once("exit", (code) => resolve({ ok: code === 0, output }));
   });
 
 /** Where a temporary copy of the base is made. */

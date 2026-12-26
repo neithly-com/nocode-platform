@@ -56,7 +56,7 @@ flowchart LR
   time, and the author could not open it to see what was written.
 - **Reading the registry for what is required**: needs the signed registry, the network and a
   choice of version; later (#2060).
-- **A database in the test project**: an extension with tables is refused for now (#2061).
+- **A database in the test project**: left out of this first version, made by 0106.
 
 ## Consequences
 

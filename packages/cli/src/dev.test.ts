@@ -23,7 +23,7 @@ function fakeInput(folder: string, extra: Partial<DevInput> = {}) {
   const err: string[] = [];
   const command: Command = async (program, args) => {
     commands.push(`${program} ${args.join(" ")}`);
-    return true;
+    return { ok: true, output: "" };
   };
   const input: DevInput = {
     folder,
@@ -124,7 +124,7 @@ describe("extension dev", () => {
 
   it("says a bootstrap that fails, and tries it again the next time", async () => {
     const folder = await extension();
-    const failing: Command = async (program, args) => args[0] !== "bootstrap";
+    const failing: Command = async (program, args) => ({ ok: args[0] !== "bootstrap", output: "" });
     const first = fakeInput(folder, { command: failing });
     expect(await startDev(first.input)).toBeUndefined();
     expect(first.err.join("")).toMatch(/pnpm bootstrap failed/);
@@ -133,11 +133,47 @@ describe("extension dev", () => {
     expect(second.commands).toContain("pnpm bootstrap");
   });
 
-  it("refuses an extension with tables, for now", async () => {
+  it("starts a database for an extension with tables, makes its tables, and stops it", async () => {
     const folder = await extension("sign-in");
-    const { input, err } = fakeInput(folder);
+    const started: string[] = [];
+    let stopped = 0;
+    const { input, commands, err } = fakeInput(folder, {
+      database: async ({ root }) => {
+        started.push(root);
+        return { port: 54329, url: () => "postgres://x", stop: async () => void (stopped += 1) };
+      },
+    });
+    const dev = await startDev(input);
+    expect(err).toEqual([]);
+    expect(started).toEqual([join(folder, DEV_FOLDER)]);
+    expect(commands.filter((line) => line.includes("drizzle-kit/bin.cjs push"))).toHaveLength(1);
+    // The project has the database piece, and bootstrap (which asks Docker for one) is left out.
+    expect(commands).not.toContain("pnpm bootstrap");
+    expect(await readFile(join(dev!.project, "packages/db/package.json"), "utf8")).toContain(
+      "drizzle",
+    );
+
+    // A save that changes no table does not make them again, nor start a second database.
+    commands.length = 0;
+    expect(await dev!.refresh()).toBe(true);
+    expect(commands.filter((line) => line.includes("push"))).toEqual([]);
+    expect(started).toHaveLength(1);
+    await dev!.stop();
+    expect(stopped).toBe(1);
+  });
+
+  it("says when the tables cannot be made", async () => {
+    const folder = await extension("sign-in");
+    const failing: Command = async (program, args) => ({
+      ok: !args.includes("push"),
+      output: "relation exists",
+    });
+    const { input, err } = fakeInput(folder, {
+      command: failing,
+      database: async () => ({ port: 1, url: () => "postgres://x", stop: async () => {} }),
+    });
     expect(await startDev(input)).toBeUndefined();
-    expect(err.join("")).toMatch(/has tables/);
+    expect(err.join("")).toMatch(/The tables could not be made: relation exists/);
   });
 
   it("takes the settings of a plan from --set, and refuses what is not one", () => {
