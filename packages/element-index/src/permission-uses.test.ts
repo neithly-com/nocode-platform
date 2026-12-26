@@ -122,4 +122,8 @@ describe("permission uses", () => {
     ).toHaveLength(3);
     expect(combine([]).permissionUses).toEqual([]);
   });
+
+  it("takes the answer of an older tool, which has no uses, as having none", () => {
+    expect(usesWithDrafts(undefined, [])).toEqual([]);
+  });
 });

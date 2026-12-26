@@ -335,10 +335,11 @@ export function combine(read: IndexedFile[]): ProjectIndex {
 
 /**
  * The permissions the code asks for, with the drafts over them: the files a draft changes or
- * deletes give way to what each draft says.
+ * deletes give way to what each draft says. The answer of a tool older than this field has none
+ * (the console and the desktop application may talk to one): no uses, not an error.
  */
 export function usesWithDrafts(
-  uses: readonly PermissionUse[],
+  uses: readonly PermissionUse[] = [],
   drafts: readonly IndexedFile[],
   deleted: readonly string[] = [],
 ): PermissionUse[] {
