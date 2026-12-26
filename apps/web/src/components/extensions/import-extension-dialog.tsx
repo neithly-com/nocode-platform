@@ -4,7 +4,7 @@ import { RadioGroup } from "@base-ui/react/radio-group";
 import { githubRepositorySchema } from "@repo/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Download, Package, PackagePlus } from "lucide-react";
-import { type FormEvent, Fragment, useId, useState } from "react";
+import { type FormEvent, Fragment, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { getReadExtensionSourcesQueryOptions, installExtension } from "#src/api/generated/api";
@@ -18,6 +18,7 @@ import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -37,6 +38,8 @@ export function ImportExtensionDialog({
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const id = useId();
+  const scroller = useRef<HTMLDivElement>(null);
+  const overflowing = useOverflowing(scroller);
   const changed = useExtensionsChanged();
   const [typed, setTyped] = useState("");
   // What « Lire » read: the repository, and the version chosen after (none: the latest).
@@ -151,7 +154,14 @@ export function ImportExtensionDialog({
       </form>
 
       {read !== undefined && (
-        <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1 pr-2" data-scroll="">
+        <div
+          ref={scroller}
+          className={cn(
+            "-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1",
+            overflowing && "pr-3",
+          )}
+          data-scroll=""
+        >
           {sources.isPending ? (
             <p role="status" className="text-sm text-muted-foreground">
               {t("importDialog.reading")}

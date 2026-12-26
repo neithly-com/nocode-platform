@@ -1357,6 +1357,13 @@ describe("adding a module to a project", () => {
     await expect.element(dialog.getByRole("button", { name: /Ajouter/ }).last()).toBeVisible();
     expect(scrolls()).toBe(false);
     expect(box()).toEqual(first);
+    // With no bar, the cards reach the same edges as the buttons under them.
+    const card = dialog.element().querySelector("details")!.getBoundingClientRect();
+    const button = dialog
+      .getByRole("button", { name: "Ajouter en brouillons" })
+      .element()
+      .getBoundingClientRect();
+    expect(Math.abs(card.right - button.right)).toBeLessThan(1);
   });
 
   it("is one window with no steps when a small extension has nothing else to ask", async () => {

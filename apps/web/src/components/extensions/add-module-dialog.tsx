@@ -12,7 +12,7 @@ import {
   Route,
   Table2,
 } from "lucide-react";
-import { type ReactNode, useDeferredValue, useId, useState } from "react";
+import { type ReactNode, useDeferredValue, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -63,6 +63,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { extensionLink, projectEditorLink } from "#src/lib/links";
+import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
@@ -368,6 +369,8 @@ function Choices({
   initialSettings: Settings;
 }) {
   const { t, i18n } = useTranslation(["extensions", "common"]);
+  const scroller = useRef<HTMLDivElement>(null);
+  const overflowing = useOverflowing(scroller);
   const [apps, setApps] = useState<string[]>(initialApps);
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [renames, setRenames] = useState<Renames>({});
@@ -487,7 +490,11 @@ function Choices({
         </div>
       )}
       <div
-        className="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1 pr-2"
+        ref={scroller}
+        className={cn(
+          "-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1",
+          overflowing && "pr-3",
+        )}
         data-scroll=""
       >
         {here === "where" && (
