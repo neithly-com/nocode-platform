@@ -2,7 +2,7 @@
 // a slot another extension fills, and a value written back as a draft of the branch.
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 
 import type { Project, Repository } from "#src/api/generated/api.schemas";
@@ -101,6 +101,36 @@ const screens = {
             roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
             personFrom: "person",
             scenarios: { document: "settings.json", path: "scenarios" },
+          },
+        ],
+      },
+    },
+    {
+      // A user or, where another extension brings groups, a group, with a switch (#1907).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "choose",
+        width: "wide",
+        title: { en: "Counting for", fr: "Compter pour" },
+        at: "ui.project-page@1",
+        rank: 75,
+        body: [
+          {
+            type: "simulate",
+            title: { en: "Simulate", fr: "Simuler" },
+            roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+            choose: {
+              person: {
+                label: { en: "User", fr: "Utilisateur" },
+                rows: { table: "app_people", label: "name", value: "id" },
+              },
+              group: {
+                when: { extension: "hello-teams" },
+                label: { en: "Group", fr: "Groupe" },
+                rows: { table: "app_teams", label: "name", value: "id" },
+              },
+            },
           },
         ],
       },
@@ -362,6 +392,37 @@ const screens = {
       extension: "hello",
       screen: {
         ui: 1,
+        id: "sections",
+        title: "Sections",
+        at: "ui.project-page@1",
+        rank: 84,
+        body: [
+          {
+            type: "section",
+            title: "Sign-in",
+            description: "How people prove who they are.",
+            tone: "warning",
+            children: [
+              {
+                type: "stack",
+                direction: "column",
+                columns: 2,
+                widths: [2, 1],
+                panel: false,
+                children: [
+                  { type: "text", text: "Wide side" },
+                  { type: "text", text: "Narrow side" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
         id: "tabs",
         title: "Tabs",
         at: "ui.project-page@1",
@@ -427,11 +488,15 @@ const screens = {
             columns: [
               {
                 type: "column",
+                // Said under the title of every role the column makes (#1904).
+                badge: "Role",
                 each: {
                   document: "rights.json",
                   path: "roles",
                   key: "id",
                   title: "name",
+                  // Said under the title of the default role only (#1904).
+                  badges: [{ keyAt: "defaultRole", text: "By default" }],
                   bypass: { when: "system", text: "Passes every rule", with: "adminBypass" },
                 },
                 extend: { at: "hello#matrix.row@1" },
@@ -466,6 +531,50 @@ const screens = {
               { type: "slot", at: "hello#matrix.column@1", mode: "multiple" },
             ],
             legend: [{ text: "Dotted: no rule." }],
+          },
+        ],
+      },
+    },
+    {
+      // Rows read from a document, each with a muted line under its name (#1908).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "named",
+        title: "Named",
+        at: "ui.project-page@1",
+        rank: 80,
+        body: [
+          {
+            type: "table",
+            rows: {
+              document: "rights.json",
+              path: "named",
+              key: "id",
+              title: "id",
+              subtitle: [{ path: "description" }, { path: "table", text: "table {value}" }],
+            },
+            columns: [
+              {
+                type: "column",
+                key: "manager",
+                title: "Manager",
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "named.{row}.{column}",
+                    label: "Granted",
+                    control: "choice",
+                    icon: "check",
+                    options: [
+                      { value: "none", label: "No rule", state: "none" },
+                      { value: "allow", label: "Allowed", tone: "success" },
+                    ],
+                  },
+                ],
+              },
+            ],
           },
         ],
       },
@@ -644,6 +753,9 @@ const worker = mockApi(
         );
         return HttpResponse.json({ rows: found, total: found.length });
       }
+      if (params.table === "app_teams") {
+        return HttpResponse.json({ rows: [{ id: "g1", name: "Team A" }], total: 1 });
+      }
       if (params.table === "app_user_roles" || params.table === "app_user_profiles") {
         // What a person has: their one role, their profiles. Asked for one column, by user.
         asked.push({ table: params.table as string, columns: query.get("columns"), filter });
@@ -668,7 +780,7 @@ const worker = mockApi(
     },
   ),
   http.post("*/projects/:projectId/extension-screens/simulate", async ({ request }) => {
-    const body = (await request.json()) as { profiles: string[] };
+    const body = (await request.json()) as { profiles: string[]; group?: string };
     simulated.push(body);
     return HttpResponse.json({
       rules: "running",
@@ -686,13 +798,16 @@ const worker = mockApi(
             from: { read: "role", update: "seller" },
             refused: ["delete"],
           }),
+          // Nobody chosen: the scope that narrows the delete says it, in a mark alone.
+          scopes: { delete: "own" },
           actions: { read: "yes", create: "no", update: "yes", delete: "depends" },
         },
         {
           table: "clients",
-          count: "depends",
-          visible: null,
-          total: null,
+          count: body.group ? "at-most" : "depends",
+          visible: body.group ? 25 : null,
+          total: 340,
+          scopes: { read: "group" },
           cost: { index: "used", ms: 0.4 },
           actions: { read: "depends", create: "no", update: "no", delete: "no" },
         },
@@ -736,6 +851,22 @@ describe("the screens of extensions", () => {
     // The group's title says it is an extension: no pill is repeated on each line.
     await expect.element(entry.getByText("Extension", { exact: true })).not.toBeInTheDocument();
     await page.screenshot({ path: "./.shots/extension-screen.png" });
+  });
+
+  it("keeps a screen shown and says the list is not rechecked once the signed list is past its date", async () => {
+    screens.stale = true;
+    onTestFinished(() => {
+      screens.stale = false;
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
+    await expect.element(screen.getByRole("heading", { name: "Réglages de Hello" })).toBeVisible();
+    await expect
+      .element(
+        screen.getByText(
+          "La liste des extensions officielles est périmée et n'a pas pu être revérifiée.",
+        ),
+      )
+      .toBeVisible();
   });
 
   it("writes a value as a draft of the branch, in the data of its own extension", async () => {
@@ -848,7 +979,7 @@ describe("the screens of extensions", () => {
     // A screen reader hears which row and column a button sets (#1727).
     const refused = screen.getByRole("button", { name: "clients, Manager, Delete: Refused" });
     await expect.element(refused).toBeVisible();
-    // Refused, the button still shows its action, struck through (#1728).
+    // Refused, the button still shows its action, in a muted red, without a bar over it (#1728).
     expect(refused.element().querySelector(".lucide-trash-2")).not.toBeNull();
     // A saved value whose extension is gone is still shown, and said.
     await expect
@@ -925,6 +1056,50 @@ describe("the screens of extensions", () => {
     const off = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
     await expect.element(off.getByText("Admin", { exact: true })).toBeVisible();
     expect(off.container.textContent).not.toContain("Passes every rule");
+  });
+
+  it("says a column and the default role, and the marks (#1904, #1906)", async () => {
+    document = JSON.stringify({
+      defaultRole: "user",
+      roles: [
+        { id: "user", name: "User" },
+        { id: "manager", name: "Manager" },
+      ],
+      rules: {},
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          truncated: false,
+          problems: [],
+          elements: [],
+        }),
+      ),
+    );
+    const matrix = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
+    await expect.element(matrix.getByText("Manager", { exact: true })).toBeVisible();
+    // The column's own badge is on every role, the default one says so on top.
+    expect(matrix.getByText("Role", { exact: true }).elements()).toHaveLength(2);
+    expect(matrix.getByText("By default", { exact: true }).elements()).toHaveLength(1);
+    // The marks of the scope are explained under the table, once each, by the label of their option.
+    await expect.element(matrix.getByText("Their group", { exact: true })).toBeVisible();
+    await expect.element(matrix.getByText("Their own rows", { exact: true })).toBeVisible();
+  });
+
+  it("says, under the name of a row, what it allows (#1908)", async () => {
+    document = JSON.stringify({
+      named: [{ id: "orders.cancel", description: "Cancel an order", table: "orders" }],
+    });
+    const named = await renderApp("/projects/boutique/screens/hello/named?branch=main");
+    // The title, then the muted line under it, in the name of the row.
+    await expect
+      .element(
+        named.getByRole("rowheader", { name: "orders.cancel Cancel an order · table orders" }),
+      )
+      .toBeVisible();
   });
 
   it("draws cards nested by their parent, moves one under another and keeps one apart", async () => {
@@ -1018,6 +1193,17 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
   });
 
+  it("draws a section with its title and description, and columns of different widths", async () => {
+    const screen = await renderApp("/projects/boutique/screens/hello/sections?branch=main");
+    const section = screen.getByRole("region", { name: "Sign-in" });
+    await expect.element(section.getByRole("heading", { name: "Sign-in" })).toBeVisible();
+    await expect.element(section.getByText("How people prove who they are.")).toBeVisible();
+    const wide = section.getByText("Wide side").element().getBoundingClientRect().width;
+    const narrow = section.getByText("Narrow side").element().getBoundingClientRect().width;
+    // `widths: [2, 1]`: the first column is about twice the second.
+    expect(wide / narrow).toBeGreaterThan(1.5);
+  });
+
   it("draws tabs, opens a dialog with a button and picks several among another list", async () => {
     document = JSON.stringify({
       tree: [
@@ -1058,12 +1244,20 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("Table des équipes")).toBeVisible();
   });
 
-  it("simulates a role on Dev, says which rules were counted and what depends on the person", async () => {
+  it("simulates a role on Dev, says which rules were counted and the scope that narrows a right (#1907)", async () => {
     document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
     const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
     await screen.getByRole("button", { name: "Lancer la simulation" }).click();
     await expect.element(screen.getByText("128 sur 412")).toBeVisible();
-    await expect.element(screen.getByText("Dépend de la personne").first()).toBeVisible();
+    // Nobody chosen: the mark of the scope and the total, never a sentence that says it depends.
+    await expect.element(screen.getByText("sur 340")).toBeVisible();
+    await expect
+      .element(screen.getByRole("img", { name: "Lire : Les lignes du groupe" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("img", { name: "Supprimer : Les siennes" }))
+      .toBeVisible();
+    expect(screen.container.textContent?.toLowerCase()).not.toContain("dépend");
     await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
     await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
     await expect.element(screen.getByText(/Base de Dev, lecture seule/)).toBeVisible();
@@ -1259,6 +1453,26 @@ describe("the screens of extensions", () => {
     await screen.getByRole("button", { name: "Lancer la simulation" }).click();
     await expect.poll(() => simulated.length).toBe(1);
     expect(simulated[0]).toMatchObject({ role: "manager", person: "u2" });
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
+  it("counts for a user or, where groups are brought, for a group chosen with a switch (#1907)", async () => {
+    document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
+    const screen = await renderApp("/projects/boutique/screens/hello/choose?branch=main");
+    await expect.element(screen.getByRole("combobox", { name: "Utilisateur" })).toBeVisible();
+    await screen.getByRole("button", { name: "Groupe" }).click();
+    const field = screen.getByRole("combobox", { name: "Groupe" });
+    await field.click();
+    await screen.getByRole("option", { name: "Team A" }).click();
+    await expect
+      .poll(() => new URL(window.location.href).searchParams.get("simulate-group"))
+      .toBe("g1");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.poll(() => simulated.length).toBe(1);
+    expect(simulated[0]).toMatchObject({ role: "manager", group: "g1" });
+    expect(simulated[0]).not.toHaveProperty("person");
+    // The rows of the group are the most their own rows could be.
+    await expect.element(screen.getByText("au plus 25 sur 340")).toBeVisible();
     window.history.replaceState(null, "", window.location.pathname);
   });
 

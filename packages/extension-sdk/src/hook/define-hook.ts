@@ -53,11 +53,15 @@ export type HookDefinition = {
     }
 );
 
-/** Who the simulation asks about: a role and some profiles of the rules, and, when known, one person. */
+/**
+ * Who the simulation asks about: a role and some profiles of the rules, and, when known, one
+ * person or one group (the rows of its members are counted).
+ */
 export type SimulationRequest = {
   role: string;
   profiles: string[];
   person?: string | undefined;
+  group?: string | undefined;
   signal: AbortSignal;
 };
 

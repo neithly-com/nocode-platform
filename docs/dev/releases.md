@@ -107,6 +107,17 @@ branch `task/release-changelog`, with the notes of every release that
   called ones ask for, even a job that is skipped: `scripts/workflow-permissions.test.ts` checks it,
   as no pull request runs `release.yml`.
 
+## The packages of npm
+
+`@neithly-com/sdk` (`packages/extension-sdk`) and `neithly-studio` (`packages/cli`) are what an author of an
+extension installs ([ADR 0098](../decisions/0098-packages-for-extension-authors.md)). Their `build`
+writes each in its `dist`, and the CI packs them, tries them outside of the repository
+(`node scripts/npm-packages.ts`) and keeps the two files with its run. **Nothing publishes them yet**: that waits for the
+account of the owner on npm ([#1942](https://github.com/neithly-com/neithly-studio/issues/1942)).
+
+Each has a version of its own, in its `package.json`: raise it in the pull request that changes what
+an author sees, with `VERSIONS` of `packages/cli/src/versions.ts` (a test compares them).
+
 ## The image
 
 The root `Dockerfile` makes one image that holds Caddy, the API, the execution server, PostgreSQL

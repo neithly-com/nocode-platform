@@ -1,6 +1,6 @@
 import type extension from "./extension";
 
-declare module "@neithly/sdk" {
+declare module "@neithly-com/sdk" {
   interface Register {
     extension: typeof extension;
   }

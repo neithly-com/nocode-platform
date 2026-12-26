@@ -862,6 +862,57 @@ describe("a new workflow", () => {
     );
   });
 
+  // The extension was just added: its files are drafts, and so is the list of the application.
+  it("starts on an event of an extension, by the constant the application has for it (ADR 0097)", async () => {
+    const added = (path: string, content: string) =>
+      drafts.set(path, { content, base: HEAD, baseSha: null });
+    added(
+      "packages/acme--stripe/src/payment-received.event.ts",
+      [
+        'import { event } from "@repo/extension-sdk";',
+        'import { z } from "zod";',
+        "",
+        'export default event("Payment received", { orderId: z.string() });',
+        "",
+      ].join("\n"),
+    );
+    added(
+      "apps/api/src/extensions.ts",
+      [
+        'import { engineEvent } from "@repo/extension-sdk/workflow";',
+        'import acmeStripe0 from "@repo/acme--stripe/src/payment-received.event";',
+        "",
+        'export const stripePaymentReceivedEvent = engineEvent("acme--stripe.payment-received", acmeStripe0);',
+        "",
+      ].join("\n"),
+    );
+    const screen = await renderApp(editor);
+    const tree = screen.getByRole("tree");
+    for (const name of ["api", "src", "orders"]) {
+      await tree.getByRole("treeitem", { name, exact: true }).click();
+    }
+    await newWorkflow(screen);
+    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Remercier le client");
+    await dialog.getByRole("button", { name: "Événement" }).click();
+    const event = dialog.getByRole("combobox", { name: "Événement" });
+    await expect.poll(() => optionsOf(event), SOON).toContain("acme--stripe.payment-received");
+    await pick(event, "acme--stripe.payment-received");
+
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .element(
+        screen.getByRole("heading", { level: 1, name: "remercier-le-client.workflow.ts" }),
+        SOON,
+      )
+      .toBeVisible();
+    const workflow = batches[0]![0]!.content;
+    expect(workflow).toContain('import { stripePaymentReceivedEvent } from "#src/extensions";');
+    expect(workflow).toContain(
+      'trigger: { type: "event", event: stripePaymentReceivedEvent.name },',
+    );
+  });
+
   it("creates nothing while a save of its module waits to be tried again: it would write over the new list once it lands", async () => {
     let down = true;
     worker.use(

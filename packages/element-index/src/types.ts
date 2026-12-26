@@ -739,6 +739,26 @@ export interface IndexedEvent {
   fields: string[];
   /** Its schema read field by field; none when it is not written as a `z.object({ … })`. */
   schema?: SchemaShape;
+  /**
+   * The package of the extension it comes from (ADR 0097): `acme--stripe`. It is then the default
+   * export of its file, and the code of an application names it by the constant it has there.
+   */
+  extension?: string;
+  /** The text its extension shows it by; the same in both languages when it gives one. */
+  label?: { en: string; fr: string };
+  /** The constant of each application for it, in its `src/extensions.ts`. */
+  constants?: { app: string; name: string }[];
+  /** Dropped by its extension, and still declared for the code that names it: nothing sends it. */
+  kept?: true;
+}
+
+/** The constant an application has for the event of an extension, as its `src/extensions.ts` says. */
+export interface EventConstant {
+  app: string;
+  /** `stripePaymentReceivedEvent`. */
+  constant: string;
+  /** `acme--stripe.payment-received`. */
+  event: string;
 }
 
 /** A column a read computes: its name, what it says over the columns, and its code. */
@@ -942,6 +962,8 @@ export interface IndexedFile {
   httpMethods?: HttpMethods[];
   /** What the `src/extensions.ts` of an application exports for the nodes; none in another file. */
   nodeFunctions?: NodeFunction[];
+  /** The constants it exports for the events of the extensions; none in another file. */
+  eventConstants?: EventConstant[];
   modules: IndexedModule[];
   /** The names this file imports, and where from. */
   imports: Record<string, string>;

@@ -110,6 +110,7 @@
       "built_in": "The tool already has this application type.",
       "id_taken": "An extension of this id comes from another repository.",
       "kind_taken": "An application type of this name comes from another extension.",
+      "registry_unavailable": "The registry of extensions could not be reached. Try again in a moment.",
       "tool_too_old": "This extension needs a newer version of the tool: update the tool first."
     },
     "compatible": "Install {{version}} instead, which this version of the tool accepts",
@@ -139,7 +140,12 @@
     "preview": "What it writes",
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
-    "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, as drafts on {{branch}}.",
+    "filesAdded_one": "{{count}} file added",
+    "filesAdded_other": "{{count}} files added",
+    "filesChanged_one": "{{count}} changed",
+    "filesChanged_other": "{{count}} changed",
+    "filesRemoved_one": "{{count}} removed",
+    "filesRemoved_other": "{{count}} removed",
     "hookAfter": "after {{names}}",
     "hookBefore": "before {{names}}",
     "hookPoints": {
@@ -147,7 +153,6 @@
       "nestjsModuleNote": "can change anything in the API",
       "apiRequest": "every request of the API"
     },
-    "allFiles": "See every file",
     "change": {
       "added": "+",
       "changed": "~",
@@ -165,8 +170,11 @@
     "sameVersion": "Version {{version}} is already on {{branch}}: this applies the settings chosen.",
     "conflicts_one": "You and the new version changed the same lines of {{count}} file: it is written with both, to settle in the editor before you merge the branch.",
     "conflicts_other": "You and the new version changed the same lines of {{count}} files: they are written with both, to settle in the editor before you merge the branch.",
-    "tablesHint": "Rename a table or a column if its name is taken or does not suit you. Only the name in the database changes: the code of the module keeps working.",
-    "tableName": "Name in the database",
+    "tablesHint": "Only the name in the database changes: the extension keeps working.",
+    "tableName": "Table name",
+    "columnKey": "Column",
+    "columnType": "Type",
+    "columnName": "Name in the database",
     "columns_one": "{{count}} column",
     "columns_other": "{{count}} columns",
     "setTitle": "Added together",
@@ -211,6 +219,7 @@
     "back": "Back",
     "next": "Continue",
     "brings": {
+      "files": "Files",
       "hooks": "Plugs into",
       "tables": "Tables",
       "routes": "Routes",
@@ -358,6 +367,11 @@
       "checks": "Checked"
     }
   },
+  "community": {
+    "title": "Community extension, written by {{author}}",
+    "body": "Its code runs in your application: it can read all your data and your secret variables, and send them elsewhere. Add it only if you trust {{author}}.",
+    "read": "Read its code"
+  },
   "maintenance": {
     "chip": "Unmaintained",
     "hide": "Hide unmaintained extensions",
@@ -468,6 +482,12 @@
     "typedCallsCut": "Some calls of runExtensionNode may keep that form: the search of the project was cut short.",
     "stepStillCalls": "{{path}}, step {{step}}, still calls {{call}}: it fails without the extension.",
     "stillCalls": "{{path}} still calls {{call}}: it fails without the extension.",
+    "noEngine": "apps/{{folder}} has no workflow engine, which carries the events of {{id}}. Add the workflows to it, or update the code of the tool, first.",
+    "eventField": "{{name}} {{version}} changes {{field}} in the event {{event}}. A workflow under way may still read it as it was, so this version cannot replace the one of the project.",
+    "eventContent": "{{name}} {{version}} changes what the event {{event}} carries. A workflow under way may still read it as it was, so this version cannot replace the one of the project.",
+    "eventKept": "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}. It stays declared, but starts nothing any more.",
+    "eventMaybeKept": "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use. It stays declared, but starts nothing any more.",
+    "stillUses": "{{path}} still uses the event {{event}}: it fails without the extension.",
     "callsCut": "Some calls may not be listed: the search of the project was cut short.",
     "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",
     "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",

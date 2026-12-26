@@ -601,6 +601,78 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("asks a badge of a column to follow a flag or the key of the default, not both nor none (#1904)", () => {
+    const column = (badge: unknown) => ({
+      type: "table",
+      rows: { tool: "tables" },
+      columns: [
+        {
+          type: "column",
+          each: { document: "p.json", path: "roles", key: "id", title: "name", badges: [badge] },
+          cells: [{ type: "field", document: "p.json", path: "x", label: "X", control: "toggle" }],
+        },
+      ],
+    });
+    const problems = (badge: unknown) =>
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [column(badge)] }) })
+        .problems;
+    expect(problems({ keyAt: "defaultRole", text: "Default" })).toEqual([]);
+    expect(problems({ when: "system", text: "System" })).toEqual([]);
+    expect(problems({ text: "Neither" }).length).toBeGreaterThan(0);
+    expect(problems({ when: "system", keyAt: "defaultRole", text: "Both" }).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("lets the rows of a document say a subtitle from some of their paths (#1908)", () => {
+    const table = (subtitle: unknown) => ({
+      type: "table",
+      rows: { document: "p.json", path: "items", key: "id", title: "id", subtitle },
+      columns: [
+        {
+          type: "column",
+          key: "c",
+          cells: [{ type: "field", document: "p.json", path: "x", label: "X", control: "toggle" }],
+        },
+      ],
+    });
+    const problems = (subtitle: unknown) =>
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [table(subtitle)] }) })
+        .problems;
+    expect(problems([{ path: "description" }, { path: "table", text: "table {value}" }])).toEqual(
+      [],
+    );
+    expect(problems([]).length).toBeGreaterThan(0);
+    expect(problems([{ path: "" }]).length).toBeGreaterThan(0);
+  });
+
+  it("lets a simulation choose a user, and a group where an extension brings groups (#1907)", () => {
+    const rows = { table: "auth_users", label: "name" };
+    const simulate = (choose: unknown) => ({
+      type: "simulate",
+      title: "Simulation",
+      roles: { document: "p.json", path: "roles", key: "id", title: "name" },
+      choose,
+    });
+    const problems = (choose: unknown) =>
+      readScreens({
+        "a.screen.json": JSON.stringify({ ...valid, body: [simulate(choose)] }),
+      }).problems;
+    expect(problems({ person: { label: "User", rows } })).toEqual([]);
+    expect(
+      problems({
+        person: { label: "User", rows },
+        group: {
+          when: { extension: "neithly-com--scope" },
+          label: "Group",
+          rows: { table: "groups", label: "name" },
+        },
+      }),
+    ).toEqual([]);
+    // A user is always there: a group alone is not a choice.
+    expect(problems({ group: { label: "Group", rows } }).length).toBeGreaterThan(0);
+  });
+
   it("refuses a confirm that runs something else than the tool's own actions", () => {
     const bad = {
       type: "dialog",
@@ -752,5 +824,71 @@ describe("a simulation of one person", () => {
       expect(screens).toEqual([]);
       expect(problems).toHaveLength(1);
     }
+  });
+});
+
+describe("a section and columns of different widths", () => {
+  const body = [
+    {
+      type: "section",
+      title: "Sign-in",
+      description: "How people prove who they are.",
+      tone: "danger",
+      children: [
+        {
+          type: "stack",
+          columns: 2,
+          widths: [2, 1],
+          children: [
+            { type: "text", text: "A" },
+            { type: "text", text: "B" },
+          ],
+        },
+      ],
+    },
+  ];
+
+  it("reads the title, the description and the tone, and the widths of the columns", () => {
+    const { screens, problems } = readScreens({
+      "p.screen.json": JSON.stringify({ ...valid, body }),
+    });
+    expect(problems).toEqual([]);
+    expect(screens[0]?.body[0]).toMatchObject({ type: "section", tone: "danger" });
+  });
+
+  it("defaults the tone to neutral, and refuses a width outside 1 to 12", () => {
+    const plain = readScreens({
+      "p.screen.json": JSON.stringify({
+        ...valid,
+        body: [{ type: "section", title: "A", children: [] }],
+      }),
+    });
+    expect(plain.screens[0]?.body[0]).toMatchObject({ tone: "neutral" });
+    const bad = readScreens({
+      "p.screen.json": JSON.stringify({
+        ...valid,
+        body: [{ type: "stack", columns: 2, widths: [0, 1], children: [] }],
+      }),
+    });
+    expect(bad.problems).toHaveLength(1);
+    const short = readScreens({
+      "p.screen.json": JSON.stringify({
+        ...valid,
+        body: [{ type: "stack", columns: 3, widths: [2, 1], children: [] }],
+      }),
+    });
+    expect(short.problems.map((one) => one.message).join()).toContain("one share for each column");
+  });
+
+  it("asks for the texts of a section by key, like any other", () => {
+    const keyed = [
+      { type: "section", title: { key: "a" }, description: { key: "b" }, children: [] },
+    ];
+    const said = screenProblems({
+      "p.screen.json": JSON.stringify({ ...valid, title: "T", body: keyed }),
+      "locales/en.json": JSON.stringify({}),
+    }).join("\n");
+    expect(said).toContain('"a"');
+    expect(said).toContain('"b"');
   });
 });

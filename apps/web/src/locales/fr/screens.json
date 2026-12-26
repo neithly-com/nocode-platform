@@ -62,7 +62,6 @@
     "drafts_other": "{{count}} fichiers de cette extension modifiés dans la branche ne sont pas encore déployés et ne sont pas comptés.",
     "tooLong": "Dev a mis trop de temps à compter : rien n'est affiché. Essayez un rôle avec moins de lignes, ou plus tard.",
     "table": "Table",
-    "dependsOnPerson": "Dépend de la personne",
     "rowTooLong": "Trop long à compter",
     "actions": {
       "read": "Lire",
@@ -73,7 +72,7 @@
     "answers": {
       "yes": "{{action}} : oui",
       "no": "{{action}} : non",
-      "depends": "{{action}} : dépend de la personne"
+      "depends": "{{action}} : pas tranché par le rôle et les profils"
     },
     "who": "Qui ?",
     "devData": "Base de Dev, lecture seule.",
@@ -83,7 +82,7 @@
     "verdict": {
       "yes": "oui",
       "no": "non",
-      "depends": "dépend"
+      "depends": "–"
     },
     "cost": {
       "title": "Coût",
@@ -102,7 +101,20 @@
     "reading": "Lecture du rôle et des profils de la personne…",
     "readFailed": "Le rôle et les profils de cette personne n'ont pas pu être lus.",
     "noRole": "Cette personne n'a aucun rôle.",
-    "ofPerson": "Le rôle et les profils sont ceux de la personne choisie au-dessus."
+    "ofPerson": "Le rôle et les profils sont ceux de la personne choisie au-dessus.",
+    "atMost": "au plus {{visible}} sur {{total}}",
+    "ofTotal": "sur {{total}}",
+    "scope": {
+      "group": "Les lignes du groupe",
+      "own": "Les siennes"
+    },
+    "scoped": "{{action}} : {{scope}}",
+    "by": {
+      "label": "Compter pour",
+      "person": "Utilisateur",
+      "group": "Groupe"
+    },
+    "total": "{{total}}"
   },
   "picker": {
     "placeholder": "Choisir…",

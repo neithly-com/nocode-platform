@@ -54,6 +54,20 @@ describe("the simulation of an extension", () => {
     );
   });
 
+  it("gives the group to the app of Dev when one is chosen, and the scope of an action back", async () => {
+    const told = { ...row, count: "at-most", scopes: { read: "own", update: "group" } } as const;
+    const { subject, simulate } = service({ answer: { rows: [told] } });
+    expect(await subject.simulate("p", { ...body, group: "team-1" })).toMatchObject({
+      rows: [{ count: "at-most", scopes: { read: "own", update: "group" } }],
+    });
+    expect(simulate).toHaveBeenCalledWith(
+      expect.anything(),
+      "perm",
+      { role: "manager", profiles: ["seller"], group: "team-1" },
+      expect.anything(),
+    );
+  });
+
   it("refuses an extension that is not drawn, or whose screens hold no simulation", async () => {
     await expect(service({ screens: [] }).subject.simulate("p", body)).rejects.toMatchObject({
       response: expect.anything(),

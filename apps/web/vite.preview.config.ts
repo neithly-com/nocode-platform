@@ -24,6 +24,8 @@ export default defineConfig({
   publicDir: false,
   resolve: { alias: [{ find: /^#src\//, replacement: "/src/" }] },
   build: {
+    // The licences of the bundled libraries ask to go with their code: the command carries them.
+    license: { fileName: "licenses.md" },
     outDir: "dist-preview",
     emptyOutDir: true,
     rollupOptions: { input: "preview.html" },

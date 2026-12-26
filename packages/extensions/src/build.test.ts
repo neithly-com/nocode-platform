@@ -78,10 +78,13 @@ describe("building the plans of a module", () => {
     );
   });
 
-  it("leaves the types of the author's editor in their folder", () => {
+  it("leaves what the author's folder has for itself in it: its types, its lockfile, its tests' settings", () => {
     const built = buildPlans(definition, {
       ...BASIC_AUTH,
-      "neithly.d.ts": "declare module '@neithly/sdk' {}\n",
+      "package-lock.json": "{}\n",
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+      "vitest.config.ts": "export default {};\n",
+      "neithly.d.ts": "declare module '@neithly-com/sdk' {}\n",
     });
     expect(built.plans).toEqual(buildPlans(definition, BASIC_AUTH).plans);
   });
@@ -204,6 +207,33 @@ describe("building the plans of a module", () => {
       "src/basic.provider.ts: its kind and its name are not written as strings",
       "src/shout.node.ts: its category is not written as a string",
       "src/hello.route.ts: its method and its path are not written as strings",
+    ]);
+  });
+});
+
+describe("the events of an extension", () => {
+  const built = (text: string) => buildPlans({ id: "acme/stripe" }, { "src/paid.event.ts": text });
+  const PAID = `import { event } from "@neithly-com/sdk";
+import { z } from "zod";
+export default event("Payment received", { label: z.string() });
+`;
+
+  it("are in the plan with the text shown", () => {
+    const { plans, problems } = built(PAID);
+    expect(problems).toEqual([]);
+    expect(plans[0]!.plan.operations).toContainEqual({
+      op: "event",
+      file: "src/paid.event.ts",
+      label: "Payment received",
+    });
+  });
+
+  it("are said when they cannot be read, or lean on another file", () => {
+    expect(built(PAID.replace('"Payment received"', "TITLE")).problems).toEqual([
+      expect.stringMatching(/^src\/paid\.event\.ts: no export default event/),
+    ]);
+    expect(built(`import { money } from "./money";\n${PAID}`).problems).toEqual([
+      expect.stringMatching(/^src\/paid\.event\.ts: it imports \.\/money/),
     ]);
   });
 });

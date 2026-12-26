@@ -28,8 +28,15 @@ const LOOSE = "apps/api/src/orders/events/loose.event.ts";
 const CHECKOUT = "apps/api/src/orders/workflows/checkout.workflow.ts";
 /** An event whose fields have documentation: as a text, as code, in `.meta`. */
 const DOCUMENTED = "apps/api/src/orders/events/order-shipped.event.ts";
+/** An event of an extension: another writing, which the form does not know (ADR 0097). */
+const OF_EXTENSION = "packages/acme--stripe/src/payment-received.event.ts";
 
 const files: Record<string, string> = {
+  [OF_EXTENSION]: `import { event } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default event("Payment received", { orderId: z.string() });
+`,
   [ORDER_PAID]: `import { defineEvent } from "@repo/workflow";
 import { z } from "zod";
 
@@ -831,6 +838,14 @@ describe("the form of an event", () => {
     await expect
       .poll(() => document.querySelector(".cm-activeLine")?.textContent, SOON)
       .toContain("order_id: z.uuid(),");
+  });
+
+  it("shows the code of an event of an extension, with no form", async () => {
+    const screen = await renderApp(`${editor}?path=${encodeURIComponent(OF_EXTENSION)}`);
+    await expect
+      .poll(() => document.querySelector(".cm-content")?.textContent, SOON)
+      .toContain('event("Payment received"');
+    expect(screen.getByRole("group", { name: "Vue de l'événement" }).query()).toBeNull();
   });
 
   it("says a schema it cannot read field by field, and links nothing to a name it does not read", async () => {

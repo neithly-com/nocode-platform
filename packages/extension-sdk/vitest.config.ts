@@ -8,8 +8,8 @@ const sdk = (path: string) => join(import.meta.dirname, "src", path);
 export default defineConfig({
   resolve: {
     alias: [
-      { find: "@neithly/sdk/table", replacement: sdk("table/index.ts") },
-      { find: /^@neithly\/sdk$/, replacement: sdk("index.ts") },
+      { find: "@neithly-com/sdk/table", replacement: sdk("table/index.ts") },
+      { find: /^@neithly-com\/sdk$/, replacement: sdk("index.ts") },
     ],
   },
   test: { include: ["src/**/*.test.ts"] },

@@ -15,6 +15,12 @@ export const registryBody = z.object({
   extensions: z.record(
     z.string(),
     z.object({
+      /**
+       * Where the extension is, and the number GitHub gives that repository: the tool compares both
+       * with the repository it reads. Optional, so a list made before them still checks out.
+       */
+      repository: z.string().optional(),
+      repositoryId: z.int().positive().optional(),
       /** Per version: the hash of the archive and of each screen file. */
       versions: z.record(
         z.string(),

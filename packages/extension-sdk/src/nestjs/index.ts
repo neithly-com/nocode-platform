@@ -29,7 +29,8 @@ export { EXTENSION_ROUTE, type ExtensionRouteInfo } from "./project-rules";
  *
  * Their routes are mounted on the HTTP adapter of the app before its own "not found", whatever the
  * platform under it; `services` lends them providers of the app by their token. The modules of
- * their hooks at `nestjs.imports@1` (ADR 0076) are imported with it.
+ * their hooks at `nestjs.imports@1` (ADR 0076) are imported with it, as what declares their events to
+ * the engine (ADR 0097).
  */
 
 /**
@@ -70,17 +71,17 @@ const pathsOf = (controller: object) =>
  * answer there (`/:tenant/v1/orders`, to `/admin/v1/orders`) would then run with no hook: it answers
  * a 404, as if it were not there.
  */
-const adminOnly: CanActivate = {
+const adminOnly = (routes: ExtensionRoutes): CanActivate => ({
   canActivate(context: ExecutionContext) {
     if (context.getType() !== "http") return true;
     const { method, path } = requestOf(context.switchToHttp().getRequest<Request>());
     const served = pathsOf(context.getClass()).some((each) =>
       isAdminPath(`/${(each ?? "").replace(/^\//, "")}`),
     );
-    if (isAdminPath(path) && !served) throw new NotFoundException(`Cannot ${method} ${path}`);
+    if (routes.isAdmin(path) && !served) throw new NotFoundException(`Cannot ${method} ${path}`);
     return true;
   },
-};
+});
 
 /** The services of the app, looked up when they are read: the object stands for them before they exist. */
 function lazyServices(routes: ExtensionRoutes): Record<string, unknown> {
@@ -114,10 +115,13 @@ export class ExtensionsModule {
       global: true,
       imports: [
         ...hooksAt(extensions, "nestjs.imports@1").map(({ hook }) => hook.module),
+        ...extensions.flatMap((extension) => extension.modules ?? []),
         ...(hooked ? [RequestHooksModule] : []),
       ],
       providers: [
-        ...(hooked ? [{ provide: APP_GUARD, useValue: adminOnly }] : []),
+        ...(hooked
+          ? [{ provide: APP_GUARD, inject: [EXTENSION_USERS], useFactory: adminOnly }]
+          : []),
         {
           provide: EXTENSION_SERVICES,
           inject: [EXTENSION_USERS],

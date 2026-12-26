@@ -66,6 +66,34 @@ describe("the simulation of an extension", () => {
     );
   });
 
+  it("gives the group to the simulator, and keeps an at-most count with the scope of each action", async () => {
+    const registry = new SimulationRegistry();
+    let seen: unknown;
+    const told = {
+      ...row,
+      count: "at-most",
+      scopes: { read: "own", update: "group" },
+    };
+    registry.register("x", async (input) => {
+      seen = input;
+      return { rows: [told] };
+    });
+    const controller = new SimulationController(registry);
+    const answer = await controller.adminSimulate(
+      { extension: "x" },
+      { role: "user", profiles: [], group: "team-1" },
+    );
+    expect(seen).toMatchObject({ role: "user", group: "team-1" });
+    expect(answer.rows[0]).toMatchObject({
+      count: "at-most",
+      scopes: { read: "own", update: "group" },
+    });
+    // A scope is one of the two that narrow: anything else is cut.
+    expect(
+      simulationResult.safeParse({ rows: [{ ...row, scopes: { read: "all" } }] }).success,
+    ).toBe(false);
+  });
+
   it("refuses an extension with no simulator, and a second one for the same extension", async () => {
     const registry = new SimulationRegistry();
     const controller = new SimulationController(registry);

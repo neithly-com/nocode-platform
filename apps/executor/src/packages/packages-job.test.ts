@@ -161,7 +161,7 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
   }
 
   type Draft = { path: string; content: string };
-  type Preview = { files: Draft[]; installed: boolean };
+  type Preview = { files: Draft[]; installed: boolean; restored: boolean };
 
   /** What the change writes, over the drafts given: nothing is committed. */
   async function change(id: string, body: Record<string, unknown>, drafts: Draft[] = []) {
@@ -234,6 +234,39 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
     const removed = await change(id, { action: "remove", name: "gripe" }, added.files);
     expect(textOf(removed, "pnpm-lock.yaml")).not.toContain("gripe@");
     expect(textOf(removed, "pnpm-workspace.yaml") ?? "").not.toContain("gripe");
+  });
+
+  it("says a package added then removed before any commit leaves the files as the branch holds them (#2036)", async () => {
+    const id = await project();
+    const added = await change(id, { action: "add", name: "marque" });
+    // An addition changes the files: there is something to commit.
+    expect(added.restored).toBe(false);
+
+    const removed = await change(id, { action: "remove", name: "marque" }, added.files);
+    expect(removed.restored).toBe(true);
+    // Each file is back to the branch's text.
+    expect(JSON.parse(textOf(removed, "apps/livraison/package.json")!).dependencies ?? {}).toEqual(
+      {},
+    );
+  });
+
+  it("keeps the drafts when a script was edited by hand among them, even if the packages came back (#2036)", async () => {
+    const id = await project();
+    const added = await change(id, { action: "add", name: "marque" });
+    // The person edits the manifest's scripts in the editor: the draft holds both changes.
+    const manifest = JSON.parse(textOf(added, "apps/livraison/package.json")!);
+    manifest.scripts = { build: "tsc" };
+    const edited = added.files.map((file) =>
+      file.path === "apps/livraison/package.json"
+        ? { path: file.path, content: JSON.stringify(manifest, null, 2) + "\n" }
+        : file,
+    );
+
+    const removed = await change(id, { action: "remove", name: "marque" }, edited);
+    expect(removed.restored).toBe(false);
+    expect(JSON.parse(textOf(removed, "apps/livraison/package.json")!).scripts).toEqual({
+      build: "tsc",
+    });
   });
 
   it("works the lockfile out again over the drafts left when the second change is given up", async () => {

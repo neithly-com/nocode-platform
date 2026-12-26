@@ -1,6 +1,6 @@
 # Extension SDK
 
-What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
+What an extension is written with: `@neithly-com/sdk`, under the MIT license (`@repo/extension-sdk` is the same, by the name it has in a project). `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
 
 ## Contributions
 
@@ -52,22 +52,23 @@ The same extension, in functions that say their name first and give the editor t
 
 > An extension that uses them needs `"engines": { "neithly-studio": ">=2026.12.26" }` in `extension.json`: an older Neithly Studio has none of them.
 
-| Function                                          | Import from                 | Same as                                                                             |
-| ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                       |
-| `node(name, options, handler)`                    | `@repo/extension-sdk`       | `defineNode`                                                                        |
-| `signIn(name, handler)`                           | `@repo/extension-sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
-| `hook.beforeRequest`, `.personCreated`            | `@repo/extension-sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
-| `hook.nestModule(module)`                         | `@repo/extension-sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
-| `check(name, handler)`                            | `@repo/extension-sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
-| `field(name, schema)`                             | `@repo/extension-sdk`       | A field of a node, and its name                                                     |
-| `table(name, columns)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                       |
-| `secret(column)`                                  | `@repo/extension-sdk/table` | `privateColumn`                                                                     |
-| `toggle(name)`, `choice(name, [...])`             | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                 |
-| `text(name)`, `number(name)`, `generated(name)`   | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
+| Function                                          | Import from              | Same as                                                                             |
+| ------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@neithly-com/sdk`       | `defineRoute`                                                                       |
+| `node(name, options, handler)`                    | `@neithly-com/sdk`       | `defineNode`                                                                        |
+| `signIn(name, handler)`                           | `@neithly-com/sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
+| `hook.beforeRequest`, `.personCreated`            | `@neithly-com/sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
+| `hook.nestModule(module)`                         | `@neithly-com/sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
+| `check(name, handler)`                            | `@neithly-com/sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
+| `field(name, schema)`                             | `@neithly-com/sdk`       | A field of a node, and its name                                                     |
+| `table(name, columns)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                       |
+| `secret(column)`                                  | `@neithly-com/sdk/table` | `privateColumn`                                                                     |
+| `event(name, content)`                            | `@neithly-com/sdk`       | An event, in a `*.event.ts` file: see below                                         |
+| `toggle(name)`, `choice(name, [...])`             | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                 |
+| `text(name)`, `number(name)`, `generated(name)`   | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
 
 ```ts
-import { error, route } from "@repo/extension-sdk";
+import { error, route } from "@neithly-com/sdk";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -84,24 +85,71 @@ export default route.get(
 );
 ```
 
-- The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`.
+- The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`. Both are given `emit`.
 - `throw error(status, message, { code })` answers `{ statusCode, error, message, code }`, the form of the errors of the project plus a `code` that stays when the message changes. Without `code`, it is that of the status: `not_found`. The refusals of the tool have one too: `invalid_input` (400, with `issues`), `sign_in_required`, `api_key_required` (401), `role_required` (403), `too_many_requests` (429).
 - The routes of an extension follow the project: under its global prefix (`/api/orders` where the project serves everything under `/api`), behind the guards and the interceptors it gave to all its routes, and listed at their real address in the document of the API. A guard of the project reads who a route lets in on its handler: `Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler())` (from `@repo/extension-sdk/nestjs`) gives `{ extension, method, path, access }`. A guard or an interceptor scoped to the request (`Scope.REQUEST`) stops the application from starting when an extension has routes. The pipes and the filters of the project do not apply to them.
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
+- An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
 - A node without `category` is listed under the name of the extension.
 - `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.
 - A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 
+## Events
+
+An extension sends events, and the workflows of the project start on them or wait for them.
+
+```ts
+// src/payment-received.event.ts
+import { event } from "@neithly-com/sdk";
+import { z } from "zod";
+
+export default event("Payment received", { orderId: z.string(), amount: z.number() });
+```
+
+```ts
+// src/webhook.route.ts
+import { route } from "@neithly-com/sdk";
+import { z } from "zod";
+
+import paymentReceived from "./payment-received.event";
+
+export default route.post(
+  "/webhook",
+  { access: "public", body: { orderId: z.string(), amount: z.number() } },
+  async ({ body, emit }) => {
+    await emit(paymentReceived, body);
+    return { received: true };
+  },
+);
+```
+
+> It needs `"engines": { "neithly-studio": ">=2026.12.27" }`, and lists its events in `permissions.events`: `["payment-received"]`.
+
+- The event is named by its file: `acme--stripe.payment-received` in the project. Its text can change at any time.
+- The file says the whole content of the event, and imports no other file of the extension, nor a package of the project. It is 50 KB at most.
+- `emit` returns once the event is recorded, and throws when it could not be: send it last, so that the caller tries again. Each call starts the workflows once more.
+- In a step of a workflow, the event of a node is recorded with that step.
+- Its content is kept in the database of the project: send an id rather than a whole record.
+- An event never changes in a way that breaks the workflows on it. An optional field may be added. A field removed, renamed, of another type or newly required is a new event, in a new file: the update is refused otherwise.
+- An event the new version no longer sends stays in the project, in the `kept/` folder of the package, as long as a file of the application uses it.
+- The application needs the workflow engine: the install says so when it has none.
+
+The code of the project imports it from the list of its extensions:
+
+```ts
+import { stripePaymentReceivedEvent } from "#src/extensions";
+```
+
 ## Providers, services and the person who calls
 
 `signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
 
 ```ts
-import { signIn } from "@repo/extension-sdk";
+import { signIn } from "@neithly-com/sdk";
 
 export default signIn("Email and password", async ({ request, settings, db }) => {
   // The user as { id, roles? }, or null when the request is not for this sign-in.
@@ -135,7 +183,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 
 ## Testing
 
-| Function, in `@repo/extension-sdk/testing` | Calls                               |
+| Function, in `@neithly-com/sdk/testing`    | Calls                               |
 | ------------------------------------------ | ----------------------------------- |
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |

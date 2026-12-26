@@ -58,7 +58,7 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 ![La fenêtre qui ajoute un module à un projet](../images/fr/extensions-add-module.webp)
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
-2. La fenêtre avance par étapes, chacune seulement quand elle a quelque chose à demander. **Où l'ajouter** : choisissez la branche (une branche protégée est grisée : elle ne reçoit ni module, ni mise à jour, ni réglage) et les applications. **Réglages**, quand le module en a. **Tables**, quand le module en apporte : renommez ses tables et colonnes ici ; seuls les noms dans la base changent, et une mise à jour garde les vôtres. **Ce qu'elle apporte** : ce que le module écrirait, par sorte (ce qu'il touche, tables, routes, variables, paquets), chaque sorte repliée par un chevron quand la liste est longue.
+2. La fenêtre avance par étapes, chacune seulement quand elle a quelque chose à demander. **Où l'ajouter** : un avertissement vient d'abord pour une extension qui n'est pas officielle (son code tourne dans votre application, avec vos données et vos secrets : ajoutez-la seulement si vous faites confiance à son auteur, et lisez son code par le lien). Ensuite, choisissez la branche (une branche protégée est grisée : elle ne reçoit ni module, ni mise à jour, ni réglage) et les applications. **Réglages**, quand le module en a. **Tables**, quand le module en apporte : nommez la table et donnez à chaque colonne le nom qu'elle aura dans la base, avec son genre à côté (avec plusieurs tables, chacune est une section repliée par un chevron, la première ouverte) ; seuls les noms dans la base changent, donc l'extension continue de fonctionner, et une mise à jour garde les vôtres. **Ce qu'elle apporte** : ce que le module écrirait, par sorte (ce qu'il touche, tables, routes, variables, paquets), chaque sorte repliée par un chevron quand la liste est longue.
 3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement. Si un fichier qu'il écrit a été enregistré entre-temps, depuis un autre onglet par exemple, rien n'est écrit : recommencez.
 
 Avant d'écrire, la dernière étape montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
@@ -106,6 +106,7 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 - Une mise à jour monte la version d'un paquet npm que seul le module utilise. Un paquet que votre code utilise aussi garde votre version. Si le module a besoin d'une autre version majeure, l'ajout ou la mise à jour est refusé : changez d'abord la version dans votre projet.
 - Un chemin qu'un autre module a déjà est refusé.
 - Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
+- Un événement du module que la nouvelle version n'envoie plus reste tant qu'un fichier de l'application s'en sert : l'aperçu nomme ces fichiers. Une version qui casserait les workflows lancés par un événement est refusée.
 - Les changements de routes sont dans `neithly-studio.extensions.json`. Une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
 - Avant de retirer, la fenêtre liste les étapes qui appellent encore le module, avec leurs fichiers. Changez-les, sinon la branche ne passe plus ses vérifications.
 - Retirer un module retire aussi de chaque application les paquets npm que seul ce module avait apportés. Un paquet dont un autre module de l'application a besoin, ou que le code de l'application importe encore, reste, et la fenêtre le dit.
@@ -119,7 +120,7 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 ## Écrire la vôtre
 
 ```bash
-pnpm neithly-studio extension init <folder> --id <owner>/<name>
+pnpm neithly-studio extension init <folder> --id <owner>/<name> [--model screens|nodes|sign-in]
 pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```

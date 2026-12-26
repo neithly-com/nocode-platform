@@ -37,6 +37,7 @@ import type {
   FunctionStep,
   HttpMethods,
   IndexedElement,
+  EventConstant,
   IndexedEvent,
   IndexedFile,
   IndexedModule,
@@ -616,8 +617,57 @@ function readWorkflows(
   return workflows;
 }
 
+/** A file of the package of an extension, `packages/<owner>--<name>/`, and its place there. */
+const IN_EXTENSION = /^packages\/([^/]+--[^/]+)\/(.+)$/;
+
+/** The call a file exports by default, with that export: `export default node(…)`. */
+function defaultCall(source: Source) {
+  const exported = source.top
+    .getChildren("ExportDeclaration")
+    .find((node) => children(node).some((child) => source.of(child) === "default"));
+  const call = exported && children(exported).find((child) => child.name === "CallExpression");
+  return call && { call, exported };
+}
+
+/**
+ * The event of an extension (ADR 0097): `export default event("Payment received", { … })`, whose
+ * file names it. None when written otherwise.
+ */
+function readExtensionEvent(
+  path: string,
+  extension: string,
+  own: string,
+  source: Source,
+): IndexedEvent[] {
+  const found = defaultCall(source);
+  if (!found || source.path(calleeOf(found.call))?.join(".") !== "event") return [];
+  if (!fromSdk("event", source)) return [];
+  const [text, content] = argumentsOf(found.call);
+  const label = labelOf(text, source);
+  const fields = content?.name === "ObjectExpression" ? fieldsOf(content, source) : undefined;
+  const schema = fields ? { fields } : shapeOf(content, source);
+  const shape = content?.name === "CallExpression" ? argumentsOf(content)[0] : content;
+  return [
+    {
+      kind: "event",
+      path,
+      at: source.at(found.exported),
+      name: `${extension}.${own.slice(own.lastIndexOf("/") + 1).replace(/\.event\.ts$/, "")}`,
+      fields: [...source.properties(shape).keys()],
+      ...(schema ? { schema } : {}),
+      extension,
+      ...(label ? { label } : {}),
+      ...(own.startsWith("kept/") ? { kept: true as const } : {}),
+    },
+  ];
+}
+
 /** `defineEvent("order.created", z.object({ … }), { description })`. */
 function readEvents(path: string, source: Source, problems: Problem[]) {
+  const [, extension, own] = IN_EXTENSION.exec(path) ?? [];
+  if (extension !== undefined && own !== undefined) {
+    return readExtensionEvent(path, extension, own, source);
+  }
   const events: IndexedEvent[] = [];
   for (const { name, value, node } of constants(source)) {
     if (
@@ -696,6 +746,21 @@ function readNodeFunctions(path: string, source: Source): NodeFunction[] {
   });
 }
 
+/**
+ * The events of the extensions in a `src/extensions.ts` the tool wrote (ADR 0097):
+ * `export const stripePaymentReceivedEvent = engineEvent("acme--stripe.payment-received", x)`.
+ */
+function readEventConstants(path: string, source: Source): EventConstant[] {
+  const app = EXTENSIONS_FILE.exec(path)?.[1];
+  if (app === undefined) return [];
+  return constants(source).flatMap(({ name: constant, value }) => {
+    if (value.name !== "CallExpression") return [];
+    if (source.path(calleeOf(value))?.join(".") !== "engineEvent") return [];
+    const event = source.string(argumentsOf(value)[0]);
+    return event === undefined ? [] : [{ app, constant, event }];
+  });
+}
+
 /** The name and the options of `node("Hash a password", { … }, …)`, of `defineNode({ … })`. */
 function nodeSettings(call: SyntaxNode, source: Source) {
   const [first, second] = argumentsOf(call);
@@ -725,11 +790,8 @@ function nodeSettings(call: SyntaxNode, source: Source) {
 
 /** The node of a `*.node.ts`, exported by default: none when written otherwise. */
 function readNodes(path: string, source: Source): IndexedNode[] {
-  const exported = source.top
-    .getChildren("ExportDeclaration")
-    .find((node) => children(node).some((child) => source.of(child) === "default"));
-  const call = exported && children(exported).find((child) => child.name === "CallExpression");
-  const read = call && nodeSettings(call, source);
+  const found = defaultCall(source);
+  const read = found && nodeSettings(found.call, source);
   if (!read) return [];
   const { settings, schema } = read;
   const label = labelOf(read.name, source);
@@ -748,7 +810,7 @@ function readNodes(path: string, source: Source): IndexedNode[] {
     {
       kind: "node",
       path,
-      at: source.at(exported),
+      at: source.at(found.exported),
       ...(extension === undefined ? {} : { extension }),
       slug: path.slice(path.lastIndexOf("/") + 1).replace(/\.node\.ts$/, ""),
       ...(label ? { label } : {}),
@@ -794,7 +856,7 @@ export const PRIVATE_COLUMN = "privateColumn";
 
 /** The same in the short writing of an extension: `secret(text())`, of `@repo/extension-sdk/table`. */
 export const SECRET_COLUMN = "secret";
-const SDK = /^(?:@neithly\/sdk|@repo\/extension-sdk)(\/table)?$/;
+const SDK = /^(?:@neithly-com\/sdk|@repo\/extension-sdk)(\/table)?$/;
 /** Whether `name` is that of the SDK: a project may have a function of its own by that name. */
 const fromSdk = (name: string, source: Source) => SDK.exec(importsOf(source)[name] ?? "");
 const fromSdkTable = (source: Source) => fromSdk(SECRET_COLUMN, source)?.[1] !== undefined;
@@ -1118,7 +1180,16 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined && EXTENSIONS_FILE.test(path)) {
     const source = sourceOf(text);
     const nodeFunctions = readNodeFunctions(path, source);
-    return { path, elements: [], modules: [], imports: importsOf(source), problems, nodeFunctions };
+    const eventConstants = readEventConstants(path, source);
+    return {
+      path,
+      elements: [],
+      modules: [],
+      imports: importsOf(source),
+      problems,
+      nodeFunctions,
+      eventConstants,
+    };
   }
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);

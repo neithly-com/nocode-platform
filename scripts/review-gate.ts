@@ -86,17 +86,55 @@ export function statusToWrite(
 
 type PullRequest = { number: number; head: { sha: string }; base: { ref: string } };
 
+/**
+ * How long to wait before asking again, when GitHub refuses a request for want of quota; none when
+ * the refusal is of another kind, or when the quota comes back later than `limit`: the job then
+ * ends in error, with the time to run it again, rather than hold a runner for most of an hour.
+ * The token of a workflow has 1 000 requests an hour for the whole repository, all runs together.
+ */
+export function waitForQuota(
+  response: { status: number; headers: { get(name: string): string | null } },
+  text: string,
+  now: number,
+  limit = 3 * 60_000,
+) {
+  if (response.status !== 403 && response.status !== 429) return undefined;
+  const asked = Number(response.headers.get("retry-after"));
+  const reset = Number(response.headers.get("x-ratelimit-reset"));
+  const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+  if (!/rate limit/i.test(text) && !exhausted && !asked) return undefined;
+  const wait = asked > 0 ? asked * 1000 : reset > 0 ? reset * 1000 - now + 1000 : 60_000;
+  return wait <= limit ? Math.max(wait, 1000) : undefined;
+}
+
+/** When the quota comes back, from the headers of GitHub, for the error that says it ran out. */
+export function quotaResets(headers: { get(name: string): string | null }) {
+  const reset = Number(headers.get("x-ratelimit-reset"));
+  const after = Number(headers.get("retry-after"));
+  if (reset > 0) return ` (the quota resets at ${new Date(reset * 1000).toISOString()})`;
+  if (after > 0) return ` (retry after ${after} s)`;
+  return "";
+}
+
 async function github<T>(path: string, init: RequestInit = {}) {
-  const response = await fetch(`https://api.github.com/${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
-      accept: "application/vnd.github+json",
-      "content-type": "application/json",
-    },
-  });
-  if (!response.ok) throw new Error(`GitHub ${path}: ${response.status} ${await response.text()}`);
-  return (await response.json()) as T;
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`https://api.github.com/${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+      },
+    });
+    if (response.ok) return (await response.json()) as T;
+    const text = await response.text();
+    const wait = waitForQuota(response, text, Date.now());
+    if (wait === undefined || attempt >= 3) {
+      throw new Error(`GitHub ${path}: ${response.status} ${text}${quotaResets(response.headers)}`);
+    }
+    console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
 }
 
 async function all<T>(path: string) {
@@ -110,15 +148,22 @@ async function all<T>(path: string) {
   }
 }
 
+/** What the repository said of a login, kept for the run: the same few people review every pull request. */
+const permissions = new Map<string, string>();
+
 /** Those who can push to the repository. A login GitHub does not know is trusted with nothing. */
 async function trustedAmong(repository: string, logins: ReadonlySet<string>) {
   const trusted = new Set<string>();
   for (const login of logins) {
     if (login === REVIEW_BOT) trusted.add(login);
     else if (!login.endsWith("[bot]")) {
-      const { permission } = await github<{ permission: string }>(
-        `repos/${repository}/collaborators/${login}/permission`,
-      );
+      let permission = permissions.get(login);
+      if (permission === undefined) {
+        ({ permission } = await github<{ permission: string }>(
+          `repos/${repository}/collaborators/${login}/permission`,
+        ));
+        permissions.set(login, permission);
+      }
       if (permission === "admin" || permission === "write") trusted.add(login);
     }
   }
@@ -179,9 +224,20 @@ async function main() {
     );
     for (const { object } of branches) await report(repository, pull, object.sha);
   } else {
-    // A push to dev: every open pull request, which makes up for a missed event.
+    // A push to dev: every open pull request, which makes up for a missed event, except those whose
+    // status already refuses: a refusal blocks and is never stale in the dangerous way, and the next
+    // review of the pull request, or the run of the queue, settles it. Reading every review of every
+    // pull request after each of ten merges an hour used up the quota of the token (#2031); the
+    // approvals are kept in sight, a review taken back whose event was missed must still turn a
+    // success into a refusal.
     for (const pull of await all<PullRequest>(`repos/${repository}/pulls?state=open&base=dev`)) {
       try {
+        const { statuses } = await github<{ statuses: { context: string; state: string }[] }>(
+          `repos/${repository}/commits/${pull.head.sha}/status?per_page=100`,
+        );
+        if (statuses.some((status) => status.context === CONTEXT && status.state === "failure")) {
+          continue;
+        }
         await report(repository, pull);
       } catch (error) {
         // The others are still read; the run ends in error.

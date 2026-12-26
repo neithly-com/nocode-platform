@@ -51,6 +51,32 @@ describe("verifyRegistry", () => {
     expect((await verdict(await body())).stale).toBe(false);
   });
 
+  it("reads the repository and its number beside an extension, and a list without them as well", async () => {
+    const withRepository = JSON.stringify({
+      sequence: 5,
+      validUntil: "2027-06-01T00:00:00.000Z",
+      extensions: {
+        permissions: {
+          repository: "neithly-com/neithly-studio-extensions",
+          repositoryId: 1503860221,
+          versions: {},
+        },
+      },
+    });
+    const kept = await verdict(withRepository);
+    expect(kept.ok && kept.registry.extensions.permissions).toMatchObject({
+      repository: "neithly-com/neithly-studio-extensions",
+      repositoryId: 1503860221,
+    });
+    expect((await verdict(await body())).ok).toBe(true);
+    const wrong = JSON.stringify({
+      sequence: 5,
+      validUntil: "2027-06-01T00:00:00.000Z",
+      extensions: { permissions: { repositoryId: -1, versions: {} } },
+    });
+    await expect(verdict(wrong)).rejects.toThrow("bad_format");
+  });
+
   it("refuses a payload changed after it was signed", async () => {
     const payload = await body();
     const result = await verifyRegistry({

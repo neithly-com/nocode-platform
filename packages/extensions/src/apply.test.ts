@@ -262,8 +262,8 @@ describe("installing a module", () => {
         original: "basic_auth_users",
         name: "members",
         columns: [
-          { key: "id", name: "id" },
-          { key: "email", name: "mail" },
+          { key: "id", name: "id", type: "uuid" },
+          { key: "email", name: "mail", type: "text" },
         ],
       },
     ]);
@@ -294,6 +294,41 @@ describe("installing a module", () => {
       "basic_auth_users: The table has no column nope",
     ]);
   });
+
+  it("keeps a base address in the lock and writes it for the application, at lock version 7", () => {
+    const result = install(PROJECT, { baseAddress: "/billing" });
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+    expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress).toBe(
+      "/billing",
+    );
+    expect(JSON.parse(after[LOCK_FILE]!).version).toBe(7);
+    expect(after["apps/api/src/extensions.ts"]).toContain(`baseAddress: "/billing"`);
+  });
+
+  it("keeps the base address through an update that gives none, and takes it away with an empty one", () => {
+    const once = applied(PROJECT, install(PROJECT, { baseAddress: "/billing" }).changes);
+    const kept = applied(
+      once,
+      install(once, { extension: { ...basicAuth, version: "1.1.0" } }).changes,
+    );
+    expect(readLock(kept[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress).toBe(
+      "/billing",
+    );
+    const cleared = applied(kept, install(kept, { baseAddress: "" }).changes);
+    expect(
+      readLock(cleared[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress,
+    ).toBeUndefined();
+    expect(cleared["apps/api/src/extensions.ts"]).not.toContain("baseAddress");
+  });
+
+  it.each(["billing", "/billing/", "/:id", "/a b", "//"])(
+    "refuses %s as a base address, and writes nothing",
+    (base) => {
+      const result = install(PROJECT, { baseAddress: base });
+      expect(result.problems).toEqual([expect.stringContaining("is not valid")]);
+    },
+  );
 
   it("writes nothing twice when installed again with the same settings", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
@@ -825,6 +860,20 @@ describe("two extensions that answer the same route", () => {
     expect(back.changes).toEqual([]);
   });
 
+  it("answer under their base address: the same route of two extensions is no clash under two bases", () => {
+    const based = applied(PROJECT, install(PROJECT, { baseAddress: "/one" }).changes);
+    const added = install(based, {
+      ...second,
+      plan: otherPlan("/auth/login"),
+      baseAddress: "/two",
+    });
+    expect(added.problems).toEqual([]);
+    const same = install(based, { ...second, plan: otherPlan("/auth/login"), baseAddress: "/one" });
+    expect(same.problems).toEqual([
+      expect.stringContaining("would both answer POST /one/auth/login"),
+    ]);
+  });
+
   it("may each be in an application of its own", () => {
     const two = {
       ...once,
@@ -1145,8 +1194,8 @@ describe("removing a module", () => {
       expect.objectContaining({
         name: "members",
         columns: [
-          { key: "id", name: "id" },
-          { key: "email", name: "mail" },
+          { key: "id", name: "id", type: "uuid" },
+          { key: "email", name: "mail", type: "text" },
         ],
       }),
     ]);
@@ -1178,8 +1227,8 @@ describe("removing a module", () => {
       renames: { basic_auth_users: { columns: { id: "key" } } },
     });
     expect(result.tables[0]?.columns).toEqual([
-      { key: "id", name: "key" },
-      { key: "email", name: "mail" },
+      { key: "id", name: "key", type: "uuid" },
+      { key: "email", name: "mail", type: "text" },
     ]);
   });
 

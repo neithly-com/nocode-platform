@@ -60,7 +60,6 @@
     "drafts_other": "{{count}} files of this extension changed in the branch are not deployed yet and are not counted.",
     "tooLong": "Dev took too long to count: nothing is shown. Try a role with fewer rows, or again later.",
     "table": "Table",
-    "dependsOnPerson": "Depends on the person",
     "rowTooLong": "Too long to count",
     "actions": {
       "read": "Read",
@@ -71,7 +70,7 @@
     "answers": {
       "yes": "{{action}}: yes",
       "no": "{{action}}: no",
-      "depends": "{{action}}: depends on the person"
+      "depends": "{{action}}: not settled by the role and profiles"
     },
     "who": "Who?",
     "devData": "Data of Dev, read only.",
@@ -81,7 +80,7 @@
     "verdict": {
       "yes": "yes",
       "no": "no",
-      "depends": "depends"
+      "depends": "–"
     },
     "cost": {
       "title": "Cost",
@@ -100,7 +99,20 @@
     "reading": "Reading the role and profiles of the person…",
     "readFailed": "The role and profiles of this person could not be read.",
     "noRole": "This person has no role.",
-    "ofPerson": "The role and profiles are those of the person chosen above."
+    "ofPerson": "The role and profiles are those of the person chosen above.",
+    "atMost": "at most {{visible}} of {{total}}",
+    "ofTotal": "of {{total}}",
+    "scope": {
+      "group": "The rows of the group",
+      "own": "Their own rows"
+    },
+    "scoped": "{{action}}: {{scope}}",
+    "by": {
+      "label": "Count for",
+      "person": "User",
+      "group": "Group"
+    },
+    "total": "{{total}}"
   },
   "picker": {
     "placeholder": "Choose…",

@@ -9,6 +9,7 @@ import type { ExtensionScreens } from "@repo/schemas";
 
 import { ENV, type ApiEnv } from "#src/env";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { registryFile } from "#src/projects/branches/extension-registry.feed";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -24,6 +25,7 @@ export class ExtensionScreensService {
    * kept in a file beside the extensions (`/data` in the image), so that a restart does not forget it.
    */
   private lastSequence: number | undefined;
+  private saidAbsent = false;
 
   constructor(
     @Inject(ENV) private readonly env: ApiEnv,
@@ -66,8 +68,8 @@ export class ExtensionScreensService {
 
   /** The registry the instance holds, null when it has none or when it does not check out. */
   private async registry(): Promise<Extract<RegistryVerdict, { ok: true }> | null> {
-    const { EXTENSION_REGISTRY_FILE: file, EXTENSION_REGISTRY_KEY: publicKey } = this.env;
-    if (!file || !publicKey) return null;
+    const file = registryFile(this.env);
+    const publicKey = this.env.EXTENSION_REGISTRY_KEY;
     try {
       const held = JSON.parse(await readFile(file, "utf8")) as {
         payload?: unknown;
@@ -91,6 +93,13 @@ export class ExtensionScreensService {
       }
       return verdict;
     } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        // No registry yet is the normal state before the first signature: said once, not on each read.
+        if (!this.saidAbsent)
+          this.logger.log("No signed registry of official extensions is held yet");
+        this.saidAbsent = true;
+        return null;
+      }
       this.logger.warn(`The registry of official extensions cannot be read: ${String(error)}`);
       return null;
     }
