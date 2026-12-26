@@ -129,6 +129,8 @@ const lockedExtension = z.object({
   events: z.array(z.object({ file: z.string(), label: z.string() })).optional(),
   /** The services it asks of the project, by name (ADR 0104); absent when none. */
   asks: z.array(z.string()).optional(),
+  /** Those of them the project agreed to: a call to any other fails. */
+  allows: z.array(z.string()).optional(),
   /** Those it can answer, with the file that does; it answers one only if `services` names it. */
   answers: z.array(z.object({ service: z.string(), file: z.string() })).optional(),
   /** The checks of its own rules that run with those of the project; absent when none (ADR 0092). */

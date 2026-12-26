@@ -119,6 +119,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         ...(hooks.length > 0 ? [`    hooks: [${hooks.join(", ")}],`] : []),
         ...(events.length > 0 ? [`    events: { ${events.join(", ")} },`] : []),
         ...(answers.length > 0 ? [`    answers: [${answers.join(", ")}],`] : []),
+        ...(locked.allows?.length ? [`    allows: ${JSON.stringify(locked.allows)},`] : []),
         ...(declared.length > 0
           ? [`    modules: [eventsModule([${declared.join(", ")}], ENGINE_PARTS)],`]
           : []),

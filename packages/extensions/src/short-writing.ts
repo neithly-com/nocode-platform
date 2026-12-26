@@ -3,7 +3,7 @@
  * from the older writing, and what changes in its files as they enter a project.
  */
 
-import { withOwnFiles } from "./services";
+import { withOwnServices } from "./services";
 
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
@@ -38,8 +38,8 @@ export function withTablePrefix(text: string, slug: string) {
 const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
- * A file of the extension `key` as a project holds it: its tables under their whole name, its files
- * apart from those of the others, and the SDK imported from the copy of the project, which its applications bundle, rather than under the
+ * A file of the extension `key` as a project holds it: its tables under their whole name, what it
+ * asks of the project under its key, and the SDK imported from the copy of the project, which its applications bundle, rather than under the
  * name an author installs it by. The same for the version before, so that a merge compares alike.
  */
 export function asInstalled(
@@ -49,5 +49,7 @@ export function asInstalled(
 ) {
   if (!/\.tsx?$/.test(path)) return text;
   const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
-  return path.endsWith(".table.ts") ? withTablePrefix(imported, slug) : withOwnFiles(imported, key);
+  return path.endsWith(".table.ts")
+    ? withTablePrefix(imported, slug)
+    : withOwnServices(imported, key);
 }

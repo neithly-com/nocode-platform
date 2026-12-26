@@ -13,7 +13,7 @@ import {
 import { buildPlans } from "./build";
 import { extensionSchema } from "./extension";
 import { messageText } from "./messages";
-import { serviceAnswered, servicesAsked, withOwnFiles } from "./services";
+import { serviceAnswered, servicesAsked, withOwnServices } from "./services";
 
 // The services an extension asks of the project (ADR 0104): what its text says, and who answers.
 
@@ -42,7 +42,7 @@ const inputOf = (
   project: Record<string, string>,
   id: string,
   files: Record<string, string>,
-  { version = "1.0.0", folder = "api" } = {},
+  { version = "1.0.0", folder = "api", allow = ["email"] } = {},
 ): InstallInput => ({
   extension: extensionSchema.parse({
     manifest: 2,
@@ -54,6 +54,7 @@ const inputOf = (
   }),
   plan: buildPlans({ id, targets: ["nestjs"] }, files).plans[0]!.plan,
   settings: {},
+  allow,
   apps: [{ folder, kind: "nestjs" }],
   source: { repository: id, folder: "", commit: "c".repeat(40) },
   extensionFile: (path) => files[path],
@@ -144,7 +145,10 @@ describe("the text of an extension", () => {
   });
 });
 
-describe("the files of an extension", () => {
+const NOTE =
+  "// What this extension asks of the project, which agrees to it in Project settings, Services.";
+
+describe("what an extension asks, in the project", () => {
   it("carry its key, wherever its imports are", () => {
     const text = [
       `import { z } from "zod";`,
@@ -157,17 +161,17 @@ describe("the files of an extension", () => {
       `export default kept;`,
       "",
     ].join("\n");
-    expect(withOwnFiles(text, "acme--stripe")).toBe(
+    expect(withOwnServices(text, "acme--stripe")).toBe(
       [
         `import { z } from "zod";`,
         "",
-        `import { filesOf, route } from "@neithly-com/sdk";`,
+        `import { files as projectFiles, route } from "@neithly-com/sdk";`,
         `import {`,
         `  a,`,
         `} from "./a";`,
         "",
-        "// The files of this extension, apart from those of the others.",
-        `const kept = filesOf("acme--stripe");`,
+        NOTE,
+        `const kept = projectFiles.of("acme--stripe");`,
         "",
         `export default kept;`,
         "",
@@ -178,27 +182,92 @@ describe("the files of an extension", () => {
   it.each([
     [
       `import { /* those of the shop */ files } from "@neithly-com/sdk";`,
-      `import { /* those of the shop */ filesOf } from "@neithly-com/sdk";`,
+      `import { /* those of the shop */ files as projectFiles } from "@neithly-com/sdk";`,
     ],
     [
       `import { z } from "zod"; import { route, files } from "@neithly-com/sdk"; // both`,
-      `import { z } from "zod"; import { route, filesOf } from "@neithly-com/sdk"; // both`,
+      `import { z } from "zod"; import { route, files as projectFiles } from "@neithly-com/sdk"; // both`,
     ],
     [
       `import { files } from "@neithly-com/sdk";\n// Not export default files.answer(…)`,
-      `import { filesOf } from "@neithly-com/sdk";`,
+      `import { files as projectFiles } from "@neithly-com/sdk";`,
       "// Not export default files.answer(…)",
     ],
   ])("carry its key however the import is written: %j", (text, imports, rest = "") => {
-    expect(withOwnFiles(text, "acme--stripe")).toBe(
-      `${imports}\n\n// The files of this extension, apart from those of the others.\nconst files = filesOf("acme--stripe");\n${rest}`,
+    expect(withOwnServices(text, "acme--stripe")).toBe(
+      `${imports}\n\n${NOTE}\nconst files = projectFiles.of("acme--stripe");\n${rest}`,
     );
   });
 
   it("are left alone in the answer of who keeps them, and where there is none", () => {
     const answer = `import { files } from "@neithly-com/sdk";\n\nexport default files.answer({});\n`;
-    expect(withOwnFiles(answer, "acme--s3")).toBe(answer);
-    expect(withOwnFiles(ASKS["src/receipt.ts"], "acme--stripe")).toBe(ASKS["src/receipt.ts"]);
+    expect(withOwnServices(answer, "acme--s3")).toBe(answer);
+    const other = `import { route } from "@neithly-com/sdk";\nimport { email } from "./email";\n`;
+    expect(withOwnServices(other, "acme--stripe")).toBe(other);
+    // Who sends the e-mails asks for the files of the project as any other.
+    const both = `import { email, files } from "@neithly-com/sdk";\n\nexport default email.answer({});\n`;
+    expect(withOwnServices(both, "acme--smtp")).toBe(
+      `import { email, files as projectFiles } from "@neithly-com/sdk";\n\n${NOTE}\nconst files = projectFiles.of("acme--smtp");\n\nexport default email.answer({});\n`,
+    );
+  });
+});
+
+describe("who may use a service", () => {
+  const allowed = (project: Record<string, string>, key = "acme--stripe") =>
+    readLock(project[LOCK_FILE]).extensions[key]!.allows;
+  const notAllowed = (service: string) =>
+    messageText({ code: "serviceNotAllowed", id: "acme/stripe", service });
+
+  it("is an extension the person agreed to, one service at a time", () => {
+    const without = add(PROJECT, "acme/stripe", ASKS, { allow: [] });
+    expect(without.warnings).toEqual([notAllowed("email")]);
+    expect(allowed(without.after)).toBeUndefined();
+    expect(without.after[LIST]).not.toContain("allows:");
+    expect(without.after["packages/acme--stripe/src/receipt.ts"]).toContain(
+      `const email = projectEmail.of("acme--stripe");`,
+    );
+
+    const agreed = planServices({
+      allows: { "acme--stripe": ["email"] },
+      ...reading(without.after),
+    });
+    // It may call it now, and no one is there to answer.
+    expect(agreed.warnings).toEqual([missing("acme/stripe")]);
+    const after = applied(without.after, agreed);
+    expect(allowed(after)).toEqual(["email"]);
+    expect(after[LIST]).toContain(`allows: ["email"],`);
+
+    const refused = planServices({ allows: { "acme--stripe": [] }, ...reading(after) });
+    expect(applied(after, refused)[LIST]).not.toContain("allows:");
+  });
+
+  it("keeps the agreement at an update, which waits for one for a new service only", () => {
+    const { after } = add(add(PROJECT, "acme/smtp", ANSWERS).after, "acme/stripe", ASKS);
+    const more = {
+      ...ASKS,
+      "src/keep.ts": `import { files } from "@neithly-com/sdk";\nexport const keep = files.save;\n`,
+    };
+    const updated = add(after, "acme/stripe", more, { version: "1.1.0", allow: [] });
+    expect(updated.warnings).toEqual([notAllowed("files")]);
+    expect(allowed(updated.after)).toEqual(["email"]);
+    // Said once: left refused, it is not asked again. No longer asked for, it is no longer agreed to.
+    const next = add(updated.after, "acme/stripe", more, { version: "1.2.0", allow: [] });
+    expect(next.warnings).toEqual([]);
+    const less = add(next.after, "acme/stripe", { "src/a.ts": "export {};\n" }, { allow: [] });
+    expect(allowed(less.after)).toBeUndefined();
+  });
+
+  it("cannot be one that does not ask for it", () => {
+    const { after } = add(PROJECT, "acme/stripe", ASKS);
+    for (const [id, service] of [
+      ["acme--stripe", "files"],
+      ["acme--gone", "email"],
+    ] as const) {
+      expect(planServices({ allows: { [id]: [service] }, ...reading(after) })).toMatchObject({
+        changes: [],
+        problems: [messageText({ code: "notAsked", id, service })],
+      });
+    }
   });
 });
 

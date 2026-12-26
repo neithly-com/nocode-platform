@@ -463,6 +463,8 @@
     "eventKept": "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}. It stays declared, but starts nothing any more.",
     "eventMaybeKept": "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use. It stays declared, but starts nothing any more.",
     "serviceMissing": "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}. Each call fails until you choose who does in Project settings, Services.",
+    "serviceNotAllowed": "{{id}} asks for the service {{service}}. Each call fails until you allow it in Project settings, Services.",
+    "notAsked": "{{id}} does not ask for the service {{service}}.",
     "serviceTaken": "{{name}} now answers the service {{service}}, which no one did.",
     "cannotAnswer": "{{who}} does not answer the service {{service}}.",
     "stillUses": "{{path}} still uses the event {{event}}: it fails without the extension.",

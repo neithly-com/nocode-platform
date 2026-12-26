@@ -69,6 +69,9 @@ const TEMPLATES = {
     "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use: it stays declared, and starts nothing any more",
   serviceMissing:
     "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}: each call fails until you choose who does in Project settings, Services",
+  serviceNotAllowed:
+    "{{id}} asks for the service {{service}}: each call fails until you allow it in Project settings, Services",
+  notAsked: "{{id}} does not ask for the service {{service}}",
   serviceTaken: "{{name}} now answers the service {{service}}, which no one did",
   cannotAnswer: "{{who}} does not answer the service {{service}}",
   noModuleImports:

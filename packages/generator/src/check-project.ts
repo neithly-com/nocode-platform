@@ -561,6 +561,7 @@ async function check(keep: boolean) {
   written.push(...addExtension(PROJECT, LETTERS).written);
   const chosen = planServices({
     services: { email: "project" },
+    allows: { "nocode--letters": ["email", "files"] },
     projectFile: fileOf(PROJECT),
     sdkFiles: runtimeFiles(join(PLATFORM, "packages/extension-sdk")),
   });

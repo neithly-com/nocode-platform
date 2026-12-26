@@ -78,40 +78,47 @@ export function servicesAsked(file: string, text: string): string[] {
     .filter((service) => service !== answered);
 }
 
+/** The name the service itself has in an installed file, where the extension has its own under its name. */
+const ofProject = (service: string) => `project${service[0]!.toUpperCase()}${service.slice(1)}`;
+
 /**
- * A file of the extension `key` that keeps files, as a project holds it: `files` is made of `filesOf`
- * with its key, so that the files of two extensions never meet. As the start of the name of a table,
- * it is written in the code, where a person reads it.
+ * A file of the extension `key` that asks for services, as a project holds it: `email` is made of the
+ * service of the project with that key, by which the project agrees to it or not, and by which the
+ * files of two extensions never meet. As the start of the name of a table, it is written in the code,
+ * where a person reads it.
  */
-export function withOwnFiles(text: string, key: string) {
-  const kept = importedIn(text).find((each) => each.service === "files");
-  // An answer is given for everybody: it is the service itself that it needs.
-  if (!kept || serviceAnswered(text) === "files") return text;
+export function withOwnServices(text: string, key: string) {
+  const answered = serviceAnswered(text);
   const tokens = placedTokens(text);
-  const source = tokens.findIndex(
-    ({ token }, index) =>
-      SDK_NAME.test(token) &&
-      tokens[index - 1]?.token === "from" &&
-      importsOf(tokensOf(statementTo(text, tokens, index))).names.has(kept.local),
-  );
-  const from = tokens.findLastIndex(({ token }, index) => index < source && token === "import");
-  const name = tokens.findIndex(({ token }, index) => index > from && token === "files");
-  if (from < 0 || name < 0 || name > source) return text;
-  // `files as kept` is two words more, that `filesOf` takes the place of.
-  const last = tokens[name + 1]?.token === "as" ? tokens[name + 2]! : tokens[name]!;
-  const start = tokens[name]!.at;
-  const imported = text.slice(0, start) + "filesOf" + text.slice(last.at + last.length);
+  const edits: { at: number; end: number; service: string; local: string }[] = [];
+  for (const [index, { token }] of tokens.entries()) {
+    if (!SDK_NAME.test(token) || tokens[index - 1]?.token !== "from") continue;
+    const open = tokens.findLastIndex(
+      (each, before) => before < index && /^(?:import|export)$/.test(each.token),
+    );
+    if (tokens[open]?.token !== "import") continue;
+    for (let at = open + 1; at < index; at += 1) {
+      const service = SERVICES.find((each) => each === tokens[at]!.token);
+      // An answer is given for everybody: it is the service itself that it needs.
+      if (service === undefined || service === answered || tokens[at - 1]!.token === "as") continue;
+      const last = tokens[at + 1]!.token === "as" ? tokens[at + 2]! : tokens[at]!;
+      const local = last.token;
+      edits.push({ at: tokens[at]!.at, end: last.at + last.length, service, local });
+    }
+  }
+  if (edits.length === 0) return text;
+  let imported = text;
+  for (const { at, end, service } of edits.toReversed()) {
+    imported = `${imported.slice(0, at)}${service} as ${ofProject(service)}${imported.slice(end)}`;
+  }
   const end = endOfImports(imported);
-  const own = `\n\n// The files of this extension, apart from those of the others.\nconst ${kept.local} = filesOf(${JSON.stringify(key)});\n`;
-  return `${imported.slice(0, end)}${own}${imported.slice(end).replace(/^\n/, "")}`;
-}
-
-type Placed = ReturnType<typeof placedTokens>;
-
-/** The statement whose source is the token `source`: from its `import` to it. */
-function statementTo(text: string, tokens: Placed, source: number) {
-  const from = tokens.findLastIndex(({ token }, index) => index < source && token === "import");
-  return from < 0 ? "" : text.slice(tokens[from]!.at, tokens[source]!.at + tokens[source]!.length);
+  const own = [
+    "\n\n// What this extension asks of the project, which agrees to it in Project settings, Services.",
+    ...edits.map(
+      ({ local, service }) => `const ${local} = ${ofProject(service)}.of(${JSON.stringify(key)});`,
+    ),
+  ].join("\n");
+  return `${imported.slice(0, end)}${own}\n${imported.slice(end).replace(/^\n/, "")}`;
 }
 
 /** Where the imports of a file end: after the last one, what closes it and the comment of its line. */
@@ -137,12 +144,12 @@ const answersIn = (lock: Lock, folder: string, service: string) => {
 };
 
 /**
- * The services an extension asks for in an application where no one answers: each call fails. An
+ * The services an extension may use in an application where no one answers: each call fails. An
  * extension answers where it is installed only.
  */
 export function unanswered(lock: Lock) {
   return Object.entries(lock.extensions).flatMap(([key, locked]) =>
-    (locked.asks ?? []).flatMap((service) =>
+    (locked.allows ?? []).flatMap((service) =>
       locked.apps
         .filter((folder) => !answersIn(lock, folder, service))
         .map((folder) => ({ key, id: locked.id, service, folder })),

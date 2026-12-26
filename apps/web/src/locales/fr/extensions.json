@@ -480,6 +480,8 @@
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
     "eventMaybeKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, que le projet utilise peut-être encore. Il reste déclaré, mais ne démarre plus rien.",
     "serviceMissing": "{{id}} demande le service {{service}}, et personne n'y répond dans apps/{{folder}}. Chaque appel échoue tant que vous n'avez pas choisi qui répond dans Réglages du projet, Services.",
+    "serviceNotAllowed": "{{id}} demande le service {{service}}. Chaque appel échoue tant que vous ne l'avez pas autorisé dans Réglages du projet, Services.",
+    "notAsked": "{{id}} ne demande pas le service {{service}}.",
     "serviceTaken": "{{name}} répond maintenant au service {{service}}, auquel personne ne répondait.",
     "cannotAnswer": "{{who}} ne répond pas au service {{service}}.",
     "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",

@@ -104,6 +104,11 @@ export type InstallInput = {
    */
   reason?: "chosen" | "dependency";
   /**
+   * The services the person lets it use, of those it asks for (ADR 0104). An update keeps what was
+   * agreed to, and a service it did not ask for before waits for an agreement of its own.
+   */
+  allow?: readonly string[];
+  /**
    * Whether the lock as it would be is judged as a whole: what each extension needs is there and
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
    */
@@ -781,6 +786,14 @@ export function planInstall(input: InstallInput): InstallResult {
   const answers = plan.operations.flatMap((each) =>
     each.op === "answer" ? [{ service: each.service, file: each.file }] : [],
   );
+  const allows = asks.filter(
+    (service) => input.allow?.includes(service) || previous?.allows?.includes(service),
+  );
+  for (const service of asks) {
+    // One already refused was a choice: an update does not ask again.
+    if (allows.includes(service) || previous?.asks?.includes(service)) continue;
+    warnings.push(messageText({ code: "serviceNotAllowed", id: extension.id, service }));
+  }
   const lacking = unanswered(lock);
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
@@ -820,6 +833,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(checks.length > 0 ? { checks } : {}),
     ...(events.length > 0 ? { events } : {}),
     ...(asks.length > 0 ? { asks } : {}),
+    ...(allows.length > 0 ? { allows } : {}),
     ...(answers.length > 0 ? { answers } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
@@ -975,17 +989,19 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
 
 export type ServicesInput = {
   /** Who answers each service named: the key of an extension, `project`, or null for nobody. */
-  services: Record<string, string | null>;
+  services?: Record<string, string | null>;
+  /** The services each extension named may use from now on, by its key, in place of those it had. */
+  allows?: Record<string, readonly string[]>;
   projectFile: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
 };
 
 /**
- * What choosing who answers the services writes (ADR 0104): the lock file, the lists of the
+ * What choosing who answers the services, and who may use them, writes (ADR 0104): the lock file, the lists of the
  * applications, and the file to fill in where the code of the project answers. That file stays when
  * another answers next: it is the project's.
  */
-export function planServices({ services, projectFile, sdkFiles }: ServicesInput) {
+export function planServices({ services = {}, allows = {}, projectFile, sdkFiles }: ServicesInput) {
   const problems: string[] = [];
   const changes = new Changes(projectFile);
   const lock = readLock(lockSource(projectFile));
@@ -998,6 +1014,19 @@ export function planServices({ services, projectFile, sdkFiles }: ServicesInput)
     if (!isKnown || (who !== null && !answers)) {
       problems.push(messageText({ code: "cannotAnswer", who: who ?? "", service }));
     }
+  }
+  for (const [key, allowed] of Object.entries(allows)) {
+    const locked = lock.extensions[key];
+    for (const service of allowed) {
+      if (!locked?.asks?.includes(service)) {
+        problems.push(messageText({ code: "notAsked", id: key, service }));
+      }
+    }
+    if (!locked) continue;
+    // In the order it asks for them, whatever that of the choice.
+    const kept = (locked.asks ?? []).filter((service) => allowed.includes(service));
+    if (kept.length > 0) locked.allows = kept;
+    else delete locked.allows;
   }
   if (problems.length > 0) return { changes: [], lock, problems, warnings: [] };
   const chosen = Object.entries({ ...lock.services, ...services });
