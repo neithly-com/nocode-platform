@@ -12,6 +12,7 @@ import {
   verdictOf,
   verdictOn,
   type Verdict,
+  quotaResets,
   waitForQuota,
 } from "#scripts/review-gate";
 
@@ -72,7 +73,7 @@ async function github<T>(token: string, path: string, init: RequestInit = {}) {
     // The quota of the token of a workflow is shared by every run of the repository.
     const wait = waitForQuota(response, text, Date.now());
     if (wait === undefined || attempt >= 3) {
-      throw new Error(`GitHub ${path}: ${response.status} ${text}`);
+      throw new Error(`GitHub ${path}: ${response.status} ${text}${quotaResets(response.headers)}`);
     }
     console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
     await new Promise((resolve) => setTimeout(resolve, wait));

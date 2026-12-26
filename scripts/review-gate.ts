@@ -107,6 +107,15 @@ export function waitForQuota(
   return wait <= limit ? Math.max(wait, 1000) : undefined;
 }
 
+/** When the quota comes back, from the headers of GitHub, for the error that says it ran out. */
+export function quotaResets(headers: { get(name: string): string | null }) {
+  const reset = Number(headers.get("x-ratelimit-reset"));
+  const after = Number(headers.get("retry-after"));
+  if (reset > 0) return ` (the quota resets at ${new Date(reset * 1000).toISOString()})`;
+  if (after > 0) return ` (retry after ${after} s)`;
+  return "";
+}
+
 async function github<T>(path: string, init: RequestInit = {}) {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(`https://api.github.com/${path}`, {
@@ -121,7 +130,7 @@ async function github<T>(path: string, init: RequestInit = {}) {
     const text = await response.text();
     const wait = waitForQuota(response, text, Date.now());
     if (wait === undefined || attempt >= 3) {
-      throw new Error(`GitHub ${path}: ${response.status} ${text}`);
+      throw new Error(`GitHub ${path}: ${response.status} ${text}${quotaResets(response.headers)}`);
     }
     console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
     await new Promise((resolve) => setTimeout(resolve, wait));

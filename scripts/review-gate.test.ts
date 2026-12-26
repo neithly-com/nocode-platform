@@ -5,6 +5,7 @@ import {
   type Review,
   statusToWrite,
   verdictOf,
+  quotaResets,
   verdictOn,
   waitForQuota,
 } from "#scripts/review-gate";
@@ -133,5 +134,19 @@ describe("waitForQuota", () => {
     ).toBeUndefined();
     expect(waitForQuota(answer(404), "rate limit", NOW)).toBeUndefined();
     expect(waitForQuota(answer(500), "", NOW)).toBeUndefined();
+  });
+});
+
+describe("quotaResets", () => {
+  const headers = (values: Record<string, string>) => ({
+    get: (name: string) => values[name] ?? null,
+  });
+
+  it("says when the quota comes back, so that the next run need not guess", () => {
+    expect(quotaResets(headers({ "x-ratelimit-reset": "1798324106" }))).toBe(
+      " (the quota resets at 2026-12-26T22:28:26.000Z)",
+    );
+    expect(quotaResets(headers({ "retry-after": "30" }))).toBe(" (retry after 30 s)");
+    expect(quotaResets(headers({}))).toBe("");
   });
 });
