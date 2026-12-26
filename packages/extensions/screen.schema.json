@@ -2598,6 +2598,144 @@
               "required": ["table", "user", "value"],
               "additionalProperties": false
             },
+            "choose": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "maxLength": 100,
+                              "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                            }
+                          },
+                          "required": ["key"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2}$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "type": "object",
+                      "properties": {
+                        "table": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+                        },
+                        "value": {
+                          "default": "id",
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+                        }
+                      },
+                      "required": ["table", "label", "value"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["label", "rows"],
+                  "additionalProperties": false
+                },
+                "group": {
+                  "type": "object",
+                  "properties": {
+                    "when": {
+                      "type": "object",
+                      "properties": {
+                        "extension": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9-]*$"
+                        }
+                      },
+                      "required": ["extension"],
+                      "additionalProperties": false
+                    },
+                    "label": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "maxLength": 100,
+                              "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                            }
+                          },
+                          "required": ["key"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2}$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "type": "object",
+                      "properties": {
+                        "table": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+                        },
+                        "value": {
+                          "default": "id",
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+                        }
+                      },
+                      "required": ["table", "label", "value"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["label", "rows"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["person"],
+              "additionalProperties": false
+            },
             "scenarios": {
               "type": "object",
               "properties": {

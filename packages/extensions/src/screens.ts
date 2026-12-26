@@ -236,7 +236,11 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       take(component.label);
     }
     if (component.type === "button") take(component.label);
-    if (component.type === "simulate") take(component.title);
+    if (component.type === "simulate") {
+      take(component.title);
+      take(component.choose?.person.label);
+      take(component.choose?.group?.label);
+    }
     if (component.type === "picker") {
       take(component.label);
       take(component.placeholder);
@@ -353,6 +357,15 @@ const personRows = z.object({
 /** What names a picker in the address of the page, and what names a table or a column of the app. */
 const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
 const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
+
+/** The rows a picker lists (and the simulation chooses among): a table, its label column and its value. */
+const pickedRows = z.object({
+  table: columnName,
+  /** The column that names a row: it is searched, and it may not be secret or private. */
+  label: columnName,
+  /** The column whose value is what is chosen. */
+  value: columnName.default("id"),
+});
 
 const fieldComponent = z.object({
   when,
@@ -604,6 +617,18 @@ const component: z.ZodType<Component> = z.lazy(() =>
         roleFrom: personRows.optional(),
         profilesFrom: personRows.optional(),
         /**
+         * Whom the counts are for, chosen in the panel itself: a user, and where an extension that
+         * brings groups is installed (`group.when`), a group, with a switch between the two. A user
+         * counts the rows that person reaches; a group, the rows of its members. Nothing chosen,
+         * the totals and the scope that narrows each action.
+         */
+        choose: z
+          .object({
+            person: z.object({ label: text, rows: pickedRows }),
+            group: z.object({ when, label: text, rows: pickedRows }).optional(),
+          })
+          .optional(),
+        /**
          * Answers the author kept to replay: an array of a document of the extension, one scenario per
          * element (`{ id, name, role, profiles, person?, expect }`, see `docs/dev/extension-screens.md`).
          * Only the id of a person is kept, never their name or e-mail.
@@ -627,13 +652,7 @@ const component: z.ZodType<Component> = z.lazy(() =>
       name: pickerName,
       label: text,
       placeholder: text.optional(),
-      rows: z.object({
-        table: columnName,
-        /** The column that names a row: it is searched, and it may not be secret or private. */
-        label: columnName,
-        /** The column whose value is what is chosen. */
-        value: columnName.default("id"),
-      }),
+      rows: pickedRows,
     }),
     z.object({
       type: z.literal("tabs"),
@@ -825,6 +844,14 @@ export type Component =
       profiles?: ChoicesSource | undefined;
       person: boolean;
       personFrom?: string | undefined;
+      choose?:
+        | {
+            person: { label: Words; rows: { table: string; label: string; value: string } };
+            group?:
+              | { when?: When; label: Words; rows: { table: string; label: string; value: string } }
+              | undefined;
+          }
+        | undefined;
       roleFrom?: { table: string; user: string; value: string } | undefined;
       profilesFrom?: { table: string; user: string; value: string } | undefined;
       scenarios?: { document: string; path: string } | undefined;

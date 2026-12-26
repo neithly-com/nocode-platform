@@ -106,6 +106,36 @@ const screens = {
       },
     },
     {
+      // A user or, where another extension brings groups, a group, with a switch (#1907).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "choose",
+        width: "wide",
+        title: { en: "Counting for", fr: "Compter pour" },
+        at: "ui.project-page@1",
+        rank: 75,
+        body: [
+          {
+            type: "simulate",
+            title: { en: "Simulate", fr: "Simuler" },
+            roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+            choose: {
+              person: {
+                label: { en: "User", fr: "Utilisateur" },
+                rows: { table: "app_people", label: "name", value: "id" },
+              },
+              group: {
+                when: { extension: "hello-teams" },
+                label: { en: "Group", fr: "Groupe" },
+                rows: { table: "app_teams", label: "name", value: "id" },
+              },
+            },
+          },
+        ],
+      },
+    },
+    {
       extension: "hello",
       screen: {
         ui: 1,
@@ -692,6 +722,9 @@ const worker = mockApi(
         );
         return HttpResponse.json({ rows: found, total: found.length });
       }
+      if (params.table === "app_teams") {
+        return HttpResponse.json({ rows: [{ id: "g1", name: "Team A" }], total: 1 });
+      }
       if (params.table === "app_user_roles" || params.table === "app_user_profiles") {
         // What a person has: their one role, their profiles. Asked for one column, by user.
         asked.push({ table: params.table as string, columns: query.get("columns"), filter });
@@ -716,7 +749,7 @@ const worker = mockApi(
     },
   ),
   http.post("*/projects/:projectId/extension-screens/simulate", async ({ request }) => {
-    const body = (await request.json()) as { profiles: string[] };
+    const body = (await request.json()) as { profiles: string[]; group?: string };
     simulated.push(body);
     return HttpResponse.json({
       rules: "running",
@@ -734,13 +767,16 @@ const worker = mockApi(
             from: { read: "role", update: "seller" },
             refused: ["delete"],
           }),
+          // Nobody chosen: the scope that narrows the delete says it, in a mark alone.
+          scopes: { delete: "own" },
           actions: { read: "yes", create: "no", update: "yes", delete: "depends" },
         },
         {
           table: "clients",
-          count: "depends",
-          visible: null,
-          total: null,
+          count: body.group ? "at-most" : "depends",
+          visible: body.group ? 25 : null,
+          total: 340,
+          scopes: { read: "group" },
           cost: { index: "used", ms: 0.4 },
           actions: { read: "depends", create: "no", update: "no", delete: "no" },
         },
@@ -1166,12 +1202,20 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("Table des équipes")).toBeVisible();
   });
 
-  it("simulates a role on Dev, says which rules were counted and what depends on the person", async () => {
+  it("simulates a role on Dev, says which rules were counted and the scope that narrows a right (#1907)", async () => {
     document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
     const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
     await screen.getByRole("button", { name: "Lancer la simulation" }).click();
     await expect.element(screen.getByText("128 sur 412")).toBeVisible();
-    await expect.element(screen.getByText("Dépend de la personne").first()).toBeVisible();
+    // Nobody chosen: the mark of the scope and the total, never a sentence that says it depends.
+    await expect.element(screen.getByText("sur 340")).toBeVisible();
+    await expect
+      .element(screen.getByRole("img", { name: "Lire : Les lignes du groupe" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("img", { name: "Supprimer : Les siennes" }))
+      .toBeVisible();
+    expect(screen.container.textContent?.toLowerCase()).not.toContain("dépend");
     await expect.element(screen.getByText(/règles qui tournent sur Dev/)).toBeVisible();
     await expect.element(screen.getByText(/2 fichiers de cette extension/)).toBeVisible();
     await expect.element(screen.getByText(/Base de Dev, lecture seule/)).toBeVisible();
@@ -1367,6 +1411,26 @@ describe("the screens of extensions", () => {
     await screen.getByRole("button", { name: "Lancer la simulation" }).click();
     await expect.poll(() => simulated.length).toBe(1);
     expect(simulated[0]).toMatchObject({ role: "manager", person: "u2" });
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
+  it("counts for a user or, where groups are brought, for a group chosen with a switch (#1907)", async () => {
+    document = JSON.stringify({ roles: [{ id: "manager", name: "Manager" }] });
+    const screen = await renderApp("/projects/boutique/screens/hello/choose?branch=main");
+    await expect.element(screen.getByRole("combobox", { name: "Utilisateur" })).toBeVisible();
+    await screen.getByRole("button", { name: "Groupe" }).click();
+    const field = screen.getByRole("combobox", { name: "Groupe" });
+    await field.click();
+    await screen.getByRole("option", { name: "Team A" }).click();
+    await expect
+      .poll(() => new URL(window.location.href).searchParams.get("simulate-group"))
+      .toBe("g1");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.poll(() => simulated.length).toBe(1);
+    expect(simulated[0]).toMatchObject({ role: "manager", group: "g1" });
+    expect(simulated[0]).not.toHaveProperty("person");
+    // The rows of the group are the most their own rows could be.
+    await expect.element(screen.getByText("au plus 25 sur 340")).toBeVisible();
     window.history.replaceState(null, "", window.location.pathname);
   });
 

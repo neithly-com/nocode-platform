@@ -5,19 +5,26 @@ import { useTranslation } from "react-i18next";
 
 import { useSimulateExtension } from "#src/api/generated/api";
 import { Consequence } from "#src/components/confirmation";
-import { documentQuery, type Where } from "#src/components/extension-screens/document-field";
+import { documentQuery, MARKS, type Where } from "#src/components/extension-screens/document-field";
 import { usePicked, usePickerRows } from "#src/components/extension-screens/screen-picked";
+import { PickerView } from "#src/components/extension-screens/screen-picker";
 import { ScenariosView } from "#src/components/extension-screens/screen-scenarios";
 import { usePersonRows } from "#src/components/extension-screens/use-person-rows";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
+import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
-import { readAt } from "#src/lib/extension-screens";
+import { isInstalled, readAt } from "#src/lib/extension-screens";
+import { cn } from "#src/lib/utils";
 
 type Source = NonNullable<Extract<ExtensionScreenComponent, { type: "simulate" }>["profiles"]>;
 type Answer = "yes" | "no" | "depends";
+type Scope = "group" | "own";
+/** The names of the two pickers of `choose`: what is chosen is kept in the address, as a picker's. */
+const PERSON = "simulate-person";
+const GROUP = "simulate-group";
 const ACTIONS = ["read", "create", "update", "delete"] as const;
 
 /** The elements of a list of a document, possibly another extension's (only if it shares it). */
@@ -41,19 +48,44 @@ function useChoices(where: Where, source: Source | undefined) {
   });
 }
 
-function Verdict({ answer, label }: { answer: Answer; label: string }) {
-  const { t } = useTranslation("screens");
+/**
+ * The mark of the scope that narrows a right, as in the table of rights (▲ the group, ■ their own
+ * rows), said in words by its tooltip and its name: nothing is spelled out beside it.
+ */
+function ScopeMark({ scope, label }: { scope: Scope; label: string }) {
   return (
-    <span
-      aria-label={label}
-      className={
-        answer === "no"
-          ? "text-muted-foreground"
-          : answer === "depends"
-            ? "text-status-waiting"
-            : ""
-      }
-    >
+    <span role="img" aria-label={label} title={label} className="inline-flex items-center">
+      <span
+        aria-hidden
+        className={cn("size-2 bg-status-waiting", MARKS[scope === "group" ? "triangle" : "square"])}
+      />
+    </span>
+  );
+}
+
+function Verdict({
+  answer,
+  scope,
+  action,
+  label,
+}: {
+  answer: Answer;
+  scope?: Scope | undefined;
+  action: string;
+  label: string;
+}) {
+  const { t } = useTranslation("screens");
+  // Not settled by the role and the profiles: the scope that narrows the right says it, alone.
+  if (answer === "depends" && scope) {
+    return (
+      <ScopeMark
+        scope={scope}
+        label={t("simulate.scoped", { action, scope: t(`simulate.scope.${scope}`) })}
+      />
+    );
+  }
+  return (
+    <span aria-label={label} className={answer === "no" ? "text-muted-foreground" : ""}>
       {t(`simulate.verdict.${answer}`)}
     </span>
   );
@@ -76,10 +108,24 @@ export function SimulateView({
   const [role, setRole] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [typedPerson, setPerson] = useState("");
-  // The person is the one the screen's picker holds, else the one typed here.
+  // The counts are for a user, or for a group where an extension brings groups (`choose`), or for
+  // the person the screen's picker holds, else the one typed here.
+  const choose = component.choose;
+  const withGroups = choose?.group !== undefined && isInstalled(where, choose.group.when);
+  const [by, setBy] = useState<"person" | "group">("person");
+  const [chosenPerson] = usePicked(choose ? PERSON : undefined);
+  const [chosenGroup] = usePicked(withGroups ? GROUP : undefined);
   const [pickedPerson] = usePicked(component.personFrom);
-  const lookup = usePickerRows(component.personFrom);
-  const person = component.personFrom ? pickedPerson : typedPerson;
+  const looked = usePickerRows(component.personFrom);
+  const lookup = choose ? choose.person.rows : looked;
+  const person = choose
+    ? by === "person"
+      ? chosenPerson
+      : ""
+    : component.personFrom
+      ? pickedPerson
+      : typedPerson;
+  const group = withGroups && by === "group" ? chosenGroup : "";
   const simulate = useSimulateExtension();
   // A replay has its own mutation: starting one on `simulate` would clear the result on screen.
   const replayer = useSimulateExtension();
@@ -116,6 +162,45 @@ export function SimulateView({
     >
       <div className="flex flex-col gap-3 rounded-md border p-4">
         <h3 className="text-sm font-semibold">{t("simulate.who")}</h3>
+        {choose && (
+          <div className="flex flex-col gap-2">
+            {withGroups && (
+              <Segmented
+                label={t("simulate.by.label")}
+                size="sm"
+                value={by}
+                options={[
+                  { value: "person", label: t("simulate.by.person") },
+                  { value: "group", label: t("simulate.by.group") },
+                ]}
+                onChange={setBy}
+              />
+            )}
+            {by === "group" && withGroups && choose.group ? (
+              <PickerView
+                key={GROUP}
+                where={where}
+                component={{
+                  type: "picker",
+                  name: GROUP,
+                  label: choose.group.label,
+                  rows: choose.group.rows,
+                }}
+              />
+            ) : (
+              <PickerView
+                key={PERSON}
+                where={where}
+                component={{
+                  type: "picker",
+                  name: PERSON,
+                  label: choose.person.label,
+                  rows: choose.person.rows,
+                }}
+              />
+            )}
+          </div>
+        )}
         {ofPerson && (
           <p className="text-sm text-muted-foreground">
             {person === ""
@@ -188,6 +273,7 @@ export function SimulateView({
                 role: chosen,
                 profiles: profilesNow,
                 ...(person.trim() === "" ? {} : { person: person.trim() }),
+                ...(group === "" ? {} : { group }),
               },
             })
           }
@@ -240,6 +326,8 @@ export function SimulateView({
                             ) : (
                               <Verdict
                                 answer={row.actions[action]}
+                                scope={row.scopes?.[action]}
+                                action={t(`simulate.actions.${action}`)}
                                 label={t(`simulate.answers.${row.actions[action]}`, {
                                   action: t(`simulate.actions.${action}`),
                                 })}
@@ -317,14 +405,41 @@ function Reading({
   row,
 }: {
   row: {
-    count: "exact" | "approximate" | "too-long" | "depends";
+    count: "exact" | "approximate" | "too-long" | "depends" | "at-most";
     visible: number | null;
     total: number | null;
     actions: { read: Answer };
+    scopes?: { read?: Scope | undefined } | undefined;
   };
 }) {
   const { t } = useTranslation("screens");
-  if (row.count === "depends") return <span>{t("simulate.dependsOnPerson")}</span>;
+  if (row.count === "depends") {
+    // Nobody chosen: the mark of the scope that narrows the read, then the rows there are.
+    const scope = row.scopes?.read;
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        {scope && (
+          <ScopeMark
+            scope={scope}
+            label={t("simulate.scoped", {
+              action: t("simulate.actions.read"),
+              scope: t(`simulate.scope.${scope}`),
+            })}
+          />
+        )}
+        {row.total !== null && (
+          <span>{t(scope ? "simulate.ofTotal" : "simulate.total", { total: row.total })}</span>
+        )}
+      </span>
+    );
+  }
+  if (row.count === "at-most") {
+    return (
+      <span className="whitespace-nowrap">
+        {t("simulate.atMost", { visible: row.visible, total: row.total })}
+      </span>
+    );
+  }
   if (row.count === "too-long") return <span>{t("simulate.rowTooLong")}</span>;
   const said = t("simulate.visibleOfTotal", { visible: row.visible, total: row.total });
   return (
