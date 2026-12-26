@@ -383,6 +383,42 @@ describe("the data of the admin API", () => {
     await rowsOf("admin_probe_items", { filter: JSON.stringify([{ any: [] }]) }).expect(400);
   });
 
+  it("keeps the rows whose value another row holds too, without a value coming out (revision 29)", async () => {
+    const db = app.get<Db>(DB);
+    // A table with no key, so that the probe adds and removes its own rows.
+    await db.execute(
+      sql`insert into admin_probe_lines (line, kind) values ('two', 'x'), ('Two', 'x'), ('three', 'y'), (null, 'y'), (null, 'y')`,
+    );
+    const lines = async (value?: unknown, column = "line") =>
+      (
+        await rowsOf("admin_probe_lines", {
+          filter: JSON.stringify([{ column, op: "duplicate", ...(value ? { value } : {}) }]),
+        }).expect(200)
+      ).body;
+    try {
+      // 'two' twice, as the index compares; the empty values are shared with none.
+      expect((await lines()).total).toBe(2);
+      expect((await lines({ ignoreCase: true })).total).toBe(3);
+      // Over two columns: 'two' with 'x' and 'Two' with 'x' differ, but not without case.
+      expect((await lines({ with: ["kind"] })).total).toBe(0);
+      expect((await lines({ with: ["kind"], ignoreCase: true })).total).toBe(2);
+      // Another column of the same table, alone.
+      expect((await lines(undefined, "kind")).total).toBe(5);
+      for (const value of ["text", ["kind"], { with: "kind" }, { ignoreCase: "yes" }]) {
+        await rowsOf("admin_probe_lines", {
+          filter: JSON.stringify([{ column: "line", op: "duplicate", value }]),
+        }).expect(400);
+      }
+      await rowsOf("admin_probe_lines", {
+        filter: JSON.stringify([{ column: "line", op: "duplicate", value: { with: ["nope"] } }]),
+      }).expect(400);
+    } finally {
+      await db.execute(
+        sql`delete from admin_probe_lines where line in ('Two', 'three') or line is null or (line = 'two' and kind = 'x')`,
+      );
+    }
+  });
+
   it("refuses a table or a column the code does not declare, and a value Postgres refuses", async () => {
     await rowsOf("wf.runs").expect(404);
     await rowsOf("runs").expect(404);

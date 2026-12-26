@@ -37,7 +37,7 @@ export const MAX_RUNS = 100;
  * The revision of version 1 this engine serves. A revision only adds: a client reads `features`
  * before it asks for what an older project would not know, and would answer as if unasked.
  */
-export const ADMIN_REVISION = 28;
+export const ADMIN_REVISION = 29;
 
 /** What each revision adds to the one before, by name: revision 1, then 2, 3, 4, 5, 6, 7, 8, 9 and 10. */
 export const ADMIN_FEATURES = [
@@ -115,6 +115,8 @@ export const ADMIN_FEATURES = [
   // last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
   // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
   "calls",
+  // Revision 29: the filter `duplicate` keeps the rows whose value another row holds too.
+  "rows.duplicates",
 ] as const;
 
 /**

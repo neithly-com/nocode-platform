@@ -36,13 +36,18 @@ export const FILTER_OPS = [
   "notNull",
   // Revision 15: one of a list of values, the rows a page of another table points at.
   "in",
+  // Revision 29: the rows whose value, or values over several columns, another row holds too.
+  "duplicate",
 ] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 
 export interface Filter {
   column: string;
   op: FilterOp;
-  /** None for `null` and `notNull`; a list of values for `in`. */
+  /**
+   * None for `null` and `notNull`; a list of values for `in`. For `duplicate`, nothing, or
+   * `{ with: [other columns of the same uniqueness], ignoreCase: true }`.
+   */
   value?: unknown;
 }
 
@@ -271,6 +276,52 @@ function condition(column: TableColumn, { op, value }: Filter): SQL {
   return sql`${name} ${sql.raw(operator)} ${param(column, value)}`;
 }
 
+/** Whether `lower()` applies to a column of this Postgres type. */
+const isText = (type: string) => /^(text|character varying|varchar|character|char)\b/i.test(type);
+
+/**
+ * Revision 29: the rows that share their value with another row, as a unique index compares: a
+ * row with an empty value is shared with none, and `ignoreCase` takes `Ann` and `ann` for one. No
+ * value of a row leaves the database: the answer is the rows, never the values.
+ */
+function duplicateCondition(
+  table: TableDescription,
+  filter: Filter,
+  columnOf: (table: TableDescription, name: string) => TableColumn,
+): SQL {
+  const given = filter.value;
+  if (
+    given !== undefined &&
+    given !== null &&
+    (typeof given !== "object" || Array.isArray(given))
+  ) {
+    throw new DataRefusal(400, `The filter duplicate on ${filter.column} takes no such value`);
+  }
+  const { with: others = [], ignoreCase = false } = (given ?? {}) as {
+    with?: unknown;
+    ignoreCase?: unknown;
+  };
+  if (
+    !Array.isArray(others) ||
+    others.length > 15 ||
+    others.some((name) => typeof name !== "string") ||
+    typeof ignoreCase !== "boolean"
+  ) {
+    throw new DataRefusal(400, `The filter duplicate on ${filter.column} takes no such value`);
+  }
+  const columns = [filter.column, ...(others as string[])].map((name) => columnOf(table, name));
+  const keys = columns.map((column) => {
+    const name = sql.identifier(column.name);
+    return ignoreCase && isText(column.type) ? sql`lower(${name})` : name;
+  });
+  const names = columns.map((column) => sql.identifier(column.name));
+  const from = sql.identifier(table.name);
+  return sql`(${sql.join(keys, sql`, `)}) in (select ${sql.join(keys, sql`, `)} from ${from} where ${sql.join(
+    names.map((name) => sql`${name} is not null`),
+    sql` and `,
+  )} group by ${sql.join(keys, sql`, `)} having count(*) > 1)`;
+}
+
 /** The condition of a filter or of a group, on the columns of `table`. */
 function conditionOf(
   table: TableDescription,
@@ -278,7 +329,10 @@ function conditionOf(
   columnOf: (table: TableDescription, name: string) => TableColumn,
   depth = 1,
 ): SQL {
-  if (!("all" in node) && !("any" in node)) return condition(columnOf(table, node.column), node);
+  if (!("all" in node) && !("any" in node)) {
+    if (node.op === "duplicate") return duplicateCondition(table, node, columnOf);
+    return condition(columnOf(table, node.column), node);
+  }
   if (depth > MAX_FILTER_DEPTH) {
     throw new DataRefusal(400, `Filters grouped over ${MAX_FILTER_DEPTH} levels deep`);
   }
