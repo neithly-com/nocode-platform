@@ -923,7 +923,12 @@ describe("overriding the routes of a module", () => {
         branch: "main",
         overrides: { "GET /nowhere": { path: "/x" } },
       }),
-    ).rejects.toMatchObject({ response: { problem: "routes_not_changed" } });
+    ).rejects.toMatchObject({
+      response: {
+        problem: "routes_not_changed",
+        said: [{ message: { code: "noRoute", key: "alice--hello", route: "GET /nowhere" } }],
+      },
+    });
   });
 });
 

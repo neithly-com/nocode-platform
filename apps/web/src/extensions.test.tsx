@@ -1849,6 +1849,66 @@ describe("adding a module to a project", () => {
     ]);
   });
 
+  it("says in the console's language why the routes are refused (#1730)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: { registration: true, session: "token" },
+              tables: ["basic_auth_users"],
+              routes: [
+                { method: "POST", path: "/auth/login" },
+                { method: "GET", path: "/auth/me" },
+              ],
+              overrides: { "GET /auth/me": { access: "key" } },
+            },
+          ],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, installed: "1.0.0" }),
+      ),
+      http.put("*/projects/:projectId/extensions/:id/overrides", () => {
+        const message = {
+          code: "routeTaken" as const,
+          key: "basic-auth",
+          other: "neithly-com--other",
+          route: "POST /login",
+        };
+        const text = messageText(message);
+        return HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "routes_not_changed",
+            message: "The routes of basic-auth cannot change so",
+            problems: [text],
+            said: [{ text, message }],
+          },
+          { status: 409 },
+        );
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await screen.getByRole("button", { name: "Routes" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    await dialog.getByRole("textbox", { name: "Chemin" }).first().fill("/login");
+    await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
+
+    await expect
+      .element(dialog.getByText(/changez d'abord le chemin de cette route/))
+      .toBeVisible();
+  });
+
   it("asks to open a project first when there is none, and a repository for the project", async () => {
     worker.use(
       getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
