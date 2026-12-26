@@ -8,7 +8,11 @@ import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
 const planDir = "docs/test-plan";
-const planFiles = readdirSync(join(root, planDir))
+// A use case that many pull requests write in at once has a folder named after it, with one file
+// per feature in it: rows added in different files cannot conflict where rows added at the end of
+// one table do.
+const planFiles = readdirSync(join(root, planDir), { recursive: true, encoding: "utf8" })
+  .map((name) => name.replaceAll("\\", "/"))
   .filter((name) => name.endsWith(".md"))
   .sort();
 const CONDITIONS = "NBIPXCES";
