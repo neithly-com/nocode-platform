@@ -68,6 +68,7 @@ import {
   routeLabel,
   routeOfCall,
 } from "#src/components/organigram/http-routes";
+import { MissingColumns } from "#src/components/organigram/missing-columns";
 import { MissingRowNotice } from "#src/components/organigram/missing-row";
 import {
   DB_CONNECTIVES,
@@ -1982,27 +1983,12 @@ const insertSuggestions =
   };
 
 /**
- * Under the values of an insert: the columns it must give and does not yet, then what the others
- * take. The database refuses a row without them; only TypeScript said so, in the Code view.
+ * Under the values of an insert: what the columns it does not give take. The ones it must give
+ * and does not yet have a block of their own (`MissingColumns`).
  */
-function InsertHint({ missing }: { missing: readonly string[] }) {
+function InsertHint() {
   const { t } = useTranslation("parts");
-  return (
-    <>
-      {missing.length > 0 && (
-        <span className="block font-medium text-status-waiting">
-          <Trans
-            t={t}
-            count={missing.length}
-            i18nKey="insert.missing"
-            values={{ fields: missing.join(", ") }}
-            components={{ fields: <span className="font-mono" /> }}
-          />
-        </span>
-      )}
-      {t("insert.others")}
-    </>
-  );
+  return <>{t("insert.others")}</>;
 }
 
 /**
@@ -4111,6 +4097,15 @@ function DatabaseValues({
     : [];
   return (
     <div className="flex flex-col gap-4">
+      <MissingColumns
+        table={table}
+        columns={missing}
+        part={part}
+        inputName={names.find((name) => name.origin === "input" && name.whole)?.name}
+        inputFields={inputFields}
+        disabled={disabled || readOnly}
+        onEdit={onEdit}
+      />
       {transaction && writes && (
         <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
       )}
@@ -4172,7 +4167,7 @@ function DatabaseValues({
           }
           fieldOf={columnType}
           words={COLUMN_WORDS}
-          hint={insert ? <InsertHint missing={missing} /> : undefined}
+          hint={insert ? <InsertHint /> : undefined}
           names={names}
           inputFields={inputFields}
           readOnly={readOnly}

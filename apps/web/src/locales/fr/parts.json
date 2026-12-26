@@ -504,10 +504,20 @@
   "insert": {
     "filled": "Remplies par la base",
     "required": "obligatoire",
-    "missing_one": "Obligatoire, sans valeur : <fields>{{fields}}</fields>.",
-    "missing_many": "Obligatoires, sans valeur : <fields>{{fields}}</fields>.",
-    "missing_other": "Obligatoires, sans valeur : <fields>{{fields}}</fields>.",
     "others": "Les autres colonnes prennent leur valeur par défaut, ou null."
+  },
+  "missingColumns": {
+    "title_one": "{{count}} colonne obligatoire sans valeur",
+    "title_many": "{{count}} colonnes obligatoires sans valeur",
+    "title_other": "{{count}} colonnes obligatoires sans valeur",
+    "text_one": "La table <code>{{table}}</code> refuse la ligne tant qu'elle est vide :",
+    "text_many": "La table <code>{{table}}</code> refuse la ligne tant qu'elles sont vides :",
+    "text_other": "La table <code>{{table}}</code> refuse la ligne tant qu'elles sont vides :",
+    "add_one": "Ajouter cette valeur",
+    "add_many": "Ajouter ces {{count}} valeurs",
+    "add_other": "Ajouter ces {{count}} valeurs",
+    "list": "Les colonnes obligatoires",
+    "failed": "Les valeurs n'ont pas pu être ajoutées."
   },
   "request": {
     "method": "Méthode",
