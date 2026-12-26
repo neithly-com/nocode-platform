@@ -98,6 +98,28 @@ export default route.get(
 - A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 
+## Tables of the project
+
+An extension can work on tables the project already has, such as its customers, instead of a table of its own. It asks for columns by its own names:
+
+```ts
+// people.ts
+import { column, users } from "@neithly-com/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+```
+
+- The person who adds the extension says which table holds the people, and which column answers each request. A missing column or table can be created then.
+- A new column is always optional in the database: the table may have rows. A value can therefore be `null`.
+- `people.find(db, { email })`, `people.list(db, { where, limit })` and `people.update(db, id, values)` read and write with your names. `people.has("blocked")` says whether an optional column was matched.
+- `people.link()` is the column of a table of yours that points at a person: its rows go with the person.
+- `tableType("Groups", { unique: true, columns: { … } })`, alone in `groups.type.ts`, brings a type of your own. `unique: false` lets several tables have it.
+- The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns.
+
 ## Events
 
 An extension sends events, and the workflows of the project start on them or wait for them.
