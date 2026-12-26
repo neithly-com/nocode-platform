@@ -3141,9 +3141,31 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         database: config.databasePassword,
         valkey: config.valkeyPassword,
       });
+      await this.installDevPackages(projectId, config);
       await this.startDevApps(projectId, config);
     } catch (error) {
       this.logger.warn(`The Dev of ${projectId} cannot start again: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * The packages of the folder Dev runs from, installed again when they are gone: a volume
+   * restored from a backup has the code and the build of Dev but never its `node_modules`, which
+   * a backup leaves out (`updater/tar-filter.ts`). Without them each application stopped at its
+   * first import and started again for ever (#1928). It stops here instead, with what to do.
+   */
+  private async installDevPackages(projectId: string, config: DevConfig) {
+    if (config.slot === null) return;
+    const folder = join(this.home(projectId), "dev", config.slot);
+    // The folder itself gone too (a volume of another tool): a deploy makes it, not this.
+    if (!existsSync(folder) || existsSync(join(folder, "node_modules"))) return;
+    this.logger.log(`The packages of the Dev of ${projectId} are gone: installing them again`);
+    const installed = await this.install(projectId, folder);
+    if (installed.exitCode !== 0) {
+      throw new Error(
+        "its packages are gone (a restored backup does not hold them) and could not be installed " +
+          `again, so it does not start: deploy Dev again once they can. ${tail(installed.output, 1024)}`,
+      );
     }
   }
 
