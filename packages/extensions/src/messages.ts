@@ -67,6 +67,10 @@ const TEMPLATES = {
     "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}: it stays declared, and starts nothing any more",
   eventMaybeKept:
     "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use: it stays declared, and starts nothing any more",
+  serviceMissing:
+    "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}: each call fails until you choose who does in Project settings, Services",
+  serviceTaken: "{{name}} now answers the service {{service}}, which no one did",
+  cannotAnswer: "{{who}} does not answer the service {{service}}",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",

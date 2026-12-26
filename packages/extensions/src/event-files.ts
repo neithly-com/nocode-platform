@@ -25,7 +25,7 @@ function sameQuotes(token: string) {
 }
 
 /** The tokens of a code, the same whatever its formatter: no comment, no comma nor `;` at an end. */
-function tokensOf(text: string) {
+export function tokensOf(text: string) {
   const tokens = [...text.matchAll(TOKEN)]
     .map(([token]) => sameQuotes(token))
     .filter((token) => !/^(?:\s|\/\/|\/\*)/.test(token) && token !== ";");
@@ -68,12 +68,13 @@ function withoutDocs(tokens: readonly string[]) {
 }
 
 /** The names a file imports, each with where it comes from: `z` is `zod#z`. */
-function importsOf(tokens: readonly string[]) {
+export function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
   const rest: string[] = [];
   for (let index = 0; index < tokens.length; index += 1) {
     const from = tokens.indexOf("from", index);
-    if (tokens[index] !== "import" || from < 0) {
+    // Neither `import "./types"` nor `import("./types")` gives a name.
+    if (tokens[index] !== "import" || from < 0 || /^["(]/.test(tokens[index + 1] ?? "")) {
       rest.push(tokens[index]!);
       continue;
     }

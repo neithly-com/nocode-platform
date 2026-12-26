@@ -3,6 +3,8 @@
  * from the older writing, and what changes in its files as they enter a project.
  */
 
+import { withOwnFiles } from "./services";
+
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
 
@@ -10,7 +12,7 @@ const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`
 const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
 const SHORT_NAME = new RegExp(
-  `\\bimport\\s*\\{[^}]*\\b(?:route|node|event|field|reply|error)\\b[^}]*\\}\\s*${FROM_SDK}["']`,
+  `\\bimport\\s*\\{[^}]*\\b(?:route|node|event|field|reply|error|email|files|notify|ai)\\b[^}]*\\}\\s*${FROM_SDK}["']`,
 );
 
 /** Whether a file needs the short functions: an older tool has none to give it. */
@@ -36,12 +38,16 @@ export function withTablePrefix(text: string, slug: string) {
 const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
- * A file of the extension `slug` as a project holds it: its tables under their whole name, and the
- * SDK imported from the copy of the project, which its applications bundle, rather than under the
+ * A file of the extension `key` as a project holds it: its tables under their whole name, its files
+ * apart from those of the others, and the SDK imported from the copy of the project, which its applications bundle, rather than under the
  * name an author installs it by. The same for the version before, so that a merge compares alike.
  */
-export function asInstalled(path: string, text: string, slug: string) {
+export function asInstalled(
+  path: string,
+  text: string,
+  { slug, key }: { slug: string; key: string },
+) {
   if (!/\.tsx?$/.test(path)) return text;
   const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
-  return path.endsWith(".table.ts") ? withTablePrefix(imported, slug) : imported;
+  return path.endsWith(".table.ts") ? withTablePrefix(imported, slug) : withOwnFiles(imported, key);
 }

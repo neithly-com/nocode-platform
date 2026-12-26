@@ -3,6 +3,7 @@ import { matchesGlob } from "node:path";
 import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import { serviceAnswered, servicesAsked } from "./services";
 import { withTablePrefix } from "./short-writing";
 
 /**
@@ -245,6 +246,14 @@ export function buildPlans(
         problems.push(`${file}: no export default event("…", …), its text written as a string`);
       } else operations.push({ op: "event", file, label });
       if (problem !== undefined) problems.push(problem);
+    }
+    const asked = new Set(copied.flatMap((file) => servicesAsked(file, files[file]!)));
+    for (const service of [...asked].sort()) operations.push({ op: "ask", service });
+    for (const file of of(".answer.ts")) {
+      const service = serviceAnswered(files[file]!);
+      if (service === undefined) {
+        problems.push(`${file}: no export default email.answer({ … }), of a service of the SDK`);
+      } else operations.push({ op: "answer", service, file });
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {

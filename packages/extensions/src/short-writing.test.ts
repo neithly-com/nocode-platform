@@ -263,10 +263,11 @@ describe("what the short functions need", () => {
     expect(isShortWriting(text)).toBe(short);
   });
 
+  const OWNED = { slug: "basic-auth", key: "neithly-com--basic-auth" };
   it("leaves a text that is not code alone", () => {
     const text = `from "@neithly-com/sdk"\n`;
-    expect(asInstalled("LICENSE.md", text, "basic-auth")).toBe(text);
-    expect(asInstalled("src/a.ts", `${text}// by "@neithly-com/sdk-tools"\n`, "basic-auth")).toBe(
+    expect(asInstalled("LICENSE.md", text, OWNED)).toBe(text);
+    expect(asInstalled("src/a.ts", `${text}// by "@neithly-com/sdk-tools"\n`, OWNED)).toBe(
       `from "@repo/extension-sdk"\n// by "@neithly-com/sdk-tools"\n`,
     );
   });
