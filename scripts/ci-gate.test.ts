@@ -37,6 +37,24 @@ describe("the runs of dev and of staging", () => {
   });
 });
 
+describe("the push to dev the merge queue already passed", () => {
+  it("looks only on pushes to dev, with the right to read the runs", () => {
+    expect(job("queue-tested")).toContain(
+      "github.event_name == 'push' && github.ref == 'refs/heads/dev'",
+    );
+    expect(job("queue-tested")).toContain("actions: read");
+  });
+
+  it("skips ci, web-tests and generated-project only on a true answer, never check-project", () => {
+    for (const name of ["ci", "web-tests", "generated-project"]) {
+      expect(job(name)).toContain("needs.queue-tested.outputs.tested != 'true'");
+      // A skipped queue-tested (pull request, queue) must not skip them.
+      expect(job(name)).toContain("!cancelled()");
+    }
+    expect(job("check-project")).not.toContain("queue-tested");
+  });
+});
+
 describe("gate", () => {
   // A job that needs a failed one is skipped: `gate` sees the failure only if it needs it too.
   it("waits for the e2e and for the ci they come after", () => {
