@@ -501,6 +501,10 @@ describe("what the journal shows of an argument", () => {
       // In the text of a message too, whose words stay.
       note: "see https://shop.test/ (or https://shop.test).",
     });
+    expect(masked("https://shop.test/x then https://eve:pass@shop.test/y")).toBe(
+      "https://shop.test/x then https://shop.test/y",
+    );
+    expect(masked("https://shop.test/x?key=a secret")).toBe("https://shop.test/x");
     expect(masked("https://[broken?key=a-secret")).toBe("https://[broken");
   });
 });
