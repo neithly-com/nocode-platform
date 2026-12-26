@@ -384,7 +384,9 @@ export function ProblemsMenu({
         // The size, the gaps and the icons of the badges beside it, so the bar reads as one row.
         className={cn(
           badgeClassName("neutral", true),
-          "gap-2.5 text-foreground tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+          // 8 px at the left against 10 px at the right: the thin round icon looks further from the edge
+          // than the solid digit, though both gaps measure 10.8 px.
+          "gap-2.5 pl-2 text-foreground tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
         )}
         onClick={() => setShown(true)}
       >
