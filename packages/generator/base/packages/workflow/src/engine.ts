@@ -8,6 +8,7 @@ import type { Pool } from "pg";
 import { BackgroundLoop } from "./background-loop";
 import { problemOfAnswer } from "./call-problems";
 import { decode, encode } from "./codec";
+import type { WorkflowDb } from "./context";
 import { Dispatcher } from "./dispatcher";
 import type { Faults } from "./faults";
 import { type CommitKey, Idempotency } from "./idempotency";
@@ -183,6 +184,17 @@ export interface Engine {
       /** Called as the workflow starts: from there, the call is counted. */
       onRun?: () => void;
     },
+  ): Promise<Output>;
+  /**
+   * What an extension does to run a workflow of the project, by its slug, and wait for what it
+   * returns: in the request, in the transaction `tx` it is lent, so that what the workflow writes
+   * and what the extension writes commit together or not at all (ADR 0100). Nothing is recorded,
+   * the input is kept nowhere, and a field the workflow does not declare is refused (422).
+   */
+  callWorkflow<Output = unknown>(
+    slug: string,
+    input: unknown,
+    options: { tx: WorkflowDb; onRun?: () => void },
   ): Promise<Output>;
   /**
    * Counts and keeps a call of a route that was answered `status` before its workflow ran, as
@@ -593,6 +605,15 @@ export function createEngine(options: EngineOptions): Engine {
             ...(scope === undefined ? {} : { scope }),
           });
     },
+    callWorkflow: async (slug, input, { tx, onRun }) =>
+      runSync(
+        syncDeps,
+        registry.latest(slug) as WorkflowDefinition<never>,
+        input,
+        onRun,
+        undefined,
+        { tx, exact: true },
+      ),
     countStopped: (slug, status, message) =>
       countStoppedCall(syncDeps, slug, problemOfAnswer(status, message)),
     dispatchOnce: () => dispatcher.dispatchOnce(),
