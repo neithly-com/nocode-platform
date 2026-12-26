@@ -410,13 +410,6 @@ function service(
   const saved: { path: string; previous?: string | null }[] = [];
   let reads = 0;
   const drafts = {
-    // As the executor does: a draft in place of its file.
-    search: async (_: string, { query }: { query: string }) => ({
-      ...searched,
-      files: Object.entries({ ...project, ...drafted })
-        .filter(([, content]) => new RegExp(`\\b${query}\\b`).test(content))
-        .map(([path]) => ({ path, lines: [] })),
-    }),
     shown: async () => {
       const later = reads++ > 0 ? meanwhile : undefined;
       return {
