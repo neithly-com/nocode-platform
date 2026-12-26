@@ -36,6 +36,7 @@ import {
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
+import { targetsText } from "#src/components/extensions/extension-names";
 import {
   Part,
   Row,
@@ -554,7 +555,7 @@ function Brings({
                     language: extension.language,
                     family: t(`family.${extension.family}`),
                   })
-                : t("panel.module", { targets: extension.targets.join(", ") })}
+                : t("panel.module", { targets: targetsText(extension.targets) })}
           </li>
           {extension !== undefined && (
             <li className="flex items-center gap-2 text-muted-foreground">

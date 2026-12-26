@@ -51,7 +51,7 @@ forms; this guide says how they look and respond.
   made (`NoWorkflowState`, `components/no-workflow-state.tsx`).
 - Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
   is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
-  extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.
+  extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left. The exception is the settings tab of an installed extension, which the owner approved aligned to the left under the tabs (mockups R1 to R3): its form shares the left edge of the tabs and the title.
 - A settings page is cut into cards, one per subject (identity, appearance, branch…), each with its
   title; a toggle with its explanation is a bordered row, the switch on the right. A text that only
   says what everyone knows (what an identifier is) is left out.

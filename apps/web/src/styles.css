@@ -562,6 +562,8 @@ input::-webkit-calendar-picker-indicator:hover {
       display: none;
     }
     [data-slot="select"]::picker(select) {
+      /* Never narrower than its field. */
+      min-inline-size: anchor-size(width);
       max-height: min(20rem, 60vh);
       margin-block: 0.25rem;
       padding: 0.25rem;

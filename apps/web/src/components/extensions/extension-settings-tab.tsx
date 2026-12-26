@@ -12,6 +12,7 @@ import {
 } from "#src/api/generated/api";
 import type { AddedExtension, ExtensionItem, Project } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { targetsText } from "#src/components/extensions/extension-names";
 import {
   defaultSettings,
   type Settings,
@@ -19,7 +20,6 @@ import {
 } from "#src/components/extensions/extension-settings";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { FormError } from "#src/components/form";
-import { pageColumn } from "#src/components/page-frame";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { BusyBar } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
@@ -29,7 +29,6 @@ import { WritersOnly } from "#src/components/writers-only";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { projectEditorLink } from "#src/lib/links";
-import { cn } from "#src/lib/utils";
 
 /**
  * The tab « Réglages » of an installed extension (mockups R1 to R3): the applications and settings
@@ -72,7 +71,7 @@ export function ExtensionSettingsTab({
   }
   const installed = there.data?.extensions.find((each) => each.slug === extension.id);
   return (
-    <div className={cn(pageColumn.form, "flex flex-col gap-4")}>
+    <div className="flex max-w-3xl flex-col gap-4">
       {installed !== undefined && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span className="rounded-full border border-status-completed/60 px-2 text-xs leading-5 text-status-completed">
@@ -89,6 +88,13 @@ export function ExtensionSettingsTab({
           names={names}
           project={project}
           defaultBranch={workspace.defaultBranch}
+          badge={
+            protectedBranch ? (
+              <span className="rounded-full border border-status-completed/60 px-2 font-sans text-xs leading-5 text-status-completed">
+                {t("settingsTab.protectedTag")}
+              </span>
+            ) : undefined
+          }
           onValueChange={setChosen}
         />
       </Field>
@@ -185,9 +191,9 @@ function BranchSettings({
       }}
     >
       <Field>
-        <FieldLabel>{t("add.apps", { targets: extension.targets.join(", ") })}</FieldLabel>
+        <FieldLabel>{t("add.apps", { targets: targetsText(extension.targets) })}</FieldLabel>
         <MultiCombobox
-          aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
+          aria-label={t("add.apps", { targets: targetsText(extension.targets) })}
           placeholder={t("add.pickApps")}
           disabled={busy || protectedBranch}
           options={read.data.applications.map((application) => {

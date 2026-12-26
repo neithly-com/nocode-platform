@@ -39,6 +39,7 @@ import {
   BringsList,
   type BringsKind,
 } from "#src/components/extensions/extension-brings";
+import { targetsText } from "#src/components/extensions/extension-names";
 import {
   defaultSettings,
   type Settings,
@@ -502,12 +503,12 @@ function Choices({
           <>
             <CommunityNotice extension={extension} />
             {branchField}
-            <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
+            <Group title={t("add.apps", { targets: targetsText(extension.targets) })}>
               {read.applications.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
               ) : (
                 <MultiCombobox
-                  aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
+                  aria-label={t("add.apps", { targets: targetsText(extension.targets) })}
                   placeholder={t("add.pickApps")}
                   disabled={busy}
                   options={read.applications.map((application) => {

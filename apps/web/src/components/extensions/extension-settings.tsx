@@ -5,6 +5,9 @@ import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { cn } from "#src/lib/utils";
 
+/** A name of the code said as a word: no label given, the name with a capital. */
+const spoken = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
 /** What the settings of an extension hold: a switch is a boolean, a choice is one of its options. */
 export type Settings = Record<string, boolean | string>;
 
@@ -41,7 +44,11 @@ export function SettingsFields({
     >
       {extension.planSettings.map((setting) => {
         const label =
-          setting.label === null ? setting.name : french ? setting.label.fr : setting.label.en;
+          setting.label === null
+            ? spoken(setting.name)
+            : french
+              ? setting.label.fr
+              : setting.label.en;
         const value = settings[setting.name];
         return (
           <li key={setting.name} className={cn(framed && "px-3 py-2.5")}>
@@ -61,7 +68,7 @@ export function SettingsFields({
                 >
                   {setting.options.map((option) => (
                     <option key={option} value={option}>
-                      {option}
+                      {spoken(option)}
                     </option>
                   ))}
                 </Select>

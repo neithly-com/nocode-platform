@@ -125,6 +125,7 @@
     }
   },
   "settingsTab": {
+    "protectedTag": "protected",
     "installedOn": "Installed on {{branch}}",
     "read": "Version {{version}} · settings read from the branch",
     "notThere": "{{name}} is not on {{branch}}: pick the branch where it is added.",

@@ -130,6 +130,7 @@
     }
   },
   "settingsTab": {
+    "protectedTag": "protégée",
     "installedOn": "Installée sur {{branch}}",
     "read": "Version {{version}} · réglages lus sur la branche",
     "notThere": "{{name}} n'est pas sur {{branch}} : choisissez la branche où elle est ajoutée.",
