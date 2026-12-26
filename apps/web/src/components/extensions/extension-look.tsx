@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { apiAddress } from "#src/lib/api-address";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -56,7 +57,7 @@ export function ExtensionMark({
   if (extension.icon && !broken) {
     return (
       <img
-        src={extension.icon}
+        src={apiAddress(extension.icon)}
         alt=""
         onError={() => setBroken(true)}
         className={cn("size-10 shrink-0 rounded-[10px] object-cover", className)}

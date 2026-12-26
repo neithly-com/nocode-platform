@@ -366,6 +366,11 @@
       "checks": "Checked"
     }
   },
+  "community": {
+    "title": "Community extension, written by {{author}}",
+    "body": "Its code runs in your application: it can read all your data and your secret variables, and send them elsewhere. Add it only if you trust {{author}}.",
+    "read": "Read its code"
+  },
   "maintenance": {
     "chip": "Unmaintained",
     "hide": "Hide unmaintained extensions",

@@ -7,12 +7,8 @@ import type { Transport } from "@repo/environment-reader";
 import { checkEnvironment } from "#src/check";
 import { readCode } from "#src/code";
 import { CONFIG_FILE, ConfigError, keyOf, keyVariable, readConfig } from "#src/config";
-import {
-  buildExtension,
-  checkExtensionFolder,
-  ExtensionError,
-  initExtension,
-} from "#src/extension";
+import { buildExtension, checkExtensionFolder, ExtensionError } from "#src/extension";
+import { initExtension, isModel, MODELS } from "#src/init";
 import { assetsFromFolder, embeddedAssets, startPreview } from "#src/preview";
 import { report, reportProject } from "#src/report";
 import { checkProject } from "#src/static";
@@ -36,12 +32,13 @@ application expects and has no value for, and the unfinished runs of versions th
 Exit code: 0 nothing breaks, 1 a deployment would break something, 2 something could not be checked
 or the command was misused.
 
-       neithly-studio extension init <folder> --id <owner/name>
+       neithly-studio extension init <folder> --id <owner/name> [--model screens|nodes|sign-in]
        neithly-studio extension build [<folder>]
        neithly-studio extension check [<folder>]
        neithly-studio extension preview [<folder>]
 
-For the author of an extension (ADR 0051). init starts a module in an empty folder. build writes
+For the author of an extension (ADR 0051). init starts a module in an empty folder, from
+a model: a screen (screens, the default), nodes of the editor (nodes) or a sign-in. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
 the extension without building a project: its manifest, its description, icon, README and license,
 its plans against those build writes, its permissions against what its plans do.
@@ -72,6 +69,7 @@ export async function run(
       options: {
         env: { type: "string" },
         id: { type: "string" },
+        model: { type: "string" },
         root: { type: "string" },
         json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
@@ -86,7 +84,7 @@ export async function run(
     io.out(USAGE);
     return 0;
   }
-  if (positionals[0] === "extension") return runExtension(positionals.slice(1), values.id, io, env);
+  if (positionals[0] === "extension") return runExtension(positionals.slice(1), values, io, env);
   if (positionals[0] !== "check" || positionals.length > 1) {
     io.err(USAGE);
     return 2;
@@ -167,7 +165,7 @@ async function previewAssets(env: Readonly<Record<string, string | undefined>>) 
 /** `neithly-studio extension <command> [<folder>]`. */
 async function runExtension(
   args: readonly string[],
-  id: string | undefined,
+  { id, model = "screens" }: { id?: string | undefined; model?: string | undefined },
   io: Io,
   env: Readonly<Record<string, string | undefined>>,
 ) {
@@ -209,8 +207,14 @@ async function runExtension(
       io.err(`neithly-studio extension init needs --id <owner/name>\n\n${USAGE}`);
       return 2;
     }
+    if (command === "init" && !isModel(model)) {
+      io.err(`There is no model ${model}: ${Object.keys(MODELS).join(", ")}\n`);
+      return 2;
+    }
     const built =
-      command === "init" ? await initExtension(folder, id!) : await buildExtension(folder);
+      command === "init" && isModel(model)
+        ? await initExtension(folder, id!, model)
+        : await buildExtension(folder);
     io.out(built.plans.map((plan) => `Wrote ${plan}\n`).join(""));
     if (built.settingsWritten) io.out("Wrote the settings of extension.json\n");
     io.out(built.problems.map((problem) => `✗ ${problem}\n`).join(""));

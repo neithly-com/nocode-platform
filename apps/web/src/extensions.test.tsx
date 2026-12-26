@@ -501,7 +501,7 @@ describe("the icon and the banner an author gives", () => {
     const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
     await expect
       .poll(() => imageOf(card)?.getAttribute("src"))
-      .toBe("/extensions/fastapi/images/icon?v=1.1.0");
+      .toBe("/api/extensions/fastapi/images/icon?v=1.1.0");
     // One that gives none keeps the mark of its type.
     const other = screen.getByRole("listitem").filter({ hasText: "Django" });
     expect(imageOf(other)).toBeNull();
@@ -568,8 +568,8 @@ describe("the icon and the banner an author gives", () => {
     const header = heading.element().closest("header")!;
     const sources = [...header.querySelectorAll("img")].map((image) => image.getAttribute("src"));
     expect(sources).toEqual([
-      "/extensions/fastapi/images/banner?v=1.1.0",
-      "/extensions/fastapi/images/icon?v=1.1.0",
+      "/api/extensions/fastapi/images/banner?v=1.1.0",
+      "/api/extensions/fastapi/images/icon?v=1.1.0",
     ]);
     // The banner is above the title, which the icon overlaps.
     const banner = header.querySelectorAll("img")[0]!.getBoundingClientRect();
@@ -1393,6 +1393,58 @@ describe("adding a module to a project", () => {
       .toBeEnabled();
     expect(dialog.getByRole("button", { name: "Continuer" }).elements()).toHaveLength(0);
     expect(dialog.getByRole("list", { name: "Étapes de l'ajout" }).elements()).toHaveLength(0);
+  });
+
+  it("warns, on the first step, before adding an extension that is not official, with a link to its code", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", ({ request }) =>
+        HttpResponse.json({
+          branch: new URL(request.url).searchParams.get("branch") ?? "",
+          extensions: [],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      getListExtensionsMockHandler({
+        extensions: [{ ...basicAuth, tier: "community", source: django.source }],
+        unread: 0,
+      }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+
+    await expect
+      .element(dialog.getByText("Extension communautaire, écrite par someone"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/peut lire toutes vos données/)).toBeVisible();
+    await expect
+      .element(dialog.getByRole("link", { name: "Lire son code" }))
+      .toHaveAttribute("href", "https://github.com/someone/extensions/tree/v1.0.0/django");
+    // It warns and never blocks: the next step opens.
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    await expect.element(dialog.getByText("Extension communautaire")).not.toBeInTheDocument();
+  });
+
+  it("shows no warning for an official extension", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", ({ request }) =>
+        HttpResponse.json({
+          branch: new URL(request.url).searchParams.get("branch") ?? "",
+          extensions: [],
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await expect.element(dialog.getByRole("button", { name: /Branche/ })).toBeVisible();
+    await expect.element(dialog.getByText("Extension communautaire")).not.toBeInTheDocument();
   });
 
   it("asks the branch the module goes on, the one the editor opens on by default", async () => {

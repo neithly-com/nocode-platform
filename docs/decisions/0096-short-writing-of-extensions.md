@@ -62,7 +62,7 @@ flowchart LR
 - The tool reads sources without running them: `build`, the install and the editor read both
   writings, and make the same plan of the same extension.
 - Two things change in a file as it enters a project: `table("users")` takes its whole name,
-  `basic_auth_users`, and `@neithly/sdk`, the name an author installs the SDK by, becomes
+  `basic_auth_users`, and `@neithly-com/sdk`, the name an author installs the SDK by, becomes
   `@repo/extension-sdk`, the copy the project has. An alias of the package was rejected: the
   applications bundle `@repo/*` only, and would look for the other name once running.
 - The lock says how to read the settings kept in a variable (`variables`, version 5 of the lock). An

@@ -31,6 +31,7 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
 import { TYPE_NAMES } from "#src/components/column-type";
+import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import {
   ALL_OPEN_UP_TO,
@@ -502,6 +503,7 @@ function Choices({
       >
         {here === "where" && (
           <>
+            <CommunityNotice extension={extension} />
             {branchField}
             <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
               {read.applications.length === 0 ? (
