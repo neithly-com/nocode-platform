@@ -610,13 +610,7 @@ function Choices({
       {busy && <BusyBar />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {last && shown !== undefined && (
-          <p className="mr-auto text-xs text-muted-foreground">
-            {t("add.files", {
-              added: shown.files.filter((file) => file.change === "added").length,
-              changed: shown.files.filter((file) => file.change === "changed").length,
-              removed: shown.files.filter((file) => file.change === "removed").length,
-            })}
-          </p>
+          <p className="mr-auto text-xs text-muted-foreground">{filesLine(shown.files, t)}</p>
         )}
         {installed && here === "where" && (
           <div className="mr-auto flex items-center gap-1">
@@ -711,6 +705,20 @@ function Problems({
 }
 
 /** What the plan writes, by kind, for the last step: the kinds an extension can bring, as the plan reads them. */
+/** The count of files in the footer: only the kinds there are, each said in the singular or plural. */
+function filesLine(files: ExtensionPreview["files"], t: TFunction<"extensions">) {
+  const kinds = [
+    ["added", "filesAdded"],
+    ["changed", "filesChanged"],
+    ["removed", "filesRemoved"],
+  ] as const;
+  return kinds
+    .map(([change, key]) => [key, files.filter((file) => file.change === change).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => t(`add.${key}`, { count }))
+    .join(", ");
+}
+
 /** As the changes of the editor colour them: added green, changed amber, removed red. */
 const FILE_TONE = {
   added: "text-status-completed",

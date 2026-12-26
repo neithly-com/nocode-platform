@@ -1177,9 +1177,7 @@ describe("adding a module to a project", () => {
     await goOn(dialog, 1);
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
     await expect.element(dialog.getByText("/auth/login")).toBeVisible();
-    await expect
-      .element(dialog.getByText(/1 fichiers ajoutés, 1 modifiés, 0 retirés/))
-      .toBeVisible();
+    await expect.element(dialog.getByText(/1 fichier ajouté, 1 modifié/)).toBeVisible();
     await expect
       .poll(() => asked.at(-1))
       .toEqual({

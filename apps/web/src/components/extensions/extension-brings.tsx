@@ -89,7 +89,7 @@ export function BringsList({ kinds }: { kinds: BringsKind[] }) {
 
 function BringsRow({ item, kind }: { item: BringsItem; kind: BringsKind }) {
   return (
-    <li className="border-b px-3 py-2 last:border-b-0">
+    <li className="border-b py-2 pr-3 pl-9 last:border-b-0">
       <Tooltip content={item.origin}>
         <div className="flex min-w-0 items-center gap-2.5">
           <kind.icon aria-hidden className={cn("size-4 shrink-0", PLACE_COLOR[kind.color].text)} />

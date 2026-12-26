@@ -139,7 +139,12 @@
     "preview": "What it writes",
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
-    "files": "{{added}} files added, {{changed}} changed, {{removed}} removed",
+    "filesAdded_one": "{{count}} file added",
+    "filesAdded_other": "{{count}} files added",
+    "filesChanged_one": "{{count}} changed",
+    "filesChanged_other": "{{count}} changed",
+    "filesRemoved_one": "{{count}} removed",
+    "filesRemoved_other": "{{count}} removed",
     "hookAfter": "after {{names}}",
     "hookBefore": "before {{names}}",
     "hookPoints": {
