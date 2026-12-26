@@ -142,13 +142,20 @@ describe("PackagesService", () => {
     expect(await service.logo("no-repo")).toEqual({ logo: null });
   });
 
-  it("relays the downloads of each day, and null when the executor had none", async () => {
+  it("relays the downloads of each week, and null when the executor had none", async () => {
     const { service, executor } = setup();
-    executor.downloadsOfRegistry.necord = [{ day: "2026-12-01", downloads: 10 }];
+    executor.downloadsOfRegistry.necord = [{ from: "2026-12-01", to: "2026-12-07", downloads: 10 }];
     expect(await service.downloads("necord")).toEqual({
-      days: [{ day: "2026-12-01", downloads: 10 }],
+      weeks: [{ from: "2026-12-01", to: "2026-12-07", downloads: 10 }],
     });
-    expect(await service.downloads("unknown")).toEqual({ days: null });
+    expect(await service.downloads("unknown")).toEqual({ weeks: null });
+  });
+
+  it("relays the picture of a collaborator, and null when there is none", async () => {
+    const { service, executor } = setup();
+    executor.avatars.set("necord/ada", "data:image/png;base64,AAAA");
+    expect(await service.avatar("necord", "ada")).toEqual({ avatar: "data:image/png;base64,AAAA" });
+    expect(await service.avatar("necord", "nobody")).toEqual({ avatar: null });
   });
 
   it("asks the executor for the popular packages of the frameworks, nothing else", async () => {
