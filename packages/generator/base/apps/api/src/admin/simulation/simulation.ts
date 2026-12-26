@@ -9,9 +9,10 @@ export const simulatedAnswer = z.enum(["yes", "no", "depends"]);
 /**
  * How a count was made: `exact`, `approximate` (a statistic of the database, not a count),
  * `too-long` (the count was stopped, no number), or `depends` (their own rows or their group's:
- * a role and some profiles alone do not say, a person does).
+ * a role and some profiles alone do not say, a person does), or `at-most` (`visible` is the most
+ * the read could reach, not the number: the rows of a group when only their own are reached).
  */
-export const simulatedCount = z.enum(["exact", "approximate", "too-long", "depends"]);
+export const simulatedCount = z.enum(["exact", "approximate", "too-long", "depends", "at-most"]);
 
 /**
  * What a simulation gives back, and nothing else: numbers and words of this closed list, never a
@@ -37,6 +38,16 @@ export const simulationResult = z
               delete: z.string().min(1).max(100).optional(),
             })
             .optional(),
+          // The scope that narrows an action, when it does and the simulator tells it: the rows reached
+          // turn on a group or on the person themselves.
+          scopes: z
+            .strictObject({
+              read: z.enum(["group", "own"]).optional(),
+              create: z.enum(["group", "own"]).optional(),
+              update: z.enum(["group", "own"]).optional(),
+              delete: z.enum(["group", "own"]).optional(),
+            })
+            .optional(),
           // The actions the role turns down, when the simulator tells it.
           refused: z
             .array(z.enum(["read", "create", "update", "delete"]))
@@ -55,11 +66,15 @@ export const simulationResult = z
   .meta({ id: "AdminSimulationResult" });
 export type SimulationResult = z.output<typeof simulationResult>;
 
-/** Who is simulated: a role and some profiles of the rules, and, when known, one person. */
+/**
+ * Who is simulated: a role and some profiles of the rules, and, when known, one person or one
+ * group (the rows of its members count).
+ */
 export interface SimulationInput {
   role: string;
   profiles: string[];
   person?: string | undefined;
+  group?: string | undefined;
 }
 
 /** What a simulator is given besides the input: the signal that stops its counts. */

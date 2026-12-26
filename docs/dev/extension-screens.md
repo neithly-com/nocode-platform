@@ -355,6 +355,17 @@ update?, delete? }` (`"role"`, or the id of the profile that grants it) and `ref
 turns down]`: the console then draws a "Comes from" column, naming a profile by the label of its
 `profiles` list. Both fields are optional, like `cost`, and the result schema stays closed.
 
+**A user or a group.** `"choose": { "person": { "label", "rows" }, "group"?: { "when", "label", "rows" } }`
+puts a two-position switch "User | Group" above the list under "Who?" (`rows` is a `picker`'s, a
+table of Dev with its label and value columns); `group` is drawn only while the extension its `when`
+names is installed. A group sends `group` in the body of the route and `input.group` to the simulator.
+With a user the counts are exact. With a group a simulator can tell `count: "at-most"` (the rows of
+the members, which the group does not settle) and the table's `scopes: { read?, create?, update?,
+delete?: "group" | "own" }`. With nobody chosen a right the role and profiles do not settle is
+never told in a sentence: the console draws the scope's mark (triangle for the group, square for
+their own rows) and the total (`▲ of 340`), with the explanation in a tooltip and in the accessible
+name. `count: "depends"` is what an older simulator still says; it reads as the same mark.
+
 **Scenarios.** `"scenarios": { "document": "scenarios.json", "path": "scenarios" }` on the `simulate`
 component keeps answers to replay. The document is one per extension, in `data/` and declared as any
 document; the array at `path` holds, in the order they were made, `{ "id", "name", "role",

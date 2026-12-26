@@ -646,6 +646,33 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
     expect(problems([{ path: "" }]).length).toBeGreaterThan(0);
   });
 
+  it("lets a simulation choose a user, and a group where an extension brings groups (#1907)", () => {
+    const rows = { table: "auth_users", label: "name" };
+    const simulate = (choose: unknown) => ({
+      type: "simulate",
+      title: "Simulation",
+      roles: { document: "p.json", path: "roles", key: "id", title: "name" },
+      choose,
+    });
+    const problems = (choose: unknown) =>
+      readScreens({
+        "a.screen.json": JSON.stringify({ ...valid, body: [simulate(choose)] }),
+      }).problems;
+    expect(problems({ person: { label: "User", rows } })).toEqual([]);
+    expect(
+      problems({
+        person: { label: "User", rows },
+        group: {
+          when: { extension: "neithly-com--scope" },
+          label: "Group",
+          rows: { table: "groups", label: "name" },
+        },
+      }),
+    ).toEqual([]);
+    // A user is always there: a group alone is not a choice.
+    expect(problems({ group: { label: "Group", rows } }).length).toBeGreaterThan(0);
+  });
+
   it("refuses a confirm that runs something else than the tool's own actions", () => {
     const bad = {
       type: "dialog",
