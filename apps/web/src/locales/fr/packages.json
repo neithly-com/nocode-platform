@@ -182,6 +182,7 @@
     "collaborators": {
       "title": "Collaborateurs · {{count}}",
       "more_one": "et {{count}} autre",
+      "more_many": "et {{count}} autres",
       "more_other": "et {{count}} autres"
     }
   },
