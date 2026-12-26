@@ -7,6 +7,8 @@ import type { Transport } from "@repo/environment-reader";
 import { checkEnvironment } from "#src/check";
 import { readCode } from "#src/code";
 import { CONFIG_FILE, ConfigError, keyOf, keyVariable, readConfig } from "#src/config";
+import { runDev, spawnCommand } from "#src/dev";
+import { devAssets } from "#src/dev-assets";
 import { buildExtension, checkExtensionFolder, ExtensionError } from "#src/extension";
 import { initExtension, isModel, MODELS } from "#src/init";
 import { assetsFromFolder, embeddedAssets, startPreview } from "#src/preview";
@@ -36,12 +38,17 @@ or the command was misused.
        neithly-studio extension build [<folder>]
        neithly-studio extension check [<folder>]
        neithly-studio extension preview [<folder>]
+       neithly-studio extension dev [<folder>] [--with <folder>]... [--set <name>=<value>]... [--port <port>]
 
 For the author of an extension (ADR 0051). init starts a module in an empty folder, from
 a model: a screen (screens, the default), nodes of the editor (nodes) or a sign-in. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
 the extension without building a project: its manifest, its description, icon, README and license,
 its plans against those build writes, its permissions against what its plans do.
+dev makes a test project in <folder>/.neithly-studio (an API, with pnpm), installs the extension in it as the
+tool does and installs it again at each save, with the server of the project running. The extensions it
+requires are installed too, from the folders beside it or --with. --set chooses the setting a plan is
+for (booleans and choices), --port the port of the API (3000).
 Exit code: 0 it passes, 1 it does not, 2 the command was misused or the folder could not be read.
 `;
 
@@ -69,6 +76,9 @@ export async function run(
       options: {
         env: { type: "string" },
         id: { type: "string" },
+        with: { type: "string", multiple: true },
+        set: { type: "string", multiple: true },
+        port: { type: "string" },
         model: { type: "string" },
         root: { type: "string" },
         json: { type: "boolean" },
@@ -165,12 +175,24 @@ async function previewAssets(env: Readonly<Record<string, string | undefined>>) 
 /** `neithly-studio extension <command> [<folder>]`. */
 async function runExtension(
   args: readonly string[],
-  { id, model = "screens" }: { id?: string | undefined; model?: string | undefined },
+  {
+    id,
+    model = "screens",
+    with: withFolders = [],
+    set = [],
+    port = "3000",
+  }: {
+    id?: string | undefined;
+    model?: string | undefined;
+    with?: string[] | undefined;
+    set?: string[] | undefined;
+    port?: string | undefined;
+  },
   io: Io,
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const [command, folder = process.cwd(), ...more] = args;
-  if (more.length > 0 || !["init", "build", "check", "preview"].includes(command ?? "")) {
+  if (more.length > 0 || !["init", "build", "check", "preview", "dev"].includes(command ?? "")) {
     io.err(USAGE);
     return 2;
   }
@@ -183,6 +205,22 @@ async function runExtension(
       }
       io.out(problems.map((problem) => `✗ ${problem}\n`).join(""));
       return 1;
+    }
+    if (command === "dev") {
+      if (!/^\d+$/.test(port) || Number(port) > 65535) {
+        io.err(`--port ${port} is not a port\n`);
+        return 2;
+      }
+      return await runDev({
+        folder,
+        with: withFolders,
+        settings: set,
+        port: Number(port),
+        assets: devAssets(),
+        command: spawnCommand,
+        out: io.out,
+        err: io.err,
+      });
     }
     if (command === "preview") {
       const assets = await previewAssets(env);

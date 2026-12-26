@@ -408,3 +408,11 @@ comes with the image, once one is signed) is used. `EXTENSION_REGISTRY_FILE` rea
 else (no fetch, no kept copy); `EXTENSION_REGISTRY_KEY` replaces the key (tests). To publish: put the
 signed `registry.json` at the root of `neithly-studio-registry`; its Index Action serves it. A lost
 private key means a new pair, a new public key in the tool and a new release.
+
+## Trying an extension in a project (ADR 0105)
+
+`neithly-studio extension dev` (`packages/cli/src/dev.ts`) makes the starter of the tool in
+`.neithly-studio/dev-project`, installs the extension with `planInstallSet` and watches the folder.
+The base of the generator and the runtime files are carried by the bundle (`dev-assets-embedded.ts`,
+swapped by `build.ts`); from the sources they are read from the repository. To run it from the
+repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle.
