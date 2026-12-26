@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { brokenEvent, eventFileProblem, eventLabel, eventName, MAX_EVENT_KB } from "./event-files";
+import { expectLinear } from "./testing";
 
 const file = (content: string, { label = '"Payment received"', head = "" } = {}) =>
   `import { event } from "@neithly/sdk";
@@ -178,7 +179,7 @@ describe("a file that is too large, or that nothing closes", () => {
   });
 
   // Each made the reading look again, from every character, for an end that never comes. Twice the
-  // size took four times as long, or far more: twice the largest file still takes an instant.
+  // size took four times as long, or far more.
   it.each([
     ["words with no import", "a "],
     ["imports from nowhere", "import a "],
@@ -192,19 +193,19 @@ describe("a file that is too large, or that nothing closes", () => {
     ["brackets left open", "({["],
     ["documentations left open", ".describe("],
     ["an import that names nothing", " ", "import"],
-  ])("is read in an instant: %s", (_, repeated, head = "") => {
-    const text = head + repeated.repeat((MAX_EVENT_KB * 2048) / repeated.length);
-    const whole = `export default event("Paid", { id: ${text}`;
-    const start = performance.now();
-    for (const [before, after] of [
-      [text, `${text} `],
-      [whole, `${whole} `],
-    ] as const) {
-      brokenEvent(before, after);
-      eventLabel(after);
-      eventFileProblem("src/a.event.ts", after.slice(0, MAX_EVENT_KB * 1000));
-    }
-    expect(performance.now() - start).toBeLessThan(1500);
+  ])("is read in a time that follows its size: %s", (_, repeated, head = "") => {
+    expectLinear(
+      MAX_EVENT_KB * 2048,
+      (size) => head + repeated.repeat(size / repeated.length),
+      (text) => {
+        const whole = `export default event("Paid", { id: ${text}`;
+        for (const said of [text, whole]) {
+          brokenEvent(said, `${said} `);
+          eventLabel(said);
+          eventFileProblem("src/a.event.ts", said.slice(0, MAX_EVENT_KB * 1000));
+        }
+      },
+    );
   });
 
   it("does not hide what follows a comment or a string left open", () => {
