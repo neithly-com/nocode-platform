@@ -176,7 +176,7 @@ To refuse a request, throw `new WorkflowError(404, "Unknown product")`: the API 
 status and that message.
 
 An extension that must run a workflow of the project inside its own transaction (the « New person »
-workflow of a sign-in, ADR 0100) calls `engine.callWorkflow(slug, input, { tx })`. The workflow runs
+workflow of a sign-in) calls `engine.callWorkflow(slug, input, { tx })`. The workflow runs
 in the request, over the transaction `tx`: the rows it writes commit or roll back with the
 extension's, its `transaction` blocks are savepoints, and a block that fails is undone alone. Nothing
 is recorded in `wf`, so the input (a sign-up) is kept nowhere, and a field the workflow does not

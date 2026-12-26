@@ -188,7 +188,7 @@ export interface Engine {
   /**
    * What an extension does to run a workflow of the project, by its slug, and wait for what it
    * returns: in the request, in the transaction `tx` it is lent, so that what the workflow writes
-   * and what the extension writes commit together or not at all (ADR 0100). Nothing is recorded,
+   * and what the extension writes commit together or not at all. Nothing is recorded,
    * the input is kept nowhere, and a field the workflow does not declare is refused (422).
    */
   callWorkflow<Output = unknown>(

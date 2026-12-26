@@ -9,8 +9,8 @@ import { step, stepAwareDb, transaction } from "../steps";
 import { recordEffect, testEvent } from "../testing/fixtures";
 import { useHarness } from "../testing/harness";
 
-// An extension runs a workflow of the project in its own transaction and waits for the answer
-// (ADR 0100): the row of the workflow and what the extension writes commit together, or not at all.
+// An extension runs a workflow of the project in its own transaction and waits for the answer:
+// the row of the workflow and what the extension writes commit together, or not at all.
 
 const t = useHarness();
 const db = stepAwareDb(t.db);
