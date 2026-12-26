@@ -1318,6 +1318,37 @@ describe("adding a module to a project", () => {
     await expect.element(dialog.getByText("api.later@1")).toBeVisible();
   });
 
+  it("keeps the window at the same height and place from step to step", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", ({ request }) =>
+        HttpResponse.json({
+          branch: new URL(request.url).searchParams.get("branch") ?? "",
+          extensions: [],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    const box = () => {
+      const { top, height } = dialog.element().getBoundingClientRect();
+      return { top, height };
+    };
+    const first = box();
+    await goOn(dialog, 1);
+    await expect.element(dialog.getByText("Inscription")).toBeVisible();
+    expect(box()).toEqual(first);
+    await goOn(dialog, 1);
+    await expect.element(dialog.getByRole("button", { name: /Ajouter/ }).last()).toBeVisible();
+    expect(box()).toEqual(first);
+  });
+
   it("asks the branch the module goes on, the one the editor opens on by default", async () => {
     const asked: { branch: string }[] = [];
     worker.use(

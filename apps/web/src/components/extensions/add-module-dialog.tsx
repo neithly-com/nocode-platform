@@ -112,7 +112,14 @@ export function AddModuleDialog({
           setPane(undefined);
         }
       }}
-      className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-[min(40rem,calc(100vw-2rem))] flex-col gap-4 p-5"
+      className={cn(
+        "flex w-[min(40rem,calc(100vw-2rem))] flex-col gap-4 p-5",
+        // The add form keeps one height from step to step, so the title, the steps and the buttons
+        // stay where they are (the content scrolls only when it overflows); the other panes fit.
+        pane === undefined && added === undefined
+          ? "h-[min(44rem,calc(100dvh-2rem))]"
+          : "max-h-[min(44rem,calc(100dvh-2rem))]",
+      )}
     >
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
       {(added || pane?.kind !== "remove") && (
@@ -422,7 +429,7 @@ function Choices({
 
   return (
     <form
-      className="flex min-h-0 flex-col gap-4"
+      className="flex min-h-0 flex-1 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!last) {
@@ -434,7 +441,7 @@ function Choices({
     >
       {notice}
       <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto" data-scroll="">
         {here === "where" && (
           <>
             {branchField}
