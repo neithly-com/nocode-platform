@@ -10,9 +10,14 @@ import { NotFound } from "#src/repository";
 const PACKUMENT = {
   description: "Discord bots using NestJS",
   readme: "# Necord",
-  maintainers: [{ name: "a" }, { name: "b" }],
+  maintainers: [{ name: "a", email: "a@example.com" }, { name: "b" }],
   "dist-tags": { latest: "7.1.2", next: "8.0.0-beta.1" },
-  time: { "7.1.1": "2026-11-01T00:00:00.000Z", "7.1.2": "2026-12-23T00:00:00.000Z" },
+  time: {
+    created: "2026-10-01T00:00:00.000Z",
+    modified: "2026-12-24T00:00:00.000Z",
+    "7.1.1": "2026-11-01T00:00:00.000Z",
+    "7.1.2": "2026-12-23T00:00:00.000Z",
+  },
   versions: {
     "7.1.1": { license: "MIT" },
     "7.1.2": {
@@ -55,13 +60,24 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
       installScripts: { postinstall: "opencollective" },
       types: "included",
       repository: "https://github.com/necordjs/necord",
-      maintainers: 2,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      // The newest version's date, not `modified`, which moves for any change of the package.
+      lastPublishedAt: "2026-12-23T00:00:00.000Z",
+      // Their names only: the address of a collaborator never leaves the server.
+      maintainers: [{ name: "a" }, { name: "b" }],
       readme: "# Necord",
       peerDependencies: { rxjs: "^7", "reflect-metadata": "^0.2" },
       // Only the peers of the package, and only those it marks optional.
       optionalPeers: ["rxjs"],
     });
     expect(manifest.versions.map((entry) => entry.version)).toEqual(["7.1.2", "7.1.1"]);
+  });
+
+  it("keeps the address of each collaborator for their picture, an hour", async () => {
+    const { client, asked } = registry(() => json(PACKUMENT));
+    expect([...(await client.maintainerAddresses("necord"))]).toEqual([["a", "a@example.com"]]);
+    await client.maintainerAddresses("necord");
+    expect(asked).toHaveLength(1);
   });
 
   it("encodes a scoped name and resolves an exact version", async () => {

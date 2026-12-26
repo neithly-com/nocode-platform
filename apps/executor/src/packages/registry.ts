@@ -55,6 +55,9 @@ export type PackageManifest = {
   license: string | null;
   deprecated: string | null;
   publishedAt: string | null;
+  /** When the package was created, and when its latest version was published. */
+  createdAt: string | null;
+  lastPublishedAt: string | null;
   /** Install scripts by name (`preinstall`, `install`, `postinstall`), with their command. */
   installScripts: Record<string, string>;
   /** Whether it ships its own types, or has an `@types/` package. */
@@ -65,7 +68,8 @@ export type PackageManifest = {
   optionalPeers: string[];
   repository: string | null;
   homepage: string | null;
-  maintainers: number;
+  /** The names only: an address is the registry's, and stays on the server (`maintainerAddresses`). */
+  maintainers: { name: string }[];
   readme: string | null;
   /** The other versions, the latest first, for the Versions tab. */
   versions: { version: string; publishedAt: string | null }[];
@@ -337,6 +341,28 @@ export class Registry {
     return urlOf(found?.repository);
   }
 
+  /**
+   * The address of each collaborator of a package, by name, for the picture only: it is asked of
+   * the registry again at most an hour after, and never sent on to the console.
+   */
+  async maintainerAddresses(name: string): Promise<Map<string, string>> {
+    const clean = packageName(name);
+    const kept = this.addresses.get(clean);
+    if (kept && Date.now() - kept.at < 3_600_000) return kept.byName;
+    const scanned = await this.scanned(clean, "latest");
+    const byName = new Map(
+      maintainersOf((scanned.fields as Packument).maintainers).flatMap(({ name: who, email }) =>
+        email ? [[who, email] as const] : [],
+      ),
+    );
+    if (this.addresses.size >= 200)
+      this.addresses.delete(this.addresses.keys().next().value as string);
+    this.addresses.set(clean, { at: Date.now(), byName });
+    return byName;
+  }
+
+  private readonly addresses = new Map<string, { at: number; byName: Map<string, string> }>();
+
   async manifest(name: string, version?: string): Promise<PackageManifest> {
     const wanted = packageVersion(version);
     const clean = packageName(name);
@@ -367,6 +393,8 @@ export class Registry {
       license: licenseOf(found.license ?? document.license),
       deprecated: typeof found.deprecated === "string" ? found.deprecated : null,
       publishedAt: times[resolved] ?? null,
+      createdAt: times.created ?? null,
+      lastPublishedAt: lastPublishedOf(times, scanned.versionNames),
       installScripts,
       types: found.types || found.typings || found.exports ? "included" : "none",
       dependencies: found.dependencies ?? {},
@@ -376,7 +404,7 @@ export class Registry {
       ),
       repository: urlOf(found.repository ?? document.repository),
       homepage: typeof found.homepage === "string" ? found.homepage : null,
-      maintainers: document.maintainers?.length ?? 0,
+      maintainers: maintainersOf(document.maintainers).map(({ name }) => ({ name })),
       readme: typeof document.readme === "string" ? document.readme.slice(0, 200_000) : null,
       versions: scanned.versionNames
         .toReversed()
@@ -386,12 +414,33 @@ export class Registry {
   }
 }
 
+/** The collaborators of a document, those that have a name; the registry says `{ name, email }`. */
+function maintainersOf(found: unknown): { name: string; email: string | null }[] {
+  if (!Array.isArray(found)) return [];
+  return found.flatMap((entry: { name?: unknown; email?: unknown } | null) =>
+    typeof entry?.name === "string"
+      ? [{ name: entry.name, email: typeof entry.email === "string" ? entry.email : null }]
+      : [],
+  );
+}
+
+/**
+ * The date of the latest publication: the newest of the versions' own dates. `modified` moves for
+ * a deprecation or a new collaborator too, so it does not say when something was published.
+ */
+function lastPublishedOf(times: Record<string, string>, versions: readonly string[]) {
+  const dates = versions.flatMap((version) => (times[version] ? [times[version]] : []));
+  return dates.length === 0
+    ? null
+    : dates.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
+}
+
 type Packument = {
   description?: string;
   license?: unknown;
   repository?: unknown;
   readme?: unknown;
-  maintainers?: unknown[];
+  maintainers?: unknown;
   time?: Record<string, string>;
   "dist-tags"?: Record<string, string>;
   versions?: Record<string, Version>;
