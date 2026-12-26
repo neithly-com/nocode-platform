@@ -18,15 +18,18 @@ export function FolderElementDialog({
   elementFolder,
   nameRef,
   place,
+  lead,
   children,
   ...dialog
-}: Omit<ComponentProps<typeof ElementDialog>, "initialFocus" | "className" | "formClassName"> & {
+}: Omit<ComponentProps<typeof ElementDialog>, "initialFocus" | "formClassName"> & {
   /** The folder the window was opened on. */
   folder: string;
   elementFolder: ReturnType<typeof useElementFolder>;
   nameRef: RefObject<HTMLInputElement | null>;
   /** Asked in place of the folder, where there is none to choose yet. */
   place?: ReactNode;
+  /** Before everything else: what a window that goes on from another (a route) says first. */
+  lead?: ReactNode;
 }) {
   return (
     <ElementDialog
@@ -34,6 +37,7 @@ export function FolderElementDialog({
       // Its name first, the folder being filled: the folder first when it is still to choose.
       initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
     >
+      {lead}
       {place ?? <ElementFolderField folder={elementFolder} disabled={dialog.sending} />}
       {children}
     </ElementDialog>

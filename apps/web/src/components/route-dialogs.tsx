@@ -146,6 +146,8 @@ export function NewRouteDialog({
   controller,
   workflows,
   onLinkWorkflow,
+  onNewWorkflowHere,
+  initialWorkflow = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -161,9 +163,13 @@ export function NewRouteDialog({
   workflows?: readonly IndexedWorkflow[];
   /** With it, « Route avec workflow » stays in this window and links a workflow that exists. */
   onLinkWorkflow?: (link: WorkflowLink) => Promise<string | undefined>;
+  /** « Nouveau workflow » of the link: the caller goes on in its own window, this one stays open. */
+  onNewWorkflowHere?: () => void;
+  /** Opens on « Route avec workflow ». */
+  initialWorkflow?: boolean;
 }) {
   const { t } = useTranslation("editor");
-  const [withWorkflow, setWithWorkflow] = useState(false);
+  const [withWorkflow, setWithWorkflow] = useState(initialWorkflow);
   const [linked, setLinked] = useState("");
   const [linkMethod, setLinkMethod] = useState<(typeof METHODS)[number]>("POST");
   const [linkPath, setLinkPath] = useState("");
@@ -259,46 +265,18 @@ export function NewRouteDialog({
         <Globe aria-hidden className="size-4 text-muted-foreground" />
         {t("flows.new.title")}
       </Dialog.Title>
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          aria-pressed={!withWorkflow}
-          onClick={() => setWithWorkflow(false)}
-          className={cn(
-            "flex flex-col gap-1.5 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
-            !withWorkflow && "border-ring",
-          )}
-        >
-          <span className="flex items-center gap-2 text-sm font-medium">
-            <Globe aria-hidden className="size-4" />
-            {t("flows.new.simple")}
-          </span>
-          <span className="text-xs text-muted-foreground">{t("flows.new.simpleText")}</span>
-        </button>
-        <button
-          type="button"
-          disabled={!onNewWorkflow && !onLinkWorkflow}
-          aria-pressed={withWorkflow}
-          onClick={() => {
-            if (onLinkWorkflow) {
-              setWithWorkflow(true);
-              return;
-            }
+      <RouteKinds
+        workflow={withWorkflow}
+        workflowDisabled={!onNewWorkflow && !onLinkWorkflow}
+        onChange={(next) => {
+          if (next && !onLinkWorkflow) {
             onOpenChange(false);
             onNewWorkflow?.();
-          }}
-          className={cn(
-            "flex flex-col gap-1.5 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:opacity-50",
-            withWorkflow && "border-ring",
-          )}
-        >
-          <span className="flex items-center gap-2 text-sm font-medium">
-            <Workflow aria-hidden className="size-4" />
-            {t("flows.new.withWorkflow")}
-          </span>
-          <span className="text-xs text-muted-foreground">{t("flows.new.withWorkflowText")}</span>
-        </button>
-      </div>
+            return;
+          }
+          setWithWorkflow(next);
+        }}
+      />
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -327,8 +305,8 @@ export function NewRouteDialog({
         {withWorkflow && onLinkWorkflow ? (
           <LinkFields
             workflows={workflows ?? []}
-            onNewWorkflow={onNewWorkflow}
-            close={() => onOpenChange(false)}
+            onNewWorkflow={onNewWorkflowHere ?? onNewWorkflow}
+            close={onNewWorkflowHere ? () => undefined : () => onOpenChange(false)}
             ids={{
               workflow: workflowId,
               method: ids.method,
@@ -629,6 +607,88 @@ export function RemoveRouteDialog({
 }
 
 /**
+ * The two kinds of « Nouvelle route »: a simple route, or one that runs a workflow. Shared by the
+ * window of a route and the one that makes the workflow, so that going from one to the other
+ * changes what is below and nothing above.
+ */
+export function RouteKinds({
+  workflow,
+  workflowDisabled = false,
+  onChange,
+}: {
+  workflow: boolean;
+  workflowDisabled?: boolean;
+  onChange: (workflow: boolean) => void;
+}) {
+  const { t } = useTranslation("editor");
+  const card = (chosen: boolean, disabled: boolean, onClick: () => void, children: ReactNode) => (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={chosen}
+      onClick={onClick}
+      className={cn(
+        "flex flex-col gap-1.5 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:opacity-50",
+        chosen && "border-ring",
+      )}
+    >
+      {children}
+    </button>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {card(
+        !workflow,
+        false,
+        () => onChange(false),
+        <>
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <Globe aria-hidden className="size-4" />
+            {t("flows.new.simple")}
+          </span>
+          <span className="text-xs text-muted-foreground">{t("flows.new.simpleText")}</span>
+        </>,
+      )}
+      {card(
+        workflow,
+        workflowDisabled,
+        () => onChange(true),
+        <>
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <Workflow aria-hidden className="size-4" />
+            {t("flows.new.withWorkflow")}
+          </span>
+          <span className="text-xs text-muted-foreground">{t("flows.new.withWorkflowText")}</span>
+        </>,
+      )}
+    </div>
+  );
+}
+
+/** The choice of a route with a workflow: one that exists, or a new one. */
+export function WorkflowChoice({
+  value,
+  onChange,
+}: {
+  value: "existing" | "new";
+  onChange: (value: "existing" | "new") => void;
+}) {
+  const { t } = useTranslation("editor");
+  return (
+    <Segmented
+      fill
+      label={t("flows.new.workflowChoice")}
+      value={value}
+      options={[
+        { value: "existing", label: t("flows.new.workflowExisting") },
+        { value: "new", label: t("flows.new.workflowNew") },
+      ]}
+      onChange={onChange}
+    />
+  );
+}
+
+/**
  * The part of « Nouvelle route » that links a workflow that exists: which one (with the route it
  * already has, if any), the method, the path and the answer of the new route, and who may call it.
  * « Nouveau workflow » goes to the creation of a workflow, as the route with a workflow always did.
@@ -670,14 +730,8 @@ function LinkFields({
   return (
     <>
       {onNewWorkflow && (
-        <Segmented
-          fill
-          label={t("flows.new.workflowChoice")}
+        <WorkflowChoice
           value="existing"
-          options={[
-            { value: "existing", label: t("flows.new.workflowExisting") },
-            { value: "new", label: t("flows.new.workflowNew") },
-          ]}
           onChange={(next) => {
             if (next !== "new") return;
             close();

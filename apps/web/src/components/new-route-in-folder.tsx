@@ -25,8 +25,15 @@ import {
   settledFile,
   useNearestModule,
 } from "#src/components/new-element";
+import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
 import { repositoryRefusal } from "#src/components/repository-refusal";
-import { NewRouteDialog, type RouteEdit, type WorkflowLink } from "#src/components/route-dialogs";
+import {
+  NewRouteDialog,
+  type RouteEdit,
+  RouteKinds,
+  type WorkflowLink,
+  WorkflowChoice,
+} from "#src/components/route-dialogs";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
@@ -89,6 +96,9 @@ export function NewRouteInFolderDialog({
   // Why there is nothing to choose, said under the field, not only once Create is pressed.
   const problem =
     nearest.placeProblem ?? (found && !Array.isArray(found) ? found.refused : undefined);
+  const [newWorkflow, setNewWorkflow] = useState(false);
+  const [back, setBack] = useState(false);
+  const [backKey, setBackKey] = useState(0);
   const [picked, setPicked] = useState<string>();
   const [newName, setNewName] = useState("");
   const [prefix, setPrefix] = useState("");
@@ -239,70 +249,124 @@ export function NewRouteInFolderDialog({
     }
   };
 
-  return (
-    <NewRouteDialog
-      workflows={elements.filter(
-        (element): element is IndexedWorkflow => element.kind === "workflow",
+  const controllerField = (
+    <Field>
+      <RequiredLabel htmlFor={controllerId}>{t("flows.new.controller")}</RequiredLabel>
+      <Combobox
+        id={controllerId}
+        mono
+        options={[
+          ...controllers.map((place) => ({
+            value: place.path,
+            label: fileName(place.path),
+            description: folderOf(place.path),
+          })),
+          { value: NEW_CONTROLLER, label: t("flows.new.newController") },
+        ]}
+        value={making ? NEW_CONTROLLER : (chosen?.path ?? "")}
+        onValueChange={setPicked}
+      />
+      {problem && <FieldError>{problem}</FieldError>}
+      {making && (
+        <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-dashed p-3">
+          <Field>
+            <RequiredLabel htmlFor={nameId}>{t("flows.new.controllerName")}</RequiredLabel>
+            <Input
+              id={nameId}
+              className="font-mono"
+              value={newName}
+              placeholder="catalog.controller.ts"
+              onChange={(event) => setNewName(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={prefixId}>{t("flows.new.controllerPrefix")}</FieldLabel>
+            <Input
+              id={prefixId}
+              className="font-mono"
+              value={prefix}
+              placeholder="/catalog"
+              onChange={(event) => setPrefix(event.target.value)}
+            />
+          </Field>
+          <Field className="col-span-2">
+            <RequiredLabel htmlFor={folderId}>{t("flows.new.controllerFolder")}</RequiredLabel>
+            <Input
+              id={folderId}
+              className="font-mono"
+              value={where}
+              onChange={(event) => setTypedFolder(event.target.value)}
+            />
+          </Field>
+        </div>
       )}
-      onLinkWorkflow={linkWorkflow}
-      open={open}
-      onOpenChange={onOpenChange}
-      tables={elements.filter((element): element is IndexedTable => element.kind === "table")}
-      onEdit={onEdit}
-      users={{ project, branch, folder, drafts }}
-      controller={
-        <Field>
-          <RequiredLabel htmlFor={controllerId}>{t("flows.new.controller")}</RequiredLabel>
-          <Combobox
-            id={controllerId}
-            mono
-            options={[
-              ...controllers.map((place) => ({
-                value: place.path,
-                label: fileName(place.path),
-                description: folderOf(place.path),
-              })),
-              { value: NEW_CONTROLLER, label: t("flows.new.newController") },
-            ]}
-            value={making ? NEW_CONTROLLER : (chosen?.path ?? "")}
-            onValueChange={setPicked}
-          />
-          {problem && <FieldError>{problem}</FieldError>}
-          {making && (
-            <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-dashed p-3">
-              <Field>
-                <RequiredLabel htmlFor={nameId}>{t("flows.new.controllerName")}</RequiredLabel>
-                <Input
-                  id={nameId}
-                  className="font-mono"
-                  value={newName}
-                  placeholder="catalog.controller.ts"
-                  onChange={(event) => setNewName(event.target.value)}
+    </Field>
+  );
+  const backToRoute = (workflow: boolean) => {
+    setNewWorkflow(false);
+    setBack(workflow);
+    setBackKey((key) => key + 1);
+  };
+
+  return (
+    <>
+      <NewRouteDialog
+        key={backKey}
+        workflows={elements.filter(
+          (element): element is IndexedWorkflow => element.kind === "workflow",
+        )}
+        onLinkWorkflow={linkWorkflow}
+        open={open && !newWorkflow}
+        onOpenChange={onOpenChange}
+        tables={elements.filter((element): element is IndexedTable => element.kind === "table")}
+        onEdit={onEdit}
+        users={{ project, branch, folder, drafts }}
+        controller={controllerField}
+        onNewWorkflowHere={() => setNewWorkflow(true)}
+        initialWorkflow={back}
+      />
+      {open && newWorkflow && (
+        <NewWorkflowDialog
+          projectId={project.id}
+          branch={branch}
+          folder={where}
+          drafts={drafts}
+          open
+          onOpenChange={(next) => {
+            if (!next) setNewWorkflow(false);
+            onOpenChange(next);
+          }}
+          onCreated={onCreated}
+          route={{
+            lead: (
+              <>
+                <RouteKinds workflow onChange={(workflow) => !workflow && backToRoute(false)} />
+                {controllerField}
+                <WorkflowChoice
+                  value="new"
+                  onChange={(next) => next === "existing" && backToRoute(true)}
                 />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={prefixId}>{t("flows.new.controllerPrefix")}</FieldLabel>
-                <Input
-                  id={prefixId}
-                  className="font-mono"
-                  value={prefix}
-                  placeholder="/catalog"
-                  onChange={(event) => setPrefix(event.target.value)}
-                />
-              </Field>
-              <Field className="col-span-2">
-                <RequiredLabel htmlFor={folderId}>{t("flows.new.controllerFolder")}</RequiredLabel>
-                <Input
-                  id={folderId}
-                  className="font-mono"
-                  value={where}
-                  onChange={(event) => setTypedFolder(event.target.value)}
-                />
-              </Field>
-            </div>
-          )}
-        </Field>
-      }
-    />
+              </>
+            ),
+            controller: (moduleFile) => {
+              if (making) {
+                return (
+                  controllerPlaceOf(where, nameOfController(newName)) ?? {
+                    refused: t("flows.new.controllerNameMissing"),
+                  }
+                );
+              }
+              const listed = controllersOf(moduleFile);
+              if (!Array.isArray(listed)) return listed;
+              return (
+                listed.find((place) => place.path === chosen?.path) ?? {
+                  refused: t("flows.new.noController"),
+                }
+              );
+            },
+          }}
+        />
+      )}
+    </>
   );
 }

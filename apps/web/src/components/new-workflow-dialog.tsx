@@ -22,7 +22,7 @@ import {
 import { createApplicationSchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, Globe, Workflow, Zap } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -90,6 +90,7 @@ export function NewWorkflowDialog({
   open,
   onOpenChange,
   onCreated,
+  route,
 }: {
   projectId: string;
   branch: string;
@@ -103,8 +104,19 @@ export function NewWorkflowDialog({
   onOpenChange: (open: boolean) => void;
   /** Made: the path of its file. */
   onCreated: (path: string) => void;
+  /**
+   * Made from « Nouvelle route »: the window keeps the head of that one (its two kinds, its
+   * controller) and starts by a request; `controller` says which controller the route goes in.
+   */
+  route?: {
+    lead: ReactNode;
+    controller: (module: { path: string; text: string }) => ReturnType<typeof controllerOf>;
+  };
 }) {
   const { t } = useTranslation(["creating", "common"]);
+  const { t: tEditor } = useTranslation("editor");
+  const controllerFor = (module: { path: string; text: string }) =>
+    route ? route.controller(module) : controllerOf(module);
   const queryClient = useQueryClient();
   const ids = {
     name: useId(),
@@ -202,7 +214,7 @@ export function NewWorkflowDialog({
 
   const controller =
     trigger === "http" && module.data && modulePath
-      ? controllerOf({ path: modulePath, text: module.data.text })
+      ? controllerFor({ path: modulePath, text: module.data.text })
       : undefined;
 
   const workflow: NewWorkflow = {
@@ -352,7 +364,7 @@ export function NewWorkflowDialog({
         return;
       }
       const place =
-        trigger === "http" ? controllerOf({ path: modulePath, text: moduleNow.text }) : undefined;
+        trigger === "http" ? controllerFor({ path: modulePath, text: moduleNow.text }) : undefined;
       if (place && "refused" in place) {
         setFailure(place.refused);
         return;
@@ -426,8 +438,12 @@ export function NewWorkflowDialog({
       folder={folder}
       elementFolder={elementFolder}
       nameRef={nameRef}
-      icon={Workflow}
-      title={t("workflow.title")}
+      icon={route ? Globe : Workflow}
+      title={route ? tEditor("flows.new.title") : t("workflow.title")}
+      lead={route?.lead}
+      className={
+        route ? "flex w-[min(calc(100vw-2rem),40rem)] max-w-none flex-col gap-4 p-5" : undefined
+      }
       open={open}
       onOpenChange={(next) => {
         if (!next) reset();
@@ -496,22 +512,24 @@ export function NewWorkflowDialog({
           <FieldError>{t("workflow.slugOf", { file: fileName(takenBy.path) })}</FieldError>
         )}
       </Field>
-      <div className="flex flex-col gap-2">
-        {/* The group says its own name: this one is for the eye. */}
-        <span aria-hidden className="text-sm font-medium">
-          {t("workflow.trigger")}
-        </span>
-        <Segmented
-          label={t("workflow.trigger")}
-          value={trigger}
-          options={[
-            { value: "http", label: t("workflow.request"), icon: <Globe aria-hidden /> },
-            { value: "event", label: t("workflow.event"), icon: <Zap aria-hidden /> },
-            { value: "cron", label: t("workflow.scheduled"), icon: <Clock aria-hidden /> },
-          ]}
-          onChange={setTrigger}
-        />
-      </div>
+      {!route && (
+        <div className="flex flex-col gap-2">
+          {/* The group says its own name: this one is for the eye. */}
+          <span aria-hidden className="text-sm font-medium">
+            {t("workflow.trigger")}
+          </span>
+          <Segmented
+            label={t("workflow.trigger")}
+            value={trigger}
+            options={[
+              { value: "http", label: t("workflow.request"), icon: <Globe aria-hidden /> },
+              { value: "event", label: t("workflow.event"), icon: <Zap aria-hidden /> },
+              { value: "cron", label: t("workflow.scheduled"), icon: <Clock aria-hidden /> },
+            ]}
+            onChange={setTrigger}
+          />
+        </div>
+      )}
       {trigger === "http" ? (
         // The answer beside the path: a row more, and the window went past a screen 800 px high,
         // which it does not scroll.

@@ -1671,4 +1671,28 @@ export class RefundsController {
     expect(written.content).toContain('@Post("/pay")');
     expect(written.content).toContain("this.workflows.run(CheckoutWorkflow, body)");
   });
+
+  it("makes a new workflow from the same window, in the controller chosen", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    await screen.getByRole("button", { name: /Route avec workflow/ }).click();
+    await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+    // The head is the same: its title, its controller, its choice.
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("orders.controller.ts");
+    await dialog.getByLabelText("Nom").fill("Notify carrier");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === CONTROLLER), SOON)
+      .toBeDefined();
+    const controller = batches.flat().find((draft) => draft.path === CONTROLLER)!;
+    expect(controller.content).toContain('@Post("/notify-carrier")');
+    expect(controller.content).toContain('@Post("/checkout")');
+    expect(batches.flat().some((draft) => draft.path.endsWith("notify-carrier.workflow.ts"))).toBe(
+      true,
+    );
+  });
 });
