@@ -1032,7 +1032,7 @@
       "simple": "Route simple",
       "simpleText": "Répond tout de suite : lit ou écrit une ligne, appelle une fonction. Pas de run ni de reprise après un arrêt : à utiliser pour lister, lire, ajouter.",
       "withWorkflow": "Route avec workflow",
-      "withWorkflowText": "Plusieurs étapes, reprise après un arrêt, attente, nouvelles tentatives, historique des runs. Crée aussi le workflow.",
+      "withWorkflowText": "Plusieurs étapes, reprise après un arrêt, attente, nouvelles tentatives, historique des runs.",
       "does": "Que fait-elle ?",
       "summary": "Résumé",
       "kinds": {

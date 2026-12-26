@@ -963,7 +963,7 @@
       "simple": "Simple route",
       "simpleText": "Answers at once: reads or writes a row, calls a function. No run and no resume after a stop: use it to list, read, add.",
       "withWorkflow": "Route with a workflow",
-      "withWorkflowText": "Several steps, resume after a stop, waits, retries, history of runs. Also creates the workflow.",
+      "withWorkflowText": "Several steps, resume after a stop, waits, retries, history of runs.",
       "does": "What does it do?",
       "summary": "Summary",
       "kinds": {

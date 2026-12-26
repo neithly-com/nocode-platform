@@ -49,6 +49,9 @@ export interface WorkflowLink {
   summary?: string;
 }
 
+/** A path as typed, always with its bar first: `clients` is `/clients`. */
+const slashed = (typed: string) => (typed === "" || typed.startsWith("/") ? typed : `/${typed}`);
+
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 /** The name the code gives a table: `export const clientsTable`. */
@@ -391,10 +394,10 @@ export function NewRouteDialog({
                 </Field>
               ) : (
                 <Field>
-                  <FieldLabel>{t("flows.new.method")}</FieldLabel>
-                  <span className="flex h-9 items-center font-mono text-sm text-muted-foreground">
-                    {does === "crud" ? said.crud : METHOD_OF[does]}
-                  </span>
+                  <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
+                  <Select id={ids.method} disabled value="fixed" onChange={() => undefined}>
+                    <option value="fixed">{does === "crud" ? said.crud : METHOD_OF[does]}</option>
+                  </Select>
                 </Field>
               )}
               <Field>
@@ -402,8 +405,8 @@ export function NewRouteDialog({
                 <Input
                   id={ids.path}
                   value={path}
-                  placeholder={named?.name ?? "clients"}
-                  onChange={(event) => setPath(event.target.value)}
+                  placeholder={`/${named?.name ?? "clients"}`}
+                  onChange={(event) => setPath(slashed(event.target.value))}
                   className="font-mono"
                 />
               </Field>
@@ -825,8 +828,8 @@ function LinkFields({
             id={ids.path}
             className="font-mono"
             value={value.path}
-            placeholder={chosen?.slug ?? "checkout"}
-            onChange={(event) => onChange.path(event.target.value)}
+            placeholder={`/${chosen?.slug ?? "checkout"}`}
+            onChange={(event) => onChange.path(slashed(event.target.value))}
           />
         </Field>
         <Field>

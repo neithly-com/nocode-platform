@@ -88,6 +88,9 @@ export function NewRouteInFolderDialog({
     nothing: t("flows.new.noModule"),
   });
   const module = nearest.module.data;
+  // A controller goes beside the module that lists it, not in the folder of a workflow below it.
+  const controllerFolder =
+    typedFolder ?? (nearest.modulePath ? folderOf(nearest.modulePath) : folder);
   const found =
     module && nearest.modulePath
       ? controllersOf({ path: nearest.modulePath, text: module.text })
@@ -144,7 +147,7 @@ export function NewRouteInFolderDialog({
 
   /** A controller made, listed in its module, with the route in it: two files, as one draft each. */
   const makeController: RouteEdit = async (edit) => {
-    const place = controllerPlaceOf(where, nameOfController(newName));
+    const place = controllerPlaceOf(controllerFolder, nameOfController(newName));
     if (!place) return t("flows.new.controllerNameMissing");
     if (!module || !nearest.modulePath) return problem ?? t("flows.new.noController");
     try {
@@ -184,7 +187,7 @@ export function NewRouteInFolderDialog({
 
   /** A route that runs a workflow that exists, in the controller chosen or made. */
   const linkWorkflow = async (link: WorkflowLink) => {
-    const place = making ? controllerPlaceOf(where, nameOfController(newName)) : chosen;
+    const place = making ? controllerPlaceOf(controllerFolder, nameOfController(newName)) : chosen;
     if (!place) return making ? t("flows.new.controllerNameMissing") : t("flows.new.noController");
     if (!module || !nearest.modulePath) return problem ?? t("flows.new.noController");
     const modulePath = nearest.modulePath;
@@ -261,6 +264,7 @@ export function NewRouteInFolderDialog({
           ...controllers.map((place) => ({
             value: place.path,
             label: fileName(place.path),
+            fieldLabel: `${fileName(place.path)} · ${folderOf(place.path)}`,
             hint: folderOf(place.path),
           })),
           { value: NEW_CONTROLLER, label: t("flows.new.newController"), icon: <Plus /> },
@@ -296,7 +300,7 @@ export function NewRouteInFolderDialog({
             <Input
               id={folderId}
               className="font-mono"
-              value={where}
+              value={controllerFolder}
               onChange={(event) => setTypedFolder(event.target.value)}
             />
           </Field>
@@ -354,7 +358,7 @@ export function NewRouteInFolderDialog({
             controller: (moduleFile) => {
               if (making) {
                 return (
-                  controllerPlaceOf(where, nameOfController(newName)) ?? {
+                  controllerPlaceOf(controllerFolder, nameOfController(newName)) ?? {
                     refused: t("flows.new.controllerNameMissing"),
                   }
                 );

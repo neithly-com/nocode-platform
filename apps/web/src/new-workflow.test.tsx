@@ -1539,7 +1539,7 @@ describe("a new route from a folder", () => {
     // The module of the folder lists one controller: chosen at once.
     await expect
       .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
-      .toHaveValue("orders.controller.ts");
+      .toHaveValue("orders.controller.ts · apps/api/src/orders");
     await dialog.getByRole("button", { name: "Vide" }).click();
     await dialog.getByLabelText("Chemin").fill("ping");
     await dialog.getByRole("button", { name: "Créer" }).click();
@@ -1588,7 +1588,7 @@ export class RefundsController {
     await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
     const field = dialog.getByRole("combobox", { name: "Contrôleur" });
-    await expect.element(field, SOON).toHaveValue("orders.controller.ts");
+    await expect.element(field, SOON).toHaveValue("orders.controller.ts · apps/api/src/orders");
     await field.click();
     await screen.getByRole("option", { name: /refunds\.controller\.ts/ }).click();
     await dialog.getByRole("button", { name: "Vide" }).click();
@@ -1609,18 +1609,16 @@ export class RefundsController {
     await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
     const field = dialog.getByRole("combobox", { name: "Contrôleur" });
-    await expect.element(field, SOON).toHaveValue("orders.controller.ts");
+    await expect.element(field, SOON).toHaveValue("orders.controller.ts · apps/api/src/orders");
     await field.click();
     await screen.getByRole("option", { name: "Nouveau contrôleur…" }).click();
     await dialog.getByLabelText("Nom du fichier").fill("refunds");
     await dialog.getByLabelText("Préfixe du chemin").fill("/refunds");
-    await expect
-      .element(dialog.getByLabelText("Dossier"))
-      .toHaveValue("apps/api/src/orders/workflows");
+    await expect.element(dialog.getByLabelText("Dossier")).toHaveValue("apps/api/src/orders");
     await dialog.getByRole("button", { name: "Vide" }).click();
     await dialog.getByLabelText("Chemin").fill("ping");
     await dialog.getByRole("button", { name: "Créer" }).click();
-    const NEW = "apps/api/src/orders/workflows/refunds.controller.ts";
+    const NEW = "apps/api/src/orders/refunds.controller.ts";
     await expect.poll(() => batches.flat().find((draft) => draft.path === NEW), SOON).toBeDefined();
     const written = batches.flat().find((draft) => draft.path === NEW)!;
     expect(written.content).toContain('@Controller("refunds")');
@@ -1654,7 +1652,7 @@ export class RefundsController {
     const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
     await expect
       .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
-      .toHaveValue("orders.controller.ts");
+      .toHaveValue("orders.controller.ts · apps/api/src/orders");
     await dialog.getByRole("button", { name: /Route avec workflow/ }).click();
     // Still the same window.
     await expect.element(screen.getByRole("dialog", { name: "Nouvelle route" })).toBeVisible();
@@ -1684,7 +1682,7 @@ export class RefundsController {
     const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
     await expect
       .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
-      .toHaveValue("orders.controller.ts");
+      .toHaveValue("orders.controller.ts · apps/api/src/orders");
     await dialog.getByLabelText("Nom").fill("Notify carrier");
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
@@ -1714,7 +1712,7 @@ export class RefundsController {
     await dialog.getByRole("button", { name: "Nouveau workflow" }).click();
     await dialog.getByLabelText("Nom", { exact: true }).fill("Refund order");
     await dialog.getByRole("button", { name: "Créer" }).click();
-    const NEW = "apps/api/src/orders/workflows/refunds.controller.ts";
+    const NEW = "apps/api/src/orders/refunds.controller.ts";
     await expect.poll(() => batches.flat().find((draft) => draft.path === NEW), SOON).toBeDefined();
     expect(batches.flat().find((draft) => draft.path === NEW)!.content).toContain(
       '@Controller("refunds")',
