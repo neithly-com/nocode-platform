@@ -1,0 +1,134 @@
+{
+  "ui": 1,
+  "id": "profiles",
+  "title": {
+    "key": "page.title"
+  },
+  "at": "ui.project-page@1",
+  "rank": 60,
+  "body": [
+    {
+      "type": "text",
+      "text": {
+        "key": "page.intro"
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "text": {
+        "key": "page.rule"
+      }
+    },
+    {
+      "type": "tree",
+      "document": "profiles.json",
+      "path": "profiles",
+      "id": "id",
+      "parent": "parent",
+      "card": {
+        "title": "name"
+      },
+      "actions": ["rename", "add"],
+      "add": {
+        "label": {
+          "key": "profile.add"
+        },
+        "default": {
+          "id": {
+            "$generate": "id",
+            "prefix": "p_"
+          },
+          "name": "New profile",
+          "autoGive": false,
+          "givenByRoles": []
+        }
+      },
+      "movable": true,
+      "detail": [
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "{node}.name",
+          "label": {
+            "key": "profile.name"
+          },
+          "control": "text"
+        },
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "{node}.autoGive",
+          "label": {
+            "key": "profile.autoGive"
+          },
+          "control": "toggle"
+        },
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "{node}.availableFor",
+          "label": {
+            "key": "profile.availableFor"
+          },
+          "control": "multiselect",
+          "choices": {
+            "extension": "neithly-com--permissions",
+            "document": "permissions.json",
+            "path": "roles",
+            "key": "id",
+            "title": "name"
+          }
+        },
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "{node}.givenByRoles",
+          "label": {
+            "key": "profile.givenByRoles"
+          },
+          "control": "multiselect",
+          "choices": {
+            "extension": "neithly-com--permissions",
+            "document": "permissions.json",
+            "path": "roles",
+            "key": "id",
+            "title": "name"
+          }
+        }
+      ],
+      "removeAlso": ["rules.*.{id}"],
+      "menu": [
+        {
+          "label": {
+            "key": "profile.remove"
+          },
+          "tone": "danger",
+          "opens": "remove-profile"
+        }
+      ]
+    },
+    {
+      "type": "dialog",
+      "id": "remove-profile",
+      "title": {
+        "key": "profile.removeTitle"
+      },
+      "body": [
+        {
+          "type": "text",
+          "text": {
+            "key": "profile.removeBody"
+          }
+        }
+      ],
+      "confirm": {
+        "label": {
+          "key": "profile.removeConfirm"
+        },
+        "tone": "danger",
+        "does": "remove-node"
+      }
+    }
+  ]
+}

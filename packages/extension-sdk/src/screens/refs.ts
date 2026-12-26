@@ -12,8 +12,16 @@ export const ITEM = Symbol("item");
 /** What is put in a path for the row and the column of a cell, once the console knows which. */
 export type Row = "{row}";
 export type Column = "{column}";
+export type Field = "{field}";
+/** The card chosen in a tree: `{node}.name` is its name. `{id}` is its id, `*` any key at all. */
+export type Node = "{node}";
+export type Id = "{id}";
+export type Every = "*";
 export const byRow: Row = "{row}";
 export const byColumn: Column = "{column}";
+export const byField: Field = "{field}";
+export const every: Every = "*";
+export const byId: Id = "{id}";
 
 export type Place = {
   readonly [PATH]: readonly string[];
@@ -44,6 +52,12 @@ export function refAt(document: DataDocument, path: readonly string[]): object {
       return refAt(document, [...path, key]);
     },
   });
+}
+
+/** One row of a list, for a field written inside a row (`{node}.name` of a tree, `name` of a list). */
+export function rowOf<I>(list: ListRef<I>, at: readonly string[]): Ref<I>;
+export function rowOf(list: Place, at: readonly string[]): object {
+  return refAt(list[DOCUMENT], at);
 }
 
 export function dotted(place: Place): string {

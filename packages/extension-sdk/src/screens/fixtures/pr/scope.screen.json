@@ -1,0 +1,243 @@
+{
+  "ui": 1,
+  "id": "scope",
+  "title": {
+    "key": "title"
+  },
+  "at": "ui.project-page@1",
+  "rank": 20,
+  "body": [
+    {
+      "type": "text",
+      "text": {
+        "key": "intro"
+      }
+    },
+    {
+      "type": "stack",
+      "columns": 2,
+      "children": [
+        {
+          "type": "stack",
+          "panel": true,
+          "children": [
+            {
+              "type": "heading",
+              "text": {
+                "key": "groups.heading"
+              }
+            },
+            {
+              "type": "field",
+              "document": "scope.json",
+              "path": "groups.source",
+              "label": {
+                "key": "groups.source"
+              },
+              "control": "cards",
+              "options": [
+                {
+                  "value": "none",
+                  "label": {
+                    "key": "groups.none"
+                  }
+                },
+                {
+                  "value": "column",
+                  "label": {
+                    "key": "groups.column"
+                  },
+                  "hint": {
+                    "key": "groups.columnCard"
+                  }
+                },
+                {
+                  "value": "table",
+                  "label": {
+                    "key": "groups.table"
+                  },
+                  "hint": {
+                    "key": "groups.tableCard"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "document": "scope.json",
+              "path": "groups.source",
+              "equals": "column",
+              "children": [
+                {
+                  "type": "stack",
+                  "direction": "row",
+                  "children": [
+                    {
+                      "type": "field",
+                      "document": "scope.json",
+                      "path": "groups.peopleTable",
+                      "label": {
+                        "key": "groups.peopleTable"
+                      },
+                      "control": "select",
+                      "from": {
+                        "tool": "tables"
+                      }
+                    },
+                    {
+                      "type": "field",
+                      "document": "scope.json",
+                      "path": "groups.peopleIdColumn",
+                      "label": {
+                        "key": "groups.peopleIdColumn"
+                      },
+                      "control": "select",
+                      "from": {
+                        "tool": "columns",
+                        "table": "groups.peopleTable"
+                      }
+                    },
+                    {
+                      "type": "field",
+                      "document": "scope.json",
+                      "path": "groups.peopleGroupColumn",
+                      "label": {
+                        "key": "groups.peopleGroupColumn"
+                      },
+                      "control": "select",
+                      "from": {
+                        "tool": "columns",
+                        "table": "groups.peopleTable"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": {
+                    "key": "groups.columnHint"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "text": {
+                "key": "tree.heading"
+              }
+            },
+            {
+              "type": "field",
+              "document": "scope.json",
+              "path": "groups.hierarchical",
+              "label": {
+                "key": "tree.hierarchical"
+              },
+              "control": "toggle"
+            },
+            {
+              "type": "text",
+              "text": {
+                "key": "tree.levels"
+              }
+            },
+            {
+              "type": "stack",
+              "direction": "row",
+              "children": [
+                {
+                  "type": "badge",
+                  "text": {
+                    "key": "tree.badge.n"
+                  },
+                  "tone": "warning"
+                },
+                {
+                  "type": "text",
+                  "text": {
+                    "key": "tree.n"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "stack",
+              "direction": "row",
+              "children": [
+                {
+                  "type": "badge",
+                  "text": {
+                    "key": "tree.badge.plus"
+                  },
+                  "tone": "warning"
+                },
+                {
+                  "type": "text",
+                  "text": {
+                    "key": "tree.plus"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "stack",
+              "direction": "row",
+              "children": [
+                {
+                  "type": "badge",
+                  "text": {
+                    "key": "tree.badge.minus"
+                  },
+                  "tone": "warning"
+                },
+                {
+                  "type": "text",
+                  "text": {
+                    "key": "tree.minus"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": {
+                "key": "tree.limits"
+              }
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "panel": true,
+          "children": [
+            {
+              "type": "heading",
+              "text": {
+                "key": "example.heading"
+              }
+            },
+            {
+              "type": "text",
+              "text": {
+                "key": "example.tree"
+              }
+            },
+            {
+              "type": "text",
+              "text": {
+                "key": "example.camille"
+              }
+            },
+            {
+              "type": "text",
+              "text": {
+                "key": "example.marc"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "width": "wide"
+}

@@ -244,5 +244,5 @@ A route its settings leave out answers 404. Pass the same `RateLimiter` to sever
 its rate limit at work.
 
 - `@repo/extension-sdk/screens`: the screens of an extension written in TypeScript (`screen`, `data`,
-  `grid`, `heatmap`, `section`, `columns`, `extend`) and built into the `*.screen.json` the tool reads.
+  `grid`, `heatmap`, `tree`, `rowList`, `dialog`, `simulate`, `section`, `columns`, `extend`, …) and built into the `*.screen.json` the tool reads.
   See `docs/dev/extension-screens.md`.

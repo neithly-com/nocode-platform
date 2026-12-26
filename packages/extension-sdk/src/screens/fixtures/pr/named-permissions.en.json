@@ -1,0 +1,42 @@
+{
+  "title": "Named permissions",
+  "intro": "Actions the code checks by name, such as orders.cancel. A permission can be limited to some rows of its table.",
+  "grid": {
+    "row": "Permission",
+    "cell": "Permission",
+    "profile": "profile",
+    "option": {
+      "none": "No rule",
+      "denied": "Refused",
+      "all": "All rows",
+      "group": "Their group",
+      "own": "Their own",
+      "groupPlus1": "Their group and 1 level below",
+      "groupPlus2": "Their group and 2 levels below",
+      "groupPlus3": "Their group and 3 levels below",
+      "groupMinus1": "Their group and 1 level above",
+      "groupMinus2": "Their group and 2 levels above",
+      "groupMinus3": "Their group and 3 levels above"
+    },
+    "hint": {
+      "denied": "Refused by the role: no profile can allow it",
+      "limited": "Needs the Scope extension; without it the permission refuses"
+    },
+    "system": "system",
+    "bypasses": "Passes every rule",
+    "usedBy": "Used by"
+  },
+  "legend": {
+    "dotted": "Dotted: the role or profile says nothing. A role that says something wins over the profiles.",
+    "admin": "The Admin of the application passes every rule, unless that is turned off in Permissions.",
+    "scope": "● all rows · ▲ their group · ■ their own",
+    "noTable": "A permission with no table cannot be limited to some rows."
+  },
+  "definitions": {
+    "heading": "Permissions",
+    "add": "Add a permission",
+    "name": "Name",
+    "table": "Table",
+    "description": "What it allows"
+  }
+}

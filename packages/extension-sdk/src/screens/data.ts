@@ -1,4 +1,4 @@
-import { type Column, type Ref, refAt, type Row } from "./refs";
+import { type Column, type Every, type Field, type Id, type Ref, refAt, type Row } from "./refs";
 
 /**
  * The file of data an extension owns (`packages/<key>/data/`), edited by its screens. The shape is
@@ -20,35 +20,48 @@ export function shape(parts: Record<string, Shape<unknown>>): Shape<object> {
     initial: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.initial])),
   };
 }
+/** A value with named fields and, besides, values by row, column or field: both at once. */
+export const both = <A, B>(first: Shape<A>, second: Shape<B>): Shape<A & B> => ({
+  initial: Object.assign({}, first.initial, second.initial),
+});
 /** An array of rows. */
 export const list = <I>(_item: Shape<I>): Shape<I[]> => ({ initial: [] });
 /**
- * Values by row or by column of a grid: the rights by table and then by role, say. The key says
- * which (`byRow`, `byColumn`), so that a path can name nothing else.
+ * Values by row, column or field of a grid: the rights by table and then by role, say. The key
+ * says which (`byRow`, `byColumn`, `byField`), so that a path can name nothing else; `{id}` and
+ * `*` are always allowed, for the paths removed with a card (`rules.*.{id}`).
  */
-export const record = <K extends Row | Column, V>(
+export const record = <K extends Row | Column | Field, V>(
   _key: K,
   _value: Shape<V>,
-): Shape<{ readonly [key in K]: V }> => ({ initial: {} });
+): Shape<{ readonly [key in K | Id | Every]: V }> => ({ initial: {} });
 
 export type DataDocument = {
   readonly id: string;
   readonly file: string;
   readonly initial: unknown;
   readonly shared: boolean;
+  readonly maxBytes?: number;
 };
 
 /** `data("permissions", { roles: list(...) })`: the document, and its places to point at. */
 export function data<V extends object>(
   id: string,
   parts: { [K in keyof V]: Shape<V[K]> },
-  options: { shared?: boolean } = {},
+  options: {
+    shared?: boolean;
+    /** The refusal size of the file, in bytes; the tool's own default when left out. */
+    maxBytes?: number;
+    /** The first content of the file, when it is more than what the shapes give (a default role). */
+    initial?: object;
+  } = {},
 ): Ref<V> {
   const document: DataDocument = {
     id,
     file: `${id}.json`,
-    initial: shape<V>(parts).initial,
+    initial: Object.assign({}, shape<V>(parts).initial, options.initial),
     shared: options.shared ?? false,
+    ...(options.maxBytes === undefined ? {} : { maxBytes: options.maxBytes }),
   };
   return refAt<V>(document, []);
 }
@@ -60,5 +73,6 @@ export function declarationOf(document: DataDocument) {
     file: document.file,
     default: document.initial,
     shared: document.shared,
+    ...(document.maxBytes === undefined ? {} : { maxBytes: document.maxBytes }),
   };
 }

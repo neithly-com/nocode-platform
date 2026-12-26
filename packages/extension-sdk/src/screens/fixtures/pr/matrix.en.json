@@ -1,0 +1,54 @@
+{
+  "matrix": {
+    "title": "Permissions",
+    "intro": "What each role may do on each table. A refusal wins over the profiles.",
+    "table": "Table"
+  },
+  "action": {
+    "read": "Read",
+    "create": "Create",
+    "update": "Modify",
+    "delete": "Delete"
+  },
+  "verdict": {
+    "none": "No rule",
+    "denied": "Refused",
+    "granted": "Allowed"
+  },
+  "legend": {
+    "none": "Dotted: no rule, the profiles decide.",
+    "denied": "Red: refused by the role, whatever the profiles say."
+  },
+  "tabs": {
+    "label": "Sections",
+    "rights": "Rights",
+    "roles": "Roles",
+    "preview": "Overview",
+    "simulation": "Simulation"
+  },
+  "roles": {
+    "system": "System",
+    "apart": "Default role",
+    "add": "Add a role",
+    "new": "New role",
+    "intro": "A role gives or takes back only the roles under it. The default role stands apart: whoever can give a role can move a person to and from it.",
+    "bypasses": "Passes every rule",
+    "default": "By default"
+  },
+  "preview": {
+    "intro": "The strongest right each role has on each table: from nothing to delete. Change a right in the Rights tab."
+  },
+  "heat": {
+    "none": "No right",
+    "read": "Read",
+    "create": "Create",
+    "update": "Modify",
+    "delete": "Delete"
+  },
+  "simulation": {
+    "intro": "Choose a role and some profiles: the rows each one would see, counted on Dev, nothing is changed.",
+    "title": "What this role and these profiles can do",
+    "person": "User",
+    "group": "Group"
+  }
+}

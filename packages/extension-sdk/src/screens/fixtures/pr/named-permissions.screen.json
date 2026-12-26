@@ -1,0 +1,445 @@
+{
+  "ui": 1,
+  "id": "named-permissions",
+  "title": {
+    "key": "title"
+  },
+  "at": "permissions#tabs.tab@1",
+  "rank": 20,
+  "body": [
+    {
+      "type": "text",
+      "text": {
+        "key": "intro"
+      }
+    },
+    {
+      "type": "table",
+      "rows": {
+        "document": "named-permissions.json",
+        "path": "permissions",
+        "key": "id",
+        "title": "name"
+      },
+      "rowTitle": {
+        "key": "grid.row"
+      },
+      "columns": [
+        {
+          "type": "column",
+          "each": {
+            "extension": "neithly-com--permissions",
+            "document": "permissions.json",
+            "path": "roles",
+            "key": "id",
+            "title": "name",
+            "badges": [
+              {
+                "when": "system",
+                "text": {
+                  "key": "grid.system"
+                }
+              }
+            ],
+            "bypass": {
+              "when": "system",
+              "text": {
+                "key": "grid.bypasses"
+              },
+              "with": "adminBypass"
+            }
+          },
+          "cells": [
+            {
+              "type": "field",
+              "document": "named-permissions.json",
+              "path": "roles.{column}.{row}",
+              "label": {
+                "key": "grid.cell"
+              },
+              "control": "choice",
+              "icon": "check",
+              "options": [
+                {
+                  "value": "none",
+                  "label": {
+                    "key": "grid.option.none"
+                  },
+                  "state": "none"
+                },
+                {
+                  "value": "denied",
+                  "label": {
+                    "key": "grid.option.denied"
+                  },
+                  "state": "denied",
+                  "hint": {
+                    "key": "grid.hint.denied"
+                  }
+                },
+                {
+                  "value": "all",
+                  "label": {
+                    "key": "grid.option.all"
+                  },
+                  "tone": "success",
+                  "mark": "dot"
+                },
+                {
+                  "value": "group",
+                  "label": {
+                    "key": "grid.option.group"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group+1",
+                  "label": {
+                    "key": "grid.option.groupPlus1"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group+2",
+                  "label": {
+                    "key": "grid.option.groupPlus2"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group+3",
+                  "label": {
+                    "key": "grid.option.groupPlus3"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group-1",
+                  "label": {
+                    "key": "grid.option.groupMinus1"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group-2",
+                  "label": {
+                    "key": "grid.option.groupMinus2"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group-3",
+                  "label": {
+                    "key": "grid.option.groupMinus3"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "own",
+                  "label": {
+                    "key": "grid.option.own"
+                  },
+                  "tone": "info",
+                  "mark": "square",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "column",
+          "each": {
+            "extension": "neithly-com--profiles",
+            "document": "profiles.json",
+            "path": "profiles",
+            "key": "id",
+            "title": "name"
+          },
+          "cells": [
+            {
+              "type": "field",
+              "document": "named-permissions.json",
+              "path": "profiles.{column}.{row}",
+              "label": {
+                "key": "grid.cell"
+              },
+              "control": "choice",
+              "icon": "check",
+              "options": [
+                {
+                  "value": "none",
+                  "label": {
+                    "key": "grid.option.none"
+                  },
+                  "state": "none"
+                },
+                {
+                  "value": "all",
+                  "label": {
+                    "key": "grid.option.all"
+                  },
+                  "tone": "success",
+                  "mark": "dot"
+                },
+                {
+                  "value": "group",
+                  "label": {
+                    "key": "grid.option.group"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group+1",
+                  "label": {
+                    "key": "grid.option.groupPlus1"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group+2",
+                  "label": {
+                    "key": "grid.option.groupPlus2"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group+3",
+                  "label": {
+                    "key": "grid.option.groupPlus3"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group-1",
+                  "label": {
+                    "key": "grid.option.groupMinus1"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group-2",
+                  "label": {
+                    "key": "grid.option.groupMinus2"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "group-3",
+                  "label": {
+                    "key": "grid.option.groupMinus3"
+                  },
+                  "tone": "warning",
+                  "mark": "triangle",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                },
+                {
+                  "value": "own",
+                  "label": {
+                    "key": "grid.option.own"
+                  },
+                  "tone": "info",
+                  "mark": "square",
+                  "hint": {
+                    "key": "grid.hint.limited"
+                  },
+                  "when": {
+                    "extension": "neithly-com--scope"
+                  }
+                }
+              ]
+            }
+          ],
+          "badge": {
+            "key": "grid.profile"
+          }
+        }
+      ],
+      "legend": [
+        {
+          "text": {
+            "key": "legend.dotted"
+          }
+        },
+        {
+          "text": {
+            "key": "legend.admin"
+          }
+        },
+        {
+          "text": {
+            "key": "legend.scope"
+          }
+        },
+        {
+          "text": {
+            "key": "legend.noTable"
+          }
+        }
+      ],
+      "usedBy": {
+        "title": {
+          "key": "grid.usedBy"
+        },
+        "tool": "permissions"
+      }
+    },
+    {
+      "type": "heading",
+      "text": {
+        "key": "definitions.heading"
+      },
+      "level": 2
+    },
+    {
+      "type": "list",
+      "document": "named-permissions.json",
+      "path": "permissions",
+      "removable": true,
+      "maxItems": 200,
+      "add": {
+        "label": {
+          "key": "definitions.add"
+        },
+        "default": {
+          "id": {
+            "$generate": "id"
+          },
+          "name": "new.permission"
+        },
+        "position": "top"
+      },
+      "item": [
+        {
+          "type": "field",
+          "document": "named-permissions.json",
+          "path": "name",
+          "label": {
+            "key": "definitions.name"
+          },
+          "control": "text"
+        },
+        {
+          "type": "field",
+          "document": "named-permissions.json",
+          "path": "table",
+          "label": {
+            "key": "definitions.table"
+          },
+          "control": "text"
+        },
+        {
+          "type": "field",
+          "document": "named-permissions.json",
+          "path": "description",
+          "label": {
+            "key": "definitions.description"
+          },
+          "control": "text"
+        }
+      ],
+      "layout": "table"
+    }
+  ]
+}
