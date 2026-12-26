@@ -22,7 +22,7 @@ Cliquez sur un numéro de ligne pour copier son lien ; Maj et un clic sur un aut
 
 ## Les routes d'un contrôleur
 
-Un contrôleur dessine une route à la fois : choisissez-la dans la colonne de gauche.
+Un contrôleur dessine une route à la fois : choisissez-la dans la colonne de gauche. Voir [Routes](routes.md).
 
 ## Faire d'un dossier un module
 
