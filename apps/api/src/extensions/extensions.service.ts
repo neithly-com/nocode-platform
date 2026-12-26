@@ -47,6 +47,7 @@ import type { Reach } from "#src/accounts/project-access";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
+import { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
   planDefaultOf,
   ProjectExtensionsService,
@@ -71,6 +72,7 @@ export class ExtensionRefused extends ConflictException {
       | "invalid_extension"
       | "kind_taken"
       | "links"
+      | "registry_unavailable"
       | "tool_too_old",
     message: string,
   ) {
@@ -131,6 +133,7 @@ export class ExtensionsService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
     @Inject(ProjectExtensionsService) private readonly modules: ProjectExtensionsService,
+    @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
   ) {}
 
   /**
@@ -325,27 +328,76 @@ export class ExtensionsService {
   }
 
   /** Why the extension of `manifest` cannot be installed from `repository`, if it cannot. */
-  private refusalOf(
+  private async refusalOf(
     manifest: unknown,
     repository: string,
-  ):
+  ): Promise<
     | {
         ok: false;
-        problem: "invalid_extension" | "built_in" | "id_taken" | "kind_taken" | "tool_too_old";
+        problem:
+          | "invalid_extension"
+          | "built_in"
+          | "id_taken"
+          | "kind_taken"
+          | "registry_unavailable"
+          | "tool_too_old";
         message: string;
       }
-    | { ok: true; extension: Extension; installed: InstalledExtension | undefined } {
+    | { ok: true; extension: Extension; installed: InstalledExtension | undefined }
+  > {
     const parsed = extensionSchema.safeParse(manifest);
     if (!parsed.success) {
       return { ok: false, problem: "invalid_extension", message: issuesOf(parsed.error) };
     }
-    // A manifest 2 names the owner of its repository: another's would pass for theirs.
+    // The id is fixed at the first publication (ADR 0101). An extension of the registry is judged by
+    // the repository the registry names for its id, not by the name of the account that holds it:
+    // that account may have been renamed, or given the extension, and its old name may now be
+    // someone else's. One the registry does not list keeps the rule of its first import: the owner
+    // of the id is the owner of the repository.
     const owner = parsed.data.id.includes("/") ? parsed.data.id.split("/")[0] : undefined;
-    if (owner !== undefined && owner.toLowerCase() !== repository.split("/")[0]!.toLowerCase()) {
+    const listing =
+      owner === undefined ? undefined : await this.marketplace.listingOf(parsed.data.id);
+    const listedHere =
+      listing?.state === "listed" && sameRepository(listing.repository, repository);
+    if (listing?.state === "listed" && !listedHere) {
+      return {
+        ok: false,
+        problem: "id_taken",
+        message: `${parsed.data.id} is listed in the registry in ${listing.repository}, not in ${repository}`,
+      };
+    }
+    // The registry notes the number GitHub gives the repository: the repository read now must be it.
+    if (listing?.state === "listed" && listing.repositoryId !== null) {
+      const live = await this.github.repositoryId(repository);
+      if (live !== listing.repositoryId) {
+        return {
+          ok: false,
+          problem: "id_taken",
+          message: `${repository} is not the repository the registry lists for ${parsed.data.id}`,
+        };
+      }
+    }
+    if (
+      !listedHere &&
+      owner !== undefined &&
+      owner.toLowerCase() !== repository.split("/")[0]!.toLowerCase()
+    ) {
       return {
         ok: false,
         problem: "invalid_extension",
         message: `id: ${parsed.data.id} is not of the owner of ${repository}`,
+      };
+    }
+    // An id the tool has not seen is added only when the registry answers, so that what it says
+    // about the id is known; one already installed keeps being updated.
+    if (
+      listing?.state === "unknown" &&
+      this.store.find(ownedBy(parsed.data, repository).key) === undefined
+    ) {
+      return {
+        ok: false,
+        problem: "registry_unavailable",
+        message: "The registry does not answer now: try again in a moment",
       };
     }
     // Known by its owner and its name: one of the same name from another owner is another.
@@ -381,7 +433,8 @@ export class ExtensionsService {
       }
     }
     const known = this.store.find(extension.key);
-    if (known && !sameRepository(known.source.repository, repository)) {
+    // Installed from where it was: the registry now names the repository it moved to.
+    if (known && !listedHere && !sameRepository(known.source.repository, repository)) {
       return {
         ok: false,
         problem: "id_taken",
@@ -429,7 +482,7 @@ export class ExtensionsService {
             this.logger.debug(`${repository}/${folder}: ${(error as Error).message}`);
           }
           const read = extensionSchema.safeParse(manifest);
-          const refusal = this.refusalOf(manifest, repository);
+          const refusal = await this.refusalOf(manifest, repository);
           const compatible =
             !refusal.ok && refusal.problem === "tool_too_old"
               ? await this.compatibleBefore(repository, folder, tags, at)
@@ -475,7 +528,7 @@ export class ExtensionsService {
         this.logger.debug(`${repository}/${path} at ${tag}: ${(error as Error).message}`);
         return null;
       }
-      const refusal = this.refusalOf(manifest, repository);
+      const refusal = await this.refusalOf(manifest, repository);
       if (refusal.ok) return { ref: tag, version: refusal.extension.version };
     }
     return null;
@@ -505,7 +558,7 @@ export class ExtensionsService {
       } catch (error) {
         throw new ExtensionRefused("invalid_extension", (error as Error).message);
       }
-      const refusal = this.refusalOf(manifest, repository);
+      const refusal = await this.refusalOf(manifest, repository);
       if (!refusal.ok) throw new ExtensionRefused(refusal.problem, refusal.message);
       const link = await linkUnder(from);
       if (link) {

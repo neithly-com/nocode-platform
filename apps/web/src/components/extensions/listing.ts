@@ -29,6 +29,17 @@ export function listingOf(extension: ExtensionItem, marketplace: Marketplace | u
   } as const;
 }
 
+/**
+ * The extension with the icon of its listing when the installed version brings none: a version
+ * published before icons were allowed (Basic Auth 1.1.0) keeps the face the marketplace gives it.
+ */
+export function withListedIcon(
+  extension: ExtensionItem,
+  listing: ReturnType<typeof listingOf>,
+): ExtensionItem {
+  return extension.icon ? extension : { ...extension, icon: listing?.item?.icon ?? null };
+}
+
 /** Whole months since `day`, 0 for a day that is not one or not past. */
 export function monthsSince(day: string | null, now = Date.now()) {
   const then = day === null ? Number.NaN : Date.parse(day);

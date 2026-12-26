@@ -35,7 +35,8 @@ jobs:
       (github.event.pull_request.base.ref == 'dev' &&
       github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Up to 3 minutes, three times, of waiting for the quota of the API to come back (scripts/review-gate.ts).
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
         with:

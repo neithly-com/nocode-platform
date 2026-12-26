@@ -1297,6 +1297,13 @@ export class FakeExecutor implements Public<ExecutorClient> {
   /** The logos the tests have, by package name; a package not here has none. */
   readonly logos = new Map<string, string>();
 
+  /** The pictures of the collaborators the tests have, by `package/name`; one not here has none. */
+  readonly avatars = new Map<string, string>();
+
+  async packageAvatar(name: string, maintainer: string) {
+    return { avatar: this.avatars.get(`${name}/${maintainer}`) ?? null };
+  }
+
   async packageLogo(name: string) {
     return { logo: this.logos.get(name) ?? null };
   }
@@ -1313,6 +1320,9 @@ export class FakeExecutor implements Public<ExecutorClient> {
     { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
   ];
 
+  /** Whether a package change brings the files back to the branch's (an added package removed). */
+  packageFilesRestored = false;
+
   /** What `verifyPackages` answers the tests. */
   lockfileConsistent = true;
 
@@ -1323,10 +1333,11 @@ export class FakeExecutor implements Public<ExecutorClient> {
   }
 
   /** What `packageDownloads` answers the tests, by package name. */
-  readonly downloadsOfRegistry: Record<string, { day: string; downloads: number }[]> = {};
+  readonly downloadsOfRegistry: Record<string, { from: string; to: string; downloads: number }[]> =
+    {};
 
   async packageDownloads(name: string) {
-    return { days: this.downloadsOfRegistry[name] ?? null };
+    return { weeks: this.downloadsOfRegistry[name] ?? null };
   }
 
   async packageDetails(name: string) {
@@ -1345,7 +1356,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
       throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
     }
     this.packageChanges.push({ ...input, projectId });
-    return { files: this.packageFiles, installed: true };
+    return { files: this.packageFiles, installed: true, restored: this.packageFilesRestored };
   }
 
   /** What `relockPackages` answers the tests, and the drafts it was given. */

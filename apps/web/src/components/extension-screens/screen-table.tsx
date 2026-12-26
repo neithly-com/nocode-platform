@@ -8,6 +8,7 @@ import {
   documentQuery,
   fill,
   ICONS,
+  MARKS,
   RowExtension,
   type Where,
 } from "#src/components/extension-screens/document-field";
@@ -137,7 +138,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
   const apps = new Set(uses.map((use) => /^apps\/([^/]+)\//.exec(use.path)?.[1])).size;
 
   const extensionTables = "tool" in component.rows && component.rows.extensionTables;
-  const allRows: { key: string; title: string }[] =
+  const allRows: { key: string; title: string; subtitle?: string }[] =
     "tool" in component.rows
       ? (index.data?.elements ?? [])
           .flatMap((element) =>
@@ -156,7 +157,17 @@ export function TableView({ component, where }: { component: TableComponent; whe
           return (Array.isArray(found) ? found : []).flatMap((row) => {
             const key = readAt(row, rule.key);
             const title = readAt(row, rule.title);
-            return typeof key === "string" && typeof title === "string" ? [{ key, title }] : [];
+            // One muted line under the title: what each path holds, said by its own text if any.
+            const subtitle = (rule.subtitle ?? [])
+              .flatMap((each) => {
+                const value = readAt(row, each.path);
+                if (typeof value !== "string" || value === "") return [];
+                return [each.text ? say(each.text).replace("{value}", value) : value];
+              })
+              .join(" · ");
+            return typeof key === "string" && typeof title === "string"
+              ? [{ key, title, subtitle }]
+              : [];
           });
         })();
 
@@ -187,18 +198,31 @@ export function TableView({ component, where }: { component: TableComponent; whe
         const key = readAt(element, rule.key);
         const title = readAt(element, rule.title);
         const badge = rule.badge ? readAt(element, rule.badge) : undefined;
+        const root = valueRead(rule.extension, from, rule.document);
         return typeof key === "string" && typeof title === "string"
           ? [
               {
                 key,
                 title,
-                badge: typeof badge === "string" ? badge : undefined,
+                // The badge of each element, else the one the column says for all of them.
+                badge:
+                  typeof badge === "string"
+                    ? badge
+                    : column.badge
+                      ? say(column.badge, from)
+                      : undefined,
                 badges: (rule.badges ?? [])
-                  .filter((each) => readAt(element, each.when) === true)
+                  .filter((each) =>
+                    each.when !== undefined
+                      ? readAt(element, each.when) === true
+                      : each.keyAt !== undefined && readAt(root, each.keyAt) === key,
+                  )
                   .map((each) => say(each.text, from)),
                 startsGroup: column.startsGroup,
                 bypass:
-                  rule.bypass && readAt(element, rule.bypass.when) === true
+                  rule.bypass &&
+                  readAt(element, rule.bypass.when) === true &&
+                  (rule.bypass.with === undefined || readAt(root, rule.bypass.with) === true)
                     ? say(rule.bypass.text, from)
                     : undefined,
                 cells: column.cells,
@@ -224,6 +248,40 @@ export function TableView({ component, where }: { component: TableComponent; whe
       : [];
   });
 
+  // The corner marks other extensions give to the icons (the scope of a right), once each, said by
+  // the label of the option that carries them: the legend explains them (#1906).
+  const marks = [
+    ...new Map(
+      [
+        ...new Set(
+          columns.flatMap((column) => [
+            ...(column.extend ? [column.extend] : []),
+            // The slot of each icon (the scope of one action) carries marks too.
+            ...column.cells.flatMap((cell) =>
+              cell.type === "field" && cell.extend ? [cell.extend.at] : [],
+            ),
+          ]),
+        ),
+      ]
+        .flatMap((at) => filling(where.screens, at, "multiple"))
+        .flatMap((contribution) =>
+          contribution.screen.body.flatMap((part) =>
+            part.type === "choice-group"
+              ? part.options.flatMap((option) =>
+                  option.mark
+                    ? [
+                        [
+                          option.mark,
+                          sayIn(i18n.language, option.label, contribution.messages),
+                        ] as const,
+                      ]
+                    : [],
+                )
+              : [],
+          ),
+        ),
+    ),
+  ];
   return (
     <div className="flex flex-col gap-2">
       {[...new Set(unshared)].map((extension) => (
@@ -272,6 +330,11 @@ export function TableView({ component, where }: { component: TableComponent; whe
               <tr key={row.key} className="border-b last:border-b-0">
                 <th scope="row" className="px-3 py-2 text-left font-mono font-normal">
                   {row.title}
+                  {row.subtitle && (
+                    <span className="block font-sans text-xs text-muted-foreground">
+                      {row.subtitle}
+                    </span>
+                  )}
                 </th>
                 {columns.map((column) => (
                   <td
@@ -355,11 +418,17 @@ export function TableView({ component, where }: { component: TableComponent; whe
         </ul>
       )}
       {component.usedBy && <UsedByLegend />}
-      {component.legend && (
+      {(component.legend || marks.length > 0) && (
         <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-          {component.legend.map((each, at) => (
+          {(component.legend ?? []).map((each, at) => (
             // eslint-disable-next-line react/no-array-index-key
             <li key={at}>{say(each.text)}</li>
+          ))}
+          {marks.map(([mark, label]) => (
+            <li key={mark} className="flex items-center gap-1.5">
+              <span aria-hidden className={cn("size-1.5 bg-current", MARKS[mark])} />
+              {label}
+            </li>
           ))}
         </ul>
       )}

@@ -3,9 +3,7 @@ import {
   Body,
   Catch,
   Controller,
-  Delete,
   type ExceptionFilter,
-  Get,
   HttpCode,
   Inject,
   Param,
@@ -19,18 +17,16 @@ import {
   UseFilters,
 } from "@nestjs/common";
 import {
-  ApiBadGatewayResponse,
   ApiConflictResponse,
-  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiProduces,
-  ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
 import { APP_KINDS } from "@repo/extensions";
 import { ExtensionStore } from "@repo/extensions/store";
 import {
+  type AddExtension,
   addedExtensionSchema,
   addExtensionSchema,
   appKindsSchema,
@@ -38,26 +34,32 @@ import {
   extensionPreviewSchema,
   extensionRemovalSchema,
   extensionItemSchema,
+  type ExtensionSourceQuery,
   extensionSourceQuerySchema,
   extensionSourcesSchema,
   extensionsSchema,
+  type InstallExtension,
   installExtensionSchema,
+  type MarketplaceDocsQuery,
   marketplaceDocsQuerySchema,
   marketplaceDocsSchema,
   marketplaceSchema,
   projectExtensionsSchema,
+  type RemoveProjectExtension,
   removeProjectExtensionSchema,
+  type SetRouteOverrides,
   setRouteOverridesSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
 import { ProjectAccess } from "#src/accounts/project-access";
-import { AdminRole, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHubError } from "#src/extensions/github";
 import { MarketplaceService, MarketplaceUnavailable } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { Route } from "#src/routes/route";
 
 const STATUS: Record<GitHubError["problem"], number> = {
   repository_not_found: 404,
@@ -111,6 +113,13 @@ const projectParams = z.object({ projectId: z.uuid() });
 const projectExtensionParams = projectParams.extend({ extensionId: z.string().min(1).max(40) });
 const branchQuery = z.object({ branch: branchNameSchema });
 
+type MarketplaceParams = z.output<typeof marketplaceParams>;
+type ExtensionParams = z.output<typeof extensionParams>;
+type ExtensionImageParams = z.output<typeof extensionImageParams>;
+type ProjectParams = z.output<typeof projectParams>;
+type ProjectExtensionParams = z.output<typeof projectExtensionParams>;
+type BranchQuery = z.output<typeof branchQuery>;
+
 @ApiTags("extensions")
 @UseFilters(GitHubErrorFilter, MarketplaceUnavailableFilter, ExecutorErrorFilter)
 @Controller()
@@ -127,23 +136,23 @@ export class ExtensionsController {
    * The extensions of the registry (ADR 0051), each with the version to install here and the one
    * installed already. The last list read is given, marked `stale`, while the registry is down.
    */
-  @Get("marketplace")
-  @SerializeOptions({ schema: marketplaceSchema })
-  @ApiOkResponse({ standardSchema: marketplaceSchema.meta({ id: "Marketplace" }) })
-  @ApiBadGatewayResponse({ description: "The registry does not answer, and no list is kept" })
+  @Route.get("marketplace", {
+    returns: { schema: marketplaceSchema, id: "Marketplace" },
+    errors: { 502: "The registry does not answer, and no list is kept" },
+  })
   listMarketplace() {
     return this.marketplace.list();
   }
 
   /** The README of a version listed in the marketplace, in the language asked if it has it. */
-  @Get("marketplace/:extensionId/docs")
-  @SerializeOptions({ schema: marketplaceDocsSchema })
-  @ApiOkResponse({ standardSchema: marketplaceDocsSchema.meta({ id: "MarketplaceDocs" }) })
-  @ApiNotFoundResponse({ description: "No such version in the marketplace" })
+  @Route.get("marketplace/:extensionId/docs", {
+    returns: { schema: marketplaceDocsSchema, id: "MarketplaceDocs" },
+    errors: { 404: "No such version in the marketplace" },
+  })
   readMarketplaceDocs(
-    @Param({ schema: marketplaceParams }) params: z.output<typeof marketplaceParams>,
+    @Param({ schema: marketplaceParams }) params: MarketplaceParams,
     @Query({ schema: marketplaceDocsQuerySchema })
-    query: z.output<typeof marketplaceDocsQuerySchema>,
+    query: MarketplaceDocsQuery,
   ) {
     return this.marketplace.docs(params.extensionId, query.version, query.language);
   }
@@ -152,9 +161,7 @@ export class ExtensionsController {
    * The kinds of application the tool knows, built in and from its extensions (ADR 0032): what
    * the console names an application by, and what « Nouvelle application » offers.
    */
-  @Get("app-kinds")
-  @SerializeOptions({ schema: appKindsSchema })
-  @ApiOkResponse({ standardSchema: appKindsSchema.meta({ id: "AppKinds" }) })
+  @Route.get("app-kinds", { returns: { schema: appKindsSchema, id: "AppKinds" } })
   listAppKinds() {
     const { kinds, extensions } = this.store.read();
     return {
@@ -173,9 +180,7 @@ export class ExtensionsController {
   }
 
   /** The extensions of the instance, each with the applications of the projects it serves. */
-  @Get("extensions")
-  @SerializeOptions({ schema: extensionsSchema })
-  @ApiOkResponse({ standardSchema: extensionsSchema.meta({ id: "Extensions" }) })
+  @Route.get("extensions", { returns: { schema: extensionsSchema, id: "Extensions" } })
   async listExtensions(@Req() request: SignedInRequest) {
     return this.extensions.list(await this.access.reachOf(request.account));
   }
@@ -185,15 +190,14 @@ export class ExtensionsController {
    * from the bytes, the browser may not sniff another, and the answer carries a policy that
    * forbids any script or load, so a SVG opened on its own address does nothing.
    */
-  @Get("extensions/:extensionId/images/:kind")
-  @ApiProduces("image/png", "image/jpeg", "image/webp", "image/svg+xml")
-  @ApiResponse({ status: 200, description: "The image" })
-  @ApiNotFoundResponse({
-    description: "No such extension, no such image, or one not shown",
+  @Route.get("extensions/:extensionId/images/:kind", {
+    returns: { raw: "The image" },
+    errors: { 404: "No such extension, no such image, or one not shown" },
   })
+  @ApiProduces("image/png", "image/jpeg", "image/webp", "image/svg+xml")
   async readExtensionImage(
     @Param({ schema: extensionImageParams })
-    { extensionId, kind }: z.output<typeof extensionImageParams>,
+    { extensionId, kind }: ExtensionImageParams,
     @Res({ passthrough: true })
     answer: { setHeader(name: string, value: string): unknown },
   ) {
@@ -208,96 +212,100 @@ export class ExtensionsController {
   }
 
   /** What a public GitHub repository offers at a tag or a branch, before it is imported. */
-  @Get("extensions/sources")
-  @SerializeOptions({ schema: extensionSourcesSchema })
-  @ApiOkResponse({ standardSchema: extensionSourcesSchema.meta({ id: "ExtensionSources" }) })
-  @ApiNotFoundResponse({ description: "No such public repository, or no such tag or branch" })
+  @Route.get("extensions/sources", {
+    returns: { schema: extensionSourcesSchema, id: "ExtensionSources" },
+    errors: { 404: "No such public repository, or no such tag or branch" },
+  })
   readExtensionSources(
     @Query({ schema: extensionSourceQuerySchema })
-    query: z.output<typeof extensionSourceQuerySchema>,
+    query: ExtensionSourceQuery,
   ) {
     return this.extensions.sources(query.repository, query.ref);
   }
 
   /** Imports an extension, or updates the one installed from the same repository. */
-  @AdminRole()
-  @Post("extensions")
-  @SerializeOptions({ schema: extensionItemSchema })
-  @ApiOkResponse({ standardSchema: extensionItemSchema.meta({ id: "ExtensionItem" }) })
-  @ApiConflictResponse({
-    description: "Invalid, a kind of the tool's own, or an id installed from another repository",
+  @Route.post("extensions", {
+    access: "admin-role",
+    returns: { schema: extensionItemSchema, id: "ExtensionItem", status: 200 },
+    errors: {
+      409: "Invalid, a kind of the tool's own, or an id installed from another repository",
+    },
   })
-  @HttpCode(200)
   async installExtension(
-    @Body({ schema: installExtensionSchema }) body: z.output<typeof installExtensionSchema>,
+    @Body({ schema: installExtensionSchema }) body: InstallExtension,
     @Req() request: SignedInRequest,
   ) {
     return this.extensions.install(body, await this.access.reachOf(request.account));
   }
 
-  @AdminRole()
-  @Delete("extensions/:extensionId")
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "Removed: no project can use its kind any more" })
-  @ApiConflictResponse({ description: "Shipped with the tool, or an application is of its kind" })
+  @Route.delete("extensions/:extensionId", {
+    access: "admin-role",
+    returns: { none: "Removed: no project can use its kind any more" },
+    errors: { 409: "Shipped with the tool, or an application is of its kind" },
+  })
   async removeExtension(
-    @Param({ schema: extensionParams }) { extensionId }: z.output<typeof extensionParams>,
+    @Param({ schema: extensionParams }) { extensionId }: ExtensionParams,
     @Req() request: SignedInRequest,
   ) {
     await this.extensions.remove(extensionId, await this.access.reachOf(request.account));
   }
 
   /** The modules added to a branch of a project (ADR 0051), from its lock file. */
-  @Get("projects/:projectId/extensions")
-  @SerializeOptions({ schema: projectExtensionsSchema })
-  @ApiOkResponse({ standardSchema: projectExtensionsSchema.meta({ id: "ProjectExtensions" }) })
+  @Route.get("projects/:projectId/extensions", {
+    returns: { schema: projectExtensionsSchema, id: "ProjectExtensions" },
+  })
   listProjectExtensions(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: branchQuery }) { branch }: z.output<typeof branchQuery>,
+    @Param({ schema: projectParams }) { projectId }: ProjectParams,
+    @Query({ schema: branchQuery }) { branch }: BranchQuery,
   ) {
     return this.projectExtensions.list(projectId, branch);
   }
 
   /** What adding a module to applications would write, and why it could not: nothing is written. */
-  @Post("projects/:projectId/extensions/:extensionId/preview")
-  @HttpCode(200)
-  @SerializeOptions({ schema: extensionPreviewSchema })
-  @ApiOkResponse({ standardSchema: extensionPreviewSchema.meta({ id: "ExtensionPreview" }) })
-  @ApiNotFoundResponse({ description: "No such extension in the instance" })
-  @ApiConflictResponse({ description: "No valid plan for these settings" })
+  @Route.post("projects/:projectId/extensions/:extensionId/preview", {
+    returns: { schema: extensionPreviewSchema, id: "ExtensionPreview", status: 200 },
+    errors: {
+      404: "No such extension in the instance",
+      409: "No valid plan for these settings, or the branch is protected (branch_protected)",
+    },
+  })
   previewProjectExtension(
     @Param({ schema: projectExtensionParams })
-    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
-    @Body({ schema: addExtensionSchema }) body: z.output<typeof addExtensionSchema>,
+    { projectId, extensionId }: ProjectExtensionParams,
+    @Body({ schema: addExtensionSchema }) body: AddExtension,
   ) {
     return this.projectExtensions.preview(projectId, extensionId, body);
   }
 
   /** Adds a module to applications on a branch of its own, to merge from the editor. */
+  // The three routes below answer 201 but the document says 200: moving them to `Route` would
+  // change the document, so they keep their decorators until that is settled (#1842).
   @Post("projects/:projectId/extensions/:extensionId")
   @HttpCode(201)
   @SerializeOptions({ schema: addedExtensionSchema })
   @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
   @ApiNotFoundResponse({ description: "No such extension in the instance" })
-  @ApiConflictResponse({ description: "It cannot be added as asked: the problems say why" })
+  @ApiConflictResponse({
+    description:
+      "It cannot be added as asked: the problems say why, or the branch is protected (branch_protected)",
+  })
   addProjectExtension(
     @Param({ schema: projectExtensionParams })
-    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
-    @Body({ schema: addExtensionSchema }) body: z.output<typeof addExtensionSchema>,
+    { projectId, extensionId }: ProjectExtensionParams,
+    @Body({ schema: addExtensionSchema }) body: AddExtension,
   ) {
     return this.projectExtensions.add(projectId, extensionId, body);
   }
 
   /** What removing a module from a branch would write: nothing is written. */
-  @Post("projects/:projectId/extensions/:extensionId/removal/preview")
-  @HttpCode(200)
-  @SerializeOptions({ schema: extensionRemovalSchema })
-  @ApiOkResponse({ standardSchema: extensionRemovalSchema.meta({ id: "ExtensionRemoval" }) })
+  @Route.post("projects/:projectId/extensions/:extensionId/removal/preview", {
+    returns: { schema: extensionRemovalSchema, id: "ExtensionRemoval", status: 200 },
+  })
   previewProjectExtensionRemoval(
     @Param({ schema: projectExtensionParams })
-    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    { projectId, extensionId }: ProjectExtensionParams,
     @Body({ schema: removeProjectExtensionSchema })
-    body: z.output<typeof removeProjectExtensionSchema>,
+    body: RemoveProjectExtension,
   ) {
     return this.projectExtensions.previewRemoval(projectId, extensionId, body);
   }
@@ -310,12 +318,15 @@ export class ExtensionsController {
   @HttpCode(201)
   @SerializeOptions({ schema: addedExtensionSchema })
   @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
-  @ApiConflictResponse({ description: "It cannot be removed as asked: the problems say why" })
+  @ApiConflictResponse({
+    description:
+      "It cannot be removed as asked: the problems say why, or the branch is protected (branch_protected)",
+  })
   removeProjectExtension(
     @Param({ schema: projectExtensionParams })
-    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    { projectId, extensionId }: ProjectExtensionParams,
     @Body({ schema: removeProjectExtensionSchema })
-    body: z.output<typeof removeProjectExtensionSchema>,
+    body: RemoveProjectExtension,
   ) {
     return this.projectExtensions.remove(projectId, extensionId, body);
   }
@@ -328,11 +339,14 @@ export class ExtensionsController {
   @HttpCode(201)
   @SerializeOptions({ schema: addedExtensionSchema })
   @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
-  @ApiConflictResponse({ description: "A route it does not have, or two routes on one path" })
+  @ApiConflictResponse({
+    description:
+      "A route it does not have, two routes on one path, or a protected branch (branch_protected)",
+  })
   setProjectExtensionOverrides(
     @Param({ schema: projectExtensionParams })
-    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
-    @Body({ schema: setRouteOverridesSchema }) body: z.output<typeof setRouteOverridesSchema>,
+    { projectId, extensionId }: ProjectExtensionParams,
+    @Body({ schema: setRouteOverridesSchema }) body: SetRouteOverrides,
   ) {
     return this.projectExtensions.setOverrides(projectId, extensionId, body);
   }

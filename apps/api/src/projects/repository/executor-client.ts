@@ -710,9 +710,16 @@ export class ExecutorClient {
     return this.request<{ logo: string | null }>("GET", "packages/logo", { query: { name } });
   }
 
-  /** The downloads of each of the last 30 days of a package; `days` is null when npm gave none. */
+  /** The picture of a collaborator of a package as a `data:` URL, or null: never an error. */
+  packageAvatar(name: string, maintainer: string) {
+    return this.request<{ avatar: string | null }>("GET", "packages/avatar", {
+      query: { name, maintainer },
+    });
+  }
+
+  /** The downloads of each of the last 52 weeks of a package; `weeks` is null when npm gave none. */
   packageDownloads(name: string) {
-    return this.request<{ days: { day: string; downloads: number }[] | null }>(
+    return this.request<{ weeks: { from: string; to: string; downloads: number }[] | null }>(
       "GET",
       "packages/downloads",
       { query: { name } },
@@ -734,12 +741,12 @@ export class ExecutorClient {
     projectId: string,
     input: ChangePackage & { drafts: { path: string; content: string }[] },
   ) {
-    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
-      "POST",
-      projectId,
-      "packages/preview",
-      { body: input },
-    );
+    return this.call<{
+      files: { path: string; content: string }[];
+      installed: boolean;
+      /** The files are those of the branch: the change left nothing to commit. */
+      restored: boolean;
+    }>("POST", projectId, "packages/preview", { body: input });
   }
 
   /** The lockfile and the script decisions again, over the drafts that are left of a change. */

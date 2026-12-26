@@ -615,6 +615,21 @@ export interface BlockCall {
   node?: NodeCall;
 }
 
+/** A call of a route's transaction to a method of an injected class, whose file says what it does. */
+export interface ServiceCall {
+  at: Location;
+  /** The route that makes it, as the sentences name it. */
+  step: string;
+  reference: Reference;
+  method: string;
+}
+
+/** The methods of a class that call a service over HTTP in their own code, by the place of the class. */
+export interface HttpMethods {
+  place: string;
+  methods: string[];
+}
+
 export interface StepParameter {
   name: string;
   type?: string;
@@ -924,6 +939,10 @@ export interface IndexedFile {
   unreadRoute?: boolean;
   /** The named permissions the file asks for, where it asks (`permission-uses.ts`); none if it asks for none. */
   permissionUses?: PermissionUse[];
+  /** A controller's calls, in a transaction of a route, to methods of the classes it injects. */
+  serviceCalls?: ServiceCall[];
+  /** A service file's methods that call over HTTP themselves; none in another file. */
+  httpMethods?: HttpMethods[];
   /** What the `src/extensions.ts` of an application exports for the nodes; none in another file. */
   nodeFunctions?: NodeFunction[];
   modules: IndexedModule[];

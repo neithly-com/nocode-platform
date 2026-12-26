@@ -1,15 +1,34 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { usersWritten } from "./caller-checks";
+import {
+  inRouteTransactions,
+  serviceCallsInRouteTransactions,
+  usersWritten,
+} from "./caller-checks";
 import { takesCaller } from "./caller-type";
 import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
 import { readPermissionUses, type PermissionUseKind } from "./permission-uses";
-import { CONTROLLER_FILE, hasUnreadRoute, readRouteFlows, readRoutes } from "./routes";
+import { withoutExtension } from "./places";
+import {
+  CONTROLLER_FILE,
+  hasUnreadRoute,
+  readRouteFlows,
+  readRoutes,
+  SERVICE_FILE,
+} from "./routes";
 import { said } from "./say";
 import { fieldsOf, shapeOf } from "./schema-fields";
-import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
+import {
+  argumentsOf,
+  children,
+  findAll,
+  importedBy,
+  initializerOf,
+  type Source,
+  sourceOf,
+} from "./syntax";
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
 import type {
@@ -17,6 +36,7 @@ import type {
   CodeFlow,
   ElementKind,
   FunctionStep,
+  HttpMethods,
   IndexedElement,
   IndexedEvent,
   IndexedFile,
@@ -775,7 +795,7 @@ export const PRIVATE_COLUMN = "privateColumn";
 
 /** The same in the short writing of an extension: `secret(text())`, of `@repo/extension-sdk/table`. */
 export const SECRET_COLUMN = "secret";
-const SDK = /^(?:@neithly\/sdk|@repo\/extension-sdk)(\/table)?$/;
+const SDK = /^(?:@neithly-com\/sdk|@repo\/extension-sdk)(\/table)?$/;
 /** Whether `name` is that of the SDK: a project may have a function of its own by that name. */
 const fromSdk = (name: string, source: Source) => SDK.exec(importsOf(source)[name] ?? "");
 const fromSdkTable = (source: Source) => fromSdk(SECRET_COLUMN, source)?.[1] !== undefined;
@@ -1044,6 +1064,23 @@ function functionFlows(source: Source, imports: Record<string, string>): CodeFlo
   });
 }
 
+/** The methods of each class of a file that call a service over HTTP in their own code. */
+function httpMethodsOf(path: string, source: Source): HttpMethods[] {
+  return findAll(source.top, (node) => node.name === "ClassDeclaration").flatMap((klass) => {
+    const name = klass.getChild("VariableDefinition");
+    const methods = (klass.getChild("ClassBody")?.getChildren("MethodDeclaration") ?? []).flatMap(
+      (method) => {
+        const methodName = method.getChild("PropertyDefinition");
+        const body = method.getChild("Block");
+        return methodName && body && callsHttp(body, source) ? [source.of(methodName)] : [];
+      },
+    );
+    return name && methods.length > 0
+      ? [{ place: `${withoutExtension(path)}#${source.of(name)}`, methods }]
+      : [];
+  });
+}
+
 /** Reads one file: the elements its suffix announces, its NestJS modules, its imports. */
 export function readFile(path: string, text: string): IndexedFile {
   const kind = kindOfPath(path);
@@ -1051,8 +1088,13 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined && CONTROLLER_FILE.test(path)) {
     // Its routes only: the order of its methods is what Express matches in (step 9).
     const source = sourceOf(text);
-    problems.push(...usersWritten(path, source));
+    problems.push(
+      ...usersWritten(path, source),
+      ...inRouteTransactions(path, source, importsOf(source)),
+    );
+    const serviceCalls = serviceCallsInRouteTransactions(source, importsOf(source));
     return {
+      ...(serviceCalls.length > 0 ? { serviceCalls } : {}),
       path,
       elements: [],
       modules: [],
@@ -1062,6 +1104,17 @@ export function readFile(path: string, text: string): IndexedFile {
       unreadRoute: hasUnreadRoute(source),
       flows: readRouteFlows(path, source, importsOf(source)),
       ...usesOf(path, source, "route"),
+    };
+  }
+  if (kind === undefined && SERVICE_FILE.test(path)) {
+    const source = sourceOf(text);
+    return {
+      path,
+      elements: [],
+      modules: [],
+      imports: importsOf(source),
+      problems,
+      httpMethods: httpMethodsOf(path, source),
     };
   }
   if (kind === undefined && EXTENSIONS_FILE.test(path)) {

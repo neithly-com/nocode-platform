@@ -134,3 +134,4 @@ export function authenticate(
 }
 
 export { contextOf, RateLimiter };
+export * from "./test-extension";

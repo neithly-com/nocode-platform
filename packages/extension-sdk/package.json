@@ -1,15 +1,18 @@
 {
   "name": "@repo/extension-sdk",
+  "version": "0.1.0",
   "private": true,
-  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./nestjs": "./src/nestjs/index.ts",
+    "./screens": "./src/screens/index.ts",
     "./table": "./src/table/index.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
+    "build": "node build.ts",
     "lint": "oxlint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author"
@@ -22,6 +25,7 @@
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/testing": "catalog:",
+    "@repo/extensions": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/supertest": "catalog:",
@@ -31,7 +35,8 @@
     "supertest": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yaml": "catalog:"
   },
   "peerDependencies": {
     "@nestjs/common": "catalog:",
