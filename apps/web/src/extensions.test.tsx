@@ -1176,9 +1176,9 @@ describe("adding a module to a project", () => {
     await dialog.getByRole("switch", { name: "Inscription" }).click();
     await goOn(dialog, 1);
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
-    await expect.element(dialog.getByText("POST /auth/login")).toBeVisible();
+    await expect.element(dialog.getByText("/auth/login")).toBeVisible();
     await expect
-      .element(dialog.getByText(/1 fichiers ajoutés, 1 modifiés et 0 retirés/))
+      .element(dialog.getByText(/1 fichiers ajoutés, 1 modifiés, 0 retirés/))
       .toBeVisible();
     await expect
       .poll(() => asked.at(-1))
@@ -1249,9 +1249,9 @@ describe("adding a module to a project", () => {
 
     // More than six things: the first kind is open, the others folded behind their count.
     await expect.element(dialog.getByText("orders", { exact: true })).toBeVisible();
-    await expect.element(dialog.getByText("POST /orders")).not.toBeVisible();
+    await expect.element(dialog.getByText("POST", { exact: true })).not.toBeVisible();
     await dialog.getByText("Routes", { exact: true }).click();
-    await expect.element(dialog.getByText("POST /orders")).toBeVisible();
+    await expect.element(dialog.getByText("POST", { exact: true })).toBeVisible();
     // Opening one closes the other: nothing scrolls.
     await expect.element(dialog.getByText("orders", { exact: true })).not.toBeVisible();
 
@@ -1261,7 +1261,7 @@ describe("adding a module to a project", () => {
     await dialog.getByRole("switch", { name: "Inscription" }).click();
     await goOn(dialog, 1);
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
-    await expect.element(dialog.getByText("POST /auth/login")).toBeVisible();
+    await expect.element(dialog.getByText("/auth/login")).toBeVisible();
     await expect.element(dialog.getByText("BASIC_AUTH_SECRET")).toBeVisible();
   });
 

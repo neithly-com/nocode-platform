@@ -139,7 +139,7 @@
     "preview": "What it writes",
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
-    "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, as drafts on {{branch}}.",
+    "files": "{{added}} files added, {{changed}} changed, {{removed}} removed",
     "hookAfter": "after {{names}}",
     "hookBefore": "before {{names}}",
     "hookPoints": {
@@ -147,7 +147,6 @@
       "nestjsModuleNote": "can change anything in the API",
       "apiRequest": "every request of the API"
     },
-    "allFiles": "See every file",
     "change": {
       "added": "+",
       "changed": "~",
@@ -211,6 +210,7 @@
     "back": "Back",
     "next": "Continue",
     "brings": {
+      "files": "Files",
       "hooks": "Plugs into",
       "tables": "Tables",
       "routes": "Routes",

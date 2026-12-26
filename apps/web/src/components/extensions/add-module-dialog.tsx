@@ -2,7 +2,16 @@ import { Dialog } from "@base-ui/react/dialog";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { ArrowLeftRight, GitBranch, KeyRound, Package, Plug, Route, Table2 } from "lucide-react";
+import {
+  ArrowLeftRight,
+  FileText,
+  GitBranch,
+  KeyRound,
+  Package,
+  Plug,
+  Route,
+  Table2,
+} from "lucide-react";
 import { type ReactNode, useDeferredValue, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -38,7 +47,6 @@ import { BusyBar, Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -113,7 +121,7 @@ export function AddModuleDialog({
         }
       }}
       className={cn(
-        "flex w-[min(40rem,calc(100vw-2rem))] flex-col gap-4 p-5",
+        "flex w-[min(61rem,calc(100vw-2rem))] flex-col gap-4 p-5",
         // The add form keeps one height from step to step, so the title, the steps and the buttons
         // stay where they are (the content scrolls only when it overflows); the other panes fit.
         pane === undefined && added === undefined
@@ -440,7 +448,9 @@ function Choices({
       }}
     >
       {notice}
-      <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
+      <div className="-mx-5 border-b px-5 pb-4">
+        <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
+      </div>
       <div
         className="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1 pr-2"
         data-scroll=""
@@ -580,6 +590,15 @@ function Choices({
       {failure !== undefined && <FormError message={failure} />}
       {busy && <BusyBar />}
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {last && shown !== undefined && (
+          <p className="mr-auto text-xs text-muted-foreground">
+            {t("add.files", {
+              added: shown.files.filter((file) => file.change === "added").length,
+              changed: shown.files.filter((file) => file.change === "changed").length,
+              removed: shown.files.filter((file) => file.change === "removed").length,
+            })}
+          </p>
+        )}
         {installed && here === "where" && (
           <div className="mr-auto flex items-center gap-1">
             <RemoveButton
@@ -673,12 +692,20 @@ function Problems({
 }
 
 /** What the plan writes, by kind, for the last step: the kinds an extension can bring, as the plan reads them. */
+/** As the changes of the editor colour them: added green, changed amber, removed red. */
+const FILE_TONE = {
+  added: "text-status-completed",
+  changed: "text-status-waiting",
+  removed: "text-destructive",
+} as const;
+
 function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): BringsKind[] {
   return [
     {
       id: "hooks",
       label: t("add.brings.hooks"),
       icon: Plug,
+      color: "amber",
       items: preview.hooks.map(({ at, before, after }) => {
         const texts = textsOf(at);
         const details = [
@@ -698,15 +725,18 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
       id: "tables",
       label: t("add.brings.tables"),
       icon: Table2,
+      color: "green",
       items: preview.tables.map((name) => ({ key: name, name, code: true })),
     },
     {
       id: "routes",
       label: t("add.brings.routes"),
       icon: ArrowLeftRight,
+      color: "blue",
       items: preview.routes.map(({ method, path }) => ({
         key: `${method} ${path}`,
-        name: `${method} ${path}`,
+        name: path,
+        method,
         code: true,
       })),
     },
@@ -714,12 +744,26 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
       id: "env",
       label: t("add.brings.env"),
       icon: KeyRound,
+      color: "slate",
       items: preview.env.map(({ name }) => ({ key: name, name, code: true })),
+    },
+    {
+      id: "files",
+      label: t("add.brings.files"),
+      icon: FileText,
+      color: "slate",
+      items: preview.files.map((file) => ({
+        key: file.path,
+        name: `${t(`add.change.${file.change}`)} ${file.path}`,
+        code: true,
+        tone: FILE_TONE[file.change],
+      })),
     },
     {
       id: "packages",
       label: t("add.brings.packages"),
       icon: Package,
+      color: "orange",
       items: preview.dependencies.map((name) => ({ key: name, name, code: true })),
     },
   ];
@@ -742,8 +786,6 @@ function Preview({
   if (preview.problems.length > 0) {
     return <Problems preview={preview} extensionName={extensionName} />;
   }
-  const counted = (change: "added" | "changed" | "removed") =>
-    preview.files.filter((file) => file.change === change).length;
   return (
     <div className="flex flex-col gap-2 text-sm">
       {preview.installed !== null && (
@@ -768,14 +810,6 @@ function Preview({
           </ul>
         </div>
       )}
-      <p>
-        {t("add.files", {
-          added: counted("added"),
-          changed: counted("changed"),
-          removed: counted("removed"),
-          branch,
-        })}
-      </p>
       <BringsList kinds={bringsOf(preview, t)} />
       {preview.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -784,18 +818,6 @@ function Preview({
           ))}
         </ul>
       )}
-      <details className="group text-xs">
-        <Summary className={cn(textLink, "cursor-pointer items-center")}>
-          {t("add.allFiles")}
-        </Summary>
-        <ul className="mt-1 flex flex-col gap-0.5 font-mono">
-          {preview.files.map((file) => (
-            <li key={file.path}>
-              {t(`add.change.${file.change}`)} {file.path}
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }

@@ -144,7 +144,7 @@
     "preview": "Ce qu'il écrit",
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
-    "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, en brouillons sur {{branch}}.",
+    "files": "{{added}} fichiers ajoutés, {{changed}} modifiés, {{removed}} retirés",
     "hookAfter": "après {{names}}",
     "hookBefore": "avant {{names}}",
     "hookPoints": {
@@ -152,7 +152,6 @@
       "nestjsModuleNote": "peut tout modifier dans l'API",
       "apiRequest": "chaque requête de l'API"
     },
-    "allFiles": "Voir tous les fichiers",
     "change": {
       "added": "+",
       "changed": "~",
@@ -221,6 +220,7 @@
     "back": "Retour",
     "next": "Continuer",
     "brings": {
+      "files": "Fichiers",
       "hooks": "Se branche sur",
       "tables": "Tables",
       "routes": "Routes",
