@@ -28,8 +28,9 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
   permissions.
 - **More room for extensions**: their own screens, what they depend on, their icons and banners, a
   signed list of the official ones, and the existing extensions moved to the new format.
-- **For extension authors**: translations and better tools, and a notice when an extension is no
-  longer maintained.
+- **A new SDK for extension authors**: one typed way to write routes, tables, settings, screens,
+  events and workflows, with one command to start, check and publish. Also translations, and a
+  notice when an extension is no longer maintained.
 
 ## Next
 
@@ -40,12 +41,15 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 - **Sign-in with Google, Discord and GitHub** in the generated applications.
 - An **S3 extension** to store files.
 - **Table types**, and a mark for the columns that hold personal data.
+- **Lighter code in generated projects**, converted automatically from today's.
+- **Soft deletion**, chosen table by table, with restore.
 - The **editor and the console in two processes**, so that one does not slow the other down.
 
 ## Planned
 
 ### [Release 3: webhooks and a modular tool](https://github.com/neithly-com/neithly-studio/milestone/3)
 
+- **One way of writing generated code**: the previous one is removed.
 - A **Webhooks page**, for incoming and outgoing calls, with replay, and an immediate answer for HTTP
   triggers.
 - **Simple alerts** and an **e-mail extension**.
@@ -64,6 +68,8 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 
 - **Private extensions** and **project templates** with default extensions.
 - An **admin app in each project**: users, roles, export and deletion of personal data.
+- **Protected updates of the tool**: the new version tried on a copy first, checks after the
+  switch, encrypted backups every night, and an alert when the tool stops answering.
 - **Rollback in one click**, test data, **Docker files** to deploy, configurable backups and a workflow
   engine that holds heavy loads.
 - A **project created from an existing database**.

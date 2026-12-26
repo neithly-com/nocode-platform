@@ -23,7 +23,7 @@ Dans le `package.json` de chaque application, ajoutez `"@repo/money": "workspace
 
 Le paquet est installé par le commit : d'ici là, son import n'est pas compté comme une erreur. L'outil réécrit `pnpm-lock.yaml` après le commit.
 
-Un paquet venu de npm se met dans les mêmes `dependencies`, avec sa version. L'interface ne l'ajoute pas encore pour vous.
+Un paquet venu de npm se met dans les mêmes `dependencies`, avec sa version : [l'onglet Paquets](add-a-package.md) l'ajoute pour vous.
 
 ## Ensuite
 
