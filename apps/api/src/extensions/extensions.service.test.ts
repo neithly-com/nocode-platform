@@ -153,11 +153,11 @@ describe("the extensions of the instance", () => {
   it("lists those installed, official from the official repositories, with the applications of their kind", async () => {
     const installed = temporary();
     cpSync(FIXTURE_EXTENSIONS, installed, { recursive: true });
-    const { extensions } = service(github({}).gitHub, installed, { fastapi: [use] });
+    const { extensions } = service(github({}).gitHub, installed, { "example-python": [use] });
     const { extensions: listed } = await extensions.list();
     expect(listed).toEqual([
       expect.objectContaining({
-        id: "neithly-com--fastapi",
+        id: "neithly-com--example-python",
         tier: "official",
         source: expect.objectContaining({ repository: "neithly-com/neithly-studio-extensions" }),
         model: true,

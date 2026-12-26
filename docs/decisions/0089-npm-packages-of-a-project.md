@@ -99,6 +99,7 @@ a source that is not the registry.
 - **Allowing a script later.** A package blocked by an earlier change may be allowed by an admin
   from its page, with the same checkbox, applied to the version in place. Only the packages the
   admin names are decided again. A `remove` takes the entry of the package out of `pnpm-workspace.yaml` once the lockfile no longer holds it (`staleDecisions`).
+- **The logo of a package** (#1642, first step) is the avatar of the GitHub owner of the repository the package declares, since npm has no icon. The executor reads it (`packages/logos.ts`): the repository from the small document of the latest version, the owner from the GitHub API, the picture by its account id, at 64 px, and gives it to the console as a `data:` URL, so the browser calls no third-party site. Only two GitHub hosts are asked and never followed to another; the picture is bounded and must be a PNG or JPEG. A miss is a box, never an error. A logo is kept a day, a miss an hour (the API allows 60 unauthenticated requests an hour). Images inside a readme are a later step of the same issue.
 - **The store shared between projects** is decided in ADR 0095.
 
 ## Diagram

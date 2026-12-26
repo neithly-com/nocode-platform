@@ -9,6 +9,7 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
+import { useServerMessages } from "#src/components/extensions/server-messages";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
@@ -64,6 +65,7 @@ export function RouteOverridesForm({
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const id = useId();
+  const { refusal } = useServerMessages();
   const keyOf = (route: { method: string; path: string }) => `${route.method} ${route.path}`;
   const [rows, setRows] = useState<Record<string, Row>>(() =>
     Object.fromEntries(
@@ -86,7 +88,8 @@ export function RouteOverridesForm({
       );
       onSaved(await setProjectExtensionOverrides(project.id, extension.id, { branch, overrides }));
     } catch (error) {
-      setFailure(t("routes.failed", { reason: repositoryRefusal(error as Error) }));
+      const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
+      setFailure(t("routes.failed", { reason }));
     } finally {
       setBusy(false);
     }

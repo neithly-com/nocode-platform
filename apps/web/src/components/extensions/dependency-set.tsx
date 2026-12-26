@@ -16,16 +16,15 @@ import type {
   Project,
 } from "#src/api/generated/api.schemas";
 import { DependencyList } from "#src/components/dependency-list";
+import { detailColumn } from "#src/components/detail-layout";
 import { Part } from "#src/components/extensions/extension-parts";
 import { UnmaintainedMark, useListedById } from "#src/components/extensions/maintenance";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { errorMessage, FormError } from "#src/components/form";
-import { pageColumn } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { extensionLink } from "#src/lib/links";
-import { cn } from "#src/lib/utils";
 
 /**
  * What an extension brings with it and what stands in its way (ADR 0091): the extensions added
@@ -366,7 +365,7 @@ export function DependenciesTab({
       : (each.capability ?? "");
   const empty = <p className="text-sm text-muted-foreground">{t("dependencies.none")}</p>;
   return (
-    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+    <div className={detailColumn}>
       {here !== undefined && (
         <Part title={t("dependencies.why")} icon={GitBranch}>
           {here.reason === "dependency" ? (

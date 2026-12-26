@@ -33,6 +33,7 @@ import { type Extension, extensionSchema } from "@repo/extensions/extension";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
   ExtensionStore,
@@ -90,7 +91,13 @@ export class ExtensionNotRemoved extends ConflictException {
 /** Why routes of a module cannot be overridden so. */
 export class RoutesNotChanged extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "routes_not_changed", message, problems });
+    super({
+      statusCode: 409,
+      problem: "routes_not_changed",
+      message,
+      problems,
+      said: saidOf(problems),
+    });
   }
 }
 
@@ -187,6 +194,14 @@ export class ProjectExtensionsService {
     if (!result) {
       // The person has to choose, or something stands in the way, or a release has to be imported:
       // no file is known yet.
+      const warnings = [
+        ...resolution.warnings,
+        ...(work.pending.length > 0
+          ? [
+              `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
+            ]
+          : []),
+      ];
       return {
         plan: key,
         settings,
@@ -204,15 +219,8 @@ export class ProjectExtensionsService {
         dependencies: [],
         ...shared,
         problems: resolution.problems,
-        said: saidOf(resolution.problems),
-        warnings: [
-          ...resolution.warnings,
-          ...(work.pending.length > 0
-            ? [
-                `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
-              ]
-            : []),
-        ],
+        said: saidOf([...resolution.problems, ...warnings]),
+        warnings,
       };
     }
     const before = new Set(
@@ -255,7 +263,7 @@ export class ProjectExtensionsService {
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
-      said: saidOf([...result.problems, ...result.warnings]),
+      said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
   }
 
@@ -377,6 +385,7 @@ export class ProjectExtensionsService {
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
+    const warnings = [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))];
     return {
       neededBy,
       removes,
@@ -387,8 +396,8 @@ export class ProjectExtensionsService {
       })),
       tables: result.tables,
       problems: result.problems,
-      warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
-      said: saidOf(result.problems),
+      warnings,
+      said: saidOf([...result.problems, ...warnings]),
       notices: await Promise.all(
         removes.flatMap((key) => {
           const removal = lock.extensions[key]?.removal;
@@ -999,7 +1008,9 @@ export class ProjectExtensionsService {
       ...slugs.flatMap((slug) =>
         (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
       ),
-      ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
+      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES].map(
+        (path) => `${SDK_FOLDER}/${path}`,
+      ),
       ...[...folders].flatMap((folder) =>
         [
           "package.json",

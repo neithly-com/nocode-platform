@@ -28,6 +28,7 @@ import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api
 import {
   BarsChart,
   DetailLayout,
+  detailColumn,
   InfoColumn,
   safeLink,
   type InfoLinkItem,
@@ -44,7 +45,7 @@ import {
   useExtensionsChanged,
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
-import { Install } from "#src/components/extensions/listed-install";
+import { Install, InstallingTag } from "#src/components/extensions/listed-install";
 import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
 import {
   MaintenanceNotice,
@@ -54,7 +55,7 @@ import {
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
-import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
+import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { githubRepository, Readme } from "#src/components/readme";
@@ -255,6 +256,7 @@ function Loaded({
               </span>
               {extension ? <TierBadge tier={extension.tier} /> : <ListedBadges item={listed!} />}
               <MaintenanceTag item={listed ?? listing?.item} />
+              {listed && <InstallingTag item={listed} />}
             </div>
           </div>
         </div>
@@ -443,7 +445,7 @@ function Docs({
     );
   }
   return (
-    <div className="flex max-w-4xl min-w-0 flex-col gap-6">
+    <div className={detailColumn}>
       {shown.docs.banner && (
         <img
           src={shown.docs.banner}
@@ -505,7 +507,7 @@ function Brings({
   const tools = extension?.tools ?? [];
   const module = (extension?.type ?? listed?.kind) === "module";
   return (
-    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+    <div className={detailColumn}>
       <Part title={t("panel.brings")} icon={Sparkles}>
         <ul className="flex flex-col gap-1.5 text-sm">
           <li className="flex items-center gap-2">
@@ -703,7 +705,7 @@ function Source({ extension, onRemoved }: { extension: ExtensionItem; onRemoved:
   const { t } = useTranslation("extensions");
   const { source } = extension;
   return (
-    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+    <div className={detailColumn}>
       <Part title={t("panel.source")} icon={GitBranch}>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
           <Row label={t("panel.repository")}>

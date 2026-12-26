@@ -161,6 +161,14 @@ export interface Origin {
   locked: boolean;
 }
 
+/** `typescript@7.0.2` or `@scope/name@1.0.0` as the lockfile writes the version of an alias. */
+const NAMED_VERSION = /^((?:@[^/@]+\/)?[^/@]+)@(\S+)$/;
+/** `npm:typescript@^7.0.2`, the version being optional. */
+const ALIAS_SPEC = /^npm:((?:@[^/@]+\/)?[^/@]+)(?:@(.+))?$/;
+/** A specification that does not name a version of the registry. */
+const NOT_REGISTRY =
+  /^(?:workspace:|link:|file:|portal:|git[+:]|github:|gitlab:|bitbucket:|https?:|jsr:|git@|\.{1,2}\/|~\/|\/|[\w.-]+\/[\w.-]+(?:#.*)?$)/;
+
 /**
  * The version a dependency stands on: the one the lockfile resolved, else what is asked (a range
  * keeps its lowest version). `catalog:` is read in the catalog of the workspace, `workspace:*` in
@@ -172,7 +180,7 @@ export function resolveDependency(
   catalog: ReadonlyMap<string, string>,
   workspace: ReadonlyMap<string, string>,
   lock: ReadonlyMap<string, string>,
-): { version: string; origin: Origin } {
+): { version: string; origin: Origin; registryName?: string; source?: string } {
   const { name, range } = dependency;
   const locked = lock.get(`${targetOf(file)}\0${name}`);
   if (range.startsWith("workspace:")) {
@@ -180,6 +188,7 @@ export function resolveDependency(
     return {
       version: version ?? range,
       origin: { kind: version === undefined ? "unknown" : "workspace", range, file, locked: false },
+      source: range,
     };
   }
   const asked = range.startsWith("catalog:")
@@ -187,19 +196,33 @@ export function resolveDependency(
       ? catalog.get(name)
       : undefined
     : range;
+  // The lockfile says it for any package, a catalog or a named one included: an alias stands on
+  // `typescript@7.0.2`, a package on `7.0.2`. Else the specification (`npm:typescript@^7`).
+  const lockedAs = locked === undefined ? null : NAMED_VERSION.exec(locked);
+  const askedAs = asked === undefined ? null : ALIAS_SPEC.exec(asked);
+  const real = lockedAs?.[1] ?? askedAs?.[1];
+  const registryName = real !== undefined && real !== name ? real : undefined;
+  const alias = registryName === undefined ? {} : { registryName };
+  // What is not in the registry (a folder, a link, a git address): its page says so, never "does
+  // not exist".
+  const source = asked !== undefined && NOT_REGISTRY.test(asked) ? { source: asked } : {};
   if (asked === undefined) {
     return {
-      version: locked ?? range,
+      version: lockedAs?.[2] ?? locked ?? range,
       origin: { kind: "unknown", range, file, locked: locked !== undefined },
+      ...alias,
     };
   }
+  const wanted = askedAs ? (askedAs[2] ?? "latest") : asked;
   return {
-    version: locked ?? versionOf(asked),
+    version: lockedAs?.[2] ?? locked ?? versionOf(wanted),
     origin: {
       kind: range.startsWith("catalog:") ? "catalog" : "manifest",
-      range: asked,
+      range: wanted,
       file,
       locked: locked !== undefined,
     },
+    ...alias,
+    ...source,
   };
 }

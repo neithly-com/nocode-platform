@@ -8,42 +8,86 @@ are no dates, and the order can change with what users report. Ideas and votes a
 Each item says what changes for someone who uses the tool. The decisions behind them are in
 [docs/decisions](docs/decisions), and the full design in [docs/nocode/design.md](docs/nocode/design.md).
 
-| Section                                 | Means                                                   |
-| --------------------------------------- | ------------------------------------------------------- |
-| [In progress](#in-progress)             | Being built                                             |
-| [Next](#next)                           | Decided and clear; it comes after what is in progress   |
-| [Planned](#planned)                     | Decided, but later, or waiting for something else first |
-| [Ideas](#ideas)                         | Not decided: to discuss before any work starts          |
-| [Recently released](#recently-released) | What the last versions brought                          |
+| Section                                 | Means                                          |
+| --------------------------------------- | ---------------------------------------------- |
+| [In progress](#in-progress)             | The release being built                        |
+| [Next](#next)                           | The release after it                           |
+| [Planned](#planned)                     | Later releases, and work not yet placed in one |
+| [Ideas](#ideas)                         | Not decided: to discuss before any work starts |
+| [Recently released](#recently-released) | What the last versions brought                 |
+
+Each release has a [milestone](https://github.com/neithly-com/neithly-studio/milestones) with its issues.
 
 ## In progress
 
+### [Release 1: extensions, permissions and packages](https://github.com/neithly-com/neithly-studio/milestone/1)
+
 - **Packages from npm** added to a project from the editor.
-- **Simpler API routes**, with their documentation in Swagger, and controllers edited from the
-  visual views.
-- **More room for extensions**: their own screens, what they depend on, and permissions in the
-  generated applications.
+- **Simple API routes** without a workflow, documented in Swagger and edited from the visual views.
+- **Permissions** in the generated applications: roles, rights per table, scopes, profiles and named
+  permissions.
+- **More room for extensions**: their own screens, what they depend on, their icons and banners, a
+  signed list of the official ones, and the existing extensions moved to the new format.
+- **For extension authors**: translations and better tools, and a notice when an extension is no
+  longer maintained.
 
 ## Next
 
-- **Front applications in React and Vite**, with a live preview of each branch.
-- **Stricter lint rules** on the code of the tool.
+### [Release 2: web applications](https://github.com/neithly-com/neithly-studio/milestone/2)
+
+- **Front applications in React and Vite**, with a live preview of each branch and pages built on a
+  drag-and-drop canvas.
+- **Sign-in with Google, Discord and GitHub** in the generated applications.
+- An **S3 extension** to store files.
+- **Table types**, and a mark for the columns that hold personal data.
+- The **editor and the console in two processes**, so that one does not slow the other down.
 
 ## Planned
 
-- **An AI assistant** inside the tool, then several conversations at once and guided tours of the
-  interface.
-- **Extensions that build on npm packages**.
-- **A Webhook trigger** for workflows, and **passkeys** to confirm serious actions.
+### [Release 3: webhooks and a modular tool](https://github.com/neithly-com/neithly-studio/milestone/3)
+
+- A **Webhooks page**, for incoming and outgoing calls, with replay, and an immediate answer for HTTP
+  triggers.
+- **Simple alerts** and an **e-mail extension**.
+- **Extensions that add to the tool itself**, and screens from community extensions, with a warning
+  when you add one.
+- **Settings presets** reused across workflows and routes, and a project menu that follows what the
+  project holds.
+
+### [Release 4: monitoring](https://github.com/neithly-com/neithly-studio/milestone/4)
+
+- In the tool: the **logs** of the applications collected and kept, **checks of their public
+  addresses**, and basic monitoring.
+- As extensions: advanced monitoring, **incidents**, traffic and a **status page**.
+
+### [Release 5: sharing and production](https://github.com/neithly-com/neithly-studio/milestone/5)
+
+- **Private extensions** and **project templates** with default extensions.
+- An **admin app in each project**: users, roles, export and deletion of personal data.
+- **Rollback in one click**, test data, **Docker files** to deploy, configurable backups and a workflow
+  engine that holds heavy loads.
+- A **project created from an existing database**.
+- Extensions for **Discord bots**, **feature flags** and a **secrets vault**.
+
+### [Release 6: AI assistant](https://github.com/neithly-com/neithly-studio/milestone/6)
+
+- **An assistant** inside the tool, an explanation of a failed run or incident, **interactive
+  guides**, then several conversations at once.
+
+### Later, not in a release yet
+
+- **Extensions that build on npm packages**, or that work on a table you already have.
+- **Passkeys** to confirm serious actions.
 - **Linking a remote repository without an access token**, and linking a hosted application to the
   tool more simply.
 - **An activity table in each project** (who did what).
 - **Secondary environments** copied from a main one.
-- **More in the editor**: utility steps (round, variable, max), and middlewares before or after routes
-  and workflows.
+- **More in the editor**: commit history and undo, utility steps (round, variable, max), and
+  middlewares before or after routes and workflows.
 - **Ratings and download counts** of the extensions.
 - **Installation tests** on real machines and servers.
 - **A performance comparison** of the workflow engine with similar tools.
+- **Stricter lint rules** on the code of the tool.
 
 ## Ideas
 
@@ -54,10 +98,9 @@ These need a discussion before anything is built. Comments are welcome.
   their admin API, and what the console shows for them.
 - **A showcase website** with the latest documentation and examples, and a **public read-only demo**
   kept busy by scripts that simulate real activity.
-- **Data**: import from another database or tool, search indexing, AI features (vectors, RAG).
-- **Nodes and graphs that depend on the type of application**, and translations shipped by
-  extension authors.
-- A **mobile target**, and **error handlers and notifications** for workflows.
+- **Data**: import of data from another tool, search indexing, AI features (vectors, RAG).
+- **Nodes and graphs that depend on the type of application**.
+- A **mobile target**, and **error handlers** for workflows.
 
 ## Recently released
 

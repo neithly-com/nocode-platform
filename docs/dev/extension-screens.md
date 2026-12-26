@@ -252,7 +252,10 @@ a Local environment, which the browser reads itself, the list is not applied.
 a role and some profiles could do on Dev. The lists come from documents, as `choices` do. The tool
 never runs anything of the extension: the app of Dev does, through a simulator the extension's
 module registers (`SimulationRegistry.register(extension, simulator)`), which counts with its own
-`can()`. The route is `POST /admin/v1/simulate/:extension` (revision 28, listed as `simulate` by an
+`can()`. An extension that cannot import the app's registry plugs into the hook point
+`api.simulation@1` instead (`defineHook({ at: "api.simulation@1", run(input, context) })`, `input` being
+`{ role, profiles, person?, signal }`): the app registers a simulator that calls the hook, and cuts its
+answer to the same closed schema. The route is `POST /admin/v1/simulate/:extension` (revision 28, listed as `simulate` by an
 app that has a simulator), open only where `ADMIN_SIMULATION=on` (Dev) or in development, behind the
 admin key. What comes back is cut by a closed schema: per table, a count (`exact`, `approximate`,
 `too-long`, `depends`), `visible` and `total` as numbers, and `yes`/`no`/`depends` per action.

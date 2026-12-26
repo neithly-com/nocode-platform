@@ -452,7 +452,7 @@ describe("adding a module to a project", () => {
     });
     expect(preview.files).toContainEqual({ path: "apps/api/src/app.module.ts", change: "changed" });
     expect(preview.files).toContainEqual({
-      path: "packages/extension-sdk/src/nestjs.ts",
+      path: "packages/extension-sdk/src/nestjs/index.ts",
       change: "added",
     });
     expect(commits).toEqual([]);
@@ -923,7 +923,12 @@ describe("overriding the routes of a module", () => {
         branch: "main",
         overrides: { "GET /nowhere": { path: "/x" } },
       }),
-    ).rejects.toMatchObject({ response: { problem: "routes_not_changed" } });
+    ).rejects.toMatchObject({
+      response: {
+        problem: "routes_not_changed",
+        said: [{ message: { code: "noRoute", key: "alice--hello", route: "GET /nowhere" } }],
+      },
+    });
   });
 });
 
@@ -1000,7 +1005,7 @@ describe("the runtime a project receives", () => {
   it("is the sources of the SDK without their tests, with a manifest of the project's", () => {
     const files = sdkFiles();
     const paths = files.map((file) => file.path);
-    expect(paths).toContain("src/nestjs.ts");
+    expect(paths).toContain("src/nestjs/index.ts");
     expect(paths.some((path) => path.endsWith(".test.ts"))).toBe(false);
     const manifest = JSON.parse(files.find((file) => file.path === "package.json")!.content);
     expect(manifest).toMatchObject({

@@ -3,15 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { OutageCard, useOutage } from "#src/components/environment-outage";
-import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment, missingPlace } from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { LocalGated } from "#src/components/local-gated";
 import { Applications, Monitoring } from "#src/components/monitoring";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, PageHeader } from "#src/components/page-header";
+import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { connectedDeployments } from "#src/lib/environment";
-import type { EnvironmentPlace } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/monitoring/")({
@@ -25,10 +23,8 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
 function MonitoringPage() {
   const { t } = useTranslation(["monitoring", "common"]);
   const params = Route.useParams();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.monitoring") }]);
+  const { project, environment, place, crumbs } = page;
   const { health, outage: found } = useOutage(place, environment);
   // With no API connected, the project says so before the check of the environment answers: the
   // panels would show only to leave. A check that failed keeps them, to be run again.
@@ -43,22 +39,9 @@ function MonitoringPage() {
       ),
     );
   const outage = found ?? (unconnected ? { kind: "none" as const } : undefined);
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.monitoring") },
-  );
 
   if (!project || !environment || !place) {
-    const title = missing ? missingPlace(project) : t("common:nav.monitoring");
-    return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} />
-      </>
-    );
+    return <EnvironmentUnread page={page} name={t("common:nav.monitoring")} />;
   }
   return (
     <>

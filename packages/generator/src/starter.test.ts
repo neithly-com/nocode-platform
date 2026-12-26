@@ -89,7 +89,7 @@ describe("guestApplicationFiles", () => {
       "extensions",
       "fixtures",
       "extensions",
-      "fastapi",
+      "example-python",
       "model",
     );
     const files = guestApplicationFiles("Ma Boutique", model, { id: "billing", port: 3002 });
@@ -108,7 +108,10 @@ describe("guestApplicationFiles", () => {
       string,
       unknown
     >;
-    expect(manifest).toMatchObject({ name: "billing", "neithly-studio": { kind: "fastapi" } });
+    expect(manifest).toMatchObject({
+      name: "billing",
+      "neithly-studio": { kind: "example-python" },
+    });
     expect(byPath.get("apps/billing/pyproject.toml")).toContain('name = "billing"');
     expect(byPath.get("apps/billing/.env.example")).toMatch(/^PORT=3002$/m);
     expect(byPath.get("apps/billing/src/app/main.py")).toContain('title="Ma Boutique"');

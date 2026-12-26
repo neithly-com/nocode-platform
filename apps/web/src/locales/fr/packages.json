@@ -20,7 +20,9 @@
       "askedCatalog": "Pas encore dans le verrou. Demandée par le catalogue de pnpm-workspace.yaml : {{range}}",
       "workspace": "Paquet du dépôt ({{range}})",
       "unknown": "Version non résolue : {{range}}"
-    }
+    },
+    "installing": "Installation…",
+    "removing": "Retrait…"
   },
   "page": {
     "reading": "Lecture du paquet…",
@@ -50,6 +52,8 @@
     "noDependencies": "Ce paquet n'a aucune dépendance.",
     "projectRoot": "la racine du projet",
     "installedIn": "Installé dans {{where}}",
+    "alias": "Installé sous le nom {{alias}}",
+    "notFromNpm": "Ce paquet ne vient pas de npm (sa source est {{source}}), il n'a donc pas de page.",
     "types": {
       "included": "Types inclus",
       "none": "Pas de types inclus"
@@ -94,7 +98,13 @@
       "allowScripts": "Autoriser son script d'installation",
       "doneNotInstalled": "Ajouté à vos changements : vous les commitez quand vous voulez. Il n'a pas encore pu être installé pour l'éditeur.",
       "nothing": "Rien à changer : le paquet est déjà comme demandé.",
-      "cancel": "Annuler ce changement"
+      "cancel": "Annuler ce changement",
+      "tag": "installation en cours",
+      "adding": "Ajout dans {{where}}…",
+      "updating": "Mise à jour dans {{where}}…",
+      "removing": "Retrait…",
+      "slow": "Toujours en cours : un gros paquet ou un réseau lent. Vous pouvez quitter cette page, le changement continue.",
+      "retry": "Réessayer"
     },
     "usedIn_one": "Utilisé dans {{count}} fichier",
     "usedIn_other": "Utilisé dans {{count}} fichiers",
@@ -160,7 +170,16 @@
       "optionalHeading": "Facultatives",
       "optionalNote": "Le paquet marche sans elles ; elles ajoutent une fonction quand elles sont là."
     },
-    "backTo": "Retour à {{name}}"
+    "backTo": "Retour à {{name}}",
+    "chart": {
+      "title": "Téléchargements, 30 jours",
+      "loading": "Chargement…",
+      "error": "Les téléchargements n'ont pas pu être chargés.",
+      "empty": "Pas encore de données.",
+      "label": "Téléchargements des 30 derniers jours : {{count}} au total",
+      "caption": "{{total}} en 30 jours, jusqu'à {{peak}} par jour",
+      "day": "{{day}} : {{count}} téléchargements"
+    }
   },
   "popular": {
     "heading": "Populaires sur npm",

@@ -334,12 +334,8 @@ export type AddExtension = z.infer<typeof addExtensionSchema>;
 const saidSchema = z.array(
   z.object({
     text: z.string(),
-    message: z.discriminatedUnion("code", [
-      z.object({ code: z.literal("neededBy"), needers: z.array(z.string()), needed: z.string() }),
-      z.object({ code: z.literal("brokenPlan"), extension: z.string() }),
-      z.object({ code: z.literal("missingPackage"), package: z.string(), extension: z.string() }),
-      z.object({ code: z.literal("noDatabase") }),
-    ]),
+    /** The code, and the values of the sentence by name. */
+    message: z.object({ code: z.string() }).catchall(z.union([z.string(), z.array(z.string())])),
   }),
 );
 

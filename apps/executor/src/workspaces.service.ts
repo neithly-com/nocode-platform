@@ -3538,7 +3538,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
-  mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+  mergeTexts(
+    projectId: string,
+    input: {
+      ours: string;
+      ancestor: string;
+      theirs: string;
+      labels?: { ours: string; theirs: string } | undefined;
+    },
+  ) {
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       return repository.mergeTexts(input);

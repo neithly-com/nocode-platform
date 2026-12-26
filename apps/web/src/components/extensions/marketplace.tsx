@@ -20,11 +20,13 @@ import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { Loading, RetryButton, StateBlock, useHandOff } from "#src/components/load-state";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { AdminsOnly } from "#src/components/writers-only";
+import { installKey, useInstalling } from "#src/lib/extensions/installing";
 import { fold } from "#src/lib/fold";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
@@ -241,6 +243,7 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
   const hasChips = unmaintained || item.signals.incompatible || item.signals.stale;
   const update =
     item.installed !== null && item.offered !== null && item.offered !== item.installed;
+  const installing = useInstalling(installKey(item.repository, item.path));
   return (
     <li
       className={cn(
@@ -291,12 +294,15 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
           </ul>
         )}
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
-          <span className="flex-1 truncate">
-            {item.installed === null
-              ? item.categories.map((category) => `#${category}`).join(" ")
-              : update
-                ? t("market.updatable", { version: item.offered })
-                : t("market.installed")}
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
+            {installing && <Spinner className="size-3.5" />}
+            {installing
+              ? t("market.installingTag")
+              : item.installed === null
+                ? item.categories.map((category) => `#${category}`).join(" ")
+                : update
+                  ? t("market.updatable", { version: item.offered })
+                  : t("market.installed")}
           </span>
           <span className="font-mono text-foreground">{item.latest}</span>
         </div>

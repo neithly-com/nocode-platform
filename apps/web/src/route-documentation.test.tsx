@@ -75,6 +75,24 @@ it("writes the summary of a route in its controller", async () => {
   expect(code).toContain("Lister les clients");
 });
 
+it("shows the description of a route in Markdown, with the bar that writes it", async () => {
+  await page.viewport(1500, 1100);
+  served.shipOrder = TEXT;
+  setPreferences({ editorView: "organigram" });
+  await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
+  await page.getByRole("tab", { name: "Documentation" }).click();
+  const source = page.getByRole("textbox", { name: "Description", exact: true });
+  await source.fill("**Gras**");
+  await expect
+    .element(page.getByRole("complementary").getByText("Gras", { exact: true }))
+    .toBeVisible();
+  expect(document.querySelector("aside strong")?.textContent).toBe("Gras");
+  await source.fill("un");
+  (source.element() as HTMLTextAreaElement).select();
+  await page.getByRole("button", { name: "Gras" }).click();
+  await expect.element(source).toHaveValue("**un**");
+});
+
 const codeOf = () =>
   [...document.querySelectorAll(".cm-content")].map((node) => node.textContent).join("");
 
@@ -90,6 +108,7 @@ it("adds a route to the controller, and takes one out", async () => {
   await page.getByRole("button", { name: "Créer" }).click();
   await pause(2500);
   expect(codeOf()).toContain('@Get("ping")');
+  await page.getByRole("tab", { name: "Réglages" }).click();
   await page.getByRole("button", { name: "Supprimer la route" }).click();
   await page.getByRole("button", { name: "Supprimer", exact: true }).click();
   await pause(2500);

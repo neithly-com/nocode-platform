@@ -30,6 +30,7 @@
     "migrationsUnreadable": "L'outil ne sait pas lire l'historique des migrations : un « snapshot.json » manque, ou vient d'une autre version de drizzle-kit. Réparez-le sur votre poste.",
     "migrationWriting": "L'outil écrit encore la migration du dernier changement de tables : attendez quelques secondes, puis recommencez.",
     "migrationUnwritten": "La migration du dernier changement de tables manque encore : écrivez-la dans l'éditeur, puis recommencez.",
+    "conflictMarksLeft": "La branche contient encore des marqueurs de conflit (une mise à jour qui a rencontré un de vos changements) : réglez-les, puis recommencez.",
     "migrationsChanged": "Ces migrations ont changé depuis, ou un déploiement est en cours : attendez sa fin, puis rouvrez cette fenêtre.",
     "migrationsElsewhere": "Un autre environnement a peut-être appliqué une de ces migrations.",
     "remoteRefused": "Le dépôt distant a refusé : ses règles (une protection, un hook) disent pourquoi. Rien n'a changé.",

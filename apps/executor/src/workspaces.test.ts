@@ -1141,6 +1141,21 @@ describe("the drafts of a branch", () => {
     expect(both.body.content).toContain(
       "<<<<<<< Your draft\nDeux\n=======\nTWO\n>>>>>>> Saved by someone else",
     );
+    // An update of an extension names its two sides in the marks (#1462).
+    const named = await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({
+        ours: "one\nDeux\nthree\nfour\nfive\n",
+        ancestor,
+        theirs: "one\nTWO\nthree\nfour\nfive\n",
+        labels: { ours: "Today", theirs: "Update of Basic Auth 1.2.0" },
+      })
+      .expect(200);
+    expect(named.body.content).toContain(
+      "<<<<<<< Today\nDeux\n=======\nTWO\n>>>>>>> Update of Basic Auth 1.2.0",
+    );
+    await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({ ours: "a", ancestor: "b", theirs: "c", labels: { ours: "x\ny", theirs: "z" } })
+      .expect(400);
     await api("post", `/v1/projects/${id}/merges/texts`)
       .send({ ours: "a", ancestor: "b" })
       .expect(400);

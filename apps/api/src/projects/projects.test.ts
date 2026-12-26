@@ -6077,8 +6077,11 @@ export const parcelsTable = snakeCase.table("parcels", {
       const tables = textOf("packages/db/src/schema.ts");
       expect(tables).toContain('export * from "./tables/notes.table";');
       expect(tables).toContain('export * from "./tables/auth-users.table";');
-      expect(textOf("packages/extension-sdk/src/nestjs.ts")).toContain("nocode.extension-users");
-      expect(textOf("packages/extension-sdk/src/runtime.ts")).not.toContain("old = true");
+      expect(textOf("packages/extension-sdk/src/nestjs/index.ts")).toContain(
+        "nocode.extension-users",
+      );
+      // A file the runtime no longer has: kept, it would not compile beside the new ones.
+      expect(textOf("packages/extension-sdk/src/runtime.ts")).toBeNull();
 
       await commitDrafts(id);
       expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });
@@ -6201,13 +6204,13 @@ export const parcelsTable = snakeCase.table("parcels", {
       });
     });
 
-    it("makes a FastAPI application from its model when asked, a guest that waits for no test", async () => {
+    it("makes a Example Python application from its model when asked, a guest that waits for no test", async () => {
       const id = await started([{ slug: "shop", name: "Boutique", type: "api" }]);
       await read(id);
 
       const { body } = await api()
         .post(`/projects/${id}/applications`)
-        .send({ ...billing, kind: "fastapi", branch: "main" })
+        .send({ ...billing, kind: "example-python", branch: "main" })
         .expect(201);
       const drafts = await draftsOf(id, "main");
       const text = (path: string) => drafts.find((draft) => draft.path === path)?.content;
@@ -6220,7 +6223,7 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(drafts.map((draft) => draft.path).toSorted()).toEqual(body.files.toSorted());
       expect(JSON.parse(text("apps/billing/package.json")!)).toMatchObject({
         name: "billing",
-        "neithly-studio": { kind: "fastapi" },
+        "neithly-studio": { kind: "example-python" },
       });
       expect(text("apps/billing/.env.example")).toMatch(/^PORT=3001$/m);
       expect(body.files).not.toContain("apps/billing/turbo.jsonc");
@@ -6239,7 +6242,7 @@ export const parcelsTable = snakeCase.table("parcels", {
         "apps/site/package.json": A_SITE,
         "apps/billing/package.json": JSON.stringify({
           name: "billing",
-          "neithly-studio": { kind: "fastapi" },
+          "neithly-studio": { kind: "example-python" },
         }),
       });
 
@@ -6250,7 +6253,7 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(found.kinds).toEqual({
         [idOf("shop")]: "nestjs",
         [idOf("site")]: "vite",
-        [idOf("billing")]: "fastapi",
+        [idOf("billing")]: "example-python",
       });
     });
 
@@ -12434,6 +12437,32 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         problem: "migration_writing",
       });
       expect(head(id, "dev")).toBe(before);
+    });
+
+    // An update of an extension that met a change of the person leaves conflict marks (#1462).
+    it("refuses a merge that would bring conflict marks, naming their files, and merges when they are settled", async () => {
+      const id = await project();
+      await executor.createBranch(id, { name: "ext", from: "dev" });
+      await change(
+        id,
+        "ext",
+        { "a.ts": "<<<<<<< Today\nx\n=======\ny\n>>>>>>> Update of Basic Auth 1.2.0\n" },
+        "feat: update",
+      );
+      const before = head(id, "dev");
+      const compared = answered(
+        await api().get(`/projects/${id}/branch-merges/comparison?source=ext&target=dev`),
+        200,
+      );
+      expect(compared.marked).toEqual(["a.ts"]);
+      expect(answered(await merge(id, "ext", "dev"), 409)).toMatchObject({
+        problem: "conflict_marks_left",
+        paths: ["a.ts"],
+      });
+      expect(head(id, "dev")).toBe(before);
+
+      await change(id, "ext", { "a.ts": "settled\n" }, "fix: settle");
+      answered(await merge(id, "ext", "dev"), 200);
     });
 
     it("does not make the branch of a protected environment from it, as a first promotion would", async () => {

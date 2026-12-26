@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { readFolder } from "#src/projects/repository/application-folders";
 
-/** The built-in kinds and FastAPI, imported. */
+/** The built-in kinds and Example Python, imported. */
 const { kinds } = new ExtensionStore(FIXTURE_EXTENSIONS).read();
 
 const manifest = (dependencies: object, devDependencies: object = {}) =>
@@ -57,14 +57,14 @@ describe("a folder of apps/, read as an application", () => {
     expect(readFolder("billing", named, kinds)).toEqual({ folder: "billing", reason: "neither" });
   });
 
-  it("is an API when its package.json names a guest kind, FastAPI, with no dependency of its own (ADR 0032)", () => {
+  it("is an API when its package.json names a guest kind, example-python, with no dependency of its own (ADR 0032)", () => {
     expect(
       readFolder(
         "billing",
-        JSON.stringify({ name: "billing", "neithly-studio": { kind: "fastapi" } }),
+        JSON.stringify({ name: "billing", "neithly-studio": { kind: "example-python" } }),
         kinds,
       ),
-    ).toEqual({ folder: "billing", type: "api", kind: "fastapi" });
+    ).toEqual({ folder: "billing", type: "api", kind: "example-python" });
   });
 
   it("needs a package.json that is a JSON object", () => {

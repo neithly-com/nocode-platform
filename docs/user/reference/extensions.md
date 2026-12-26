@@ -42,6 +42,46 @@ What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the 
 | `middleware` | Run in order before `handle`                            |
 | `handle`     | Answers `{ status, body, headers }`                     |
 
+## Short functions
+
+The same extension, in functions that say their name first and give the editor the types. They make what the functions above make, which still work.
+
+> `neithly-studio extension build` does not read them yet: publish with the functions above until it does.
+
+| Function                                          | Import from                 | Same as                                                                             |
+| ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                       |
+| `node(name, options, handler)`                    | `@repo/extension-sdk`       | `defineNode`                                                                        |
+| `field(name, schema)`                             | `@repo/extension-sdk`       | A field of a node, and its name                                                     |
+| `table(name, columns)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                       |
+| `secret(column)`                                  | `@repo/extension-sdk/table` | `privateColumn`                                                                     |
+| `toggle(name)`, `choice(name, [...])`             | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                 |
+| `text(name)`, `number(name)`, `generated(name)`   | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
+
+```ts
+import { error, route } from "@repo/extension-sdk";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import { orders } from "./orders.table";
+
+export default route.get(
+  "/orders/:id",
+  { access: "user", output: { id: z.string(), total: z.number() }, errors: [404], limit: "60/min" },
+  async ({ params, db }) => {
+    const [order] = await db.select().from(orders).where(eq(orders.id, params.id));
+    if (!order) throw error(404, "No such order");
+    return order;
+  },
+);
+```
+
+- The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`.
+- `throw error(status, message, { code })` answers `{ message, code }`. Without `code`, it is that of the status: `not_found`.
+- What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
+- `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
+- `errors` lists the statuses it throws, for the OpenAPI document.
+
 ## Providers, services and the person who calls
 
 - `kind: "roles"` answers which role a person has (`roleOf`, and `setRole` to give one). The Permissions extension is the one that does.
@@ -62,6 +102,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `api.roles@1`          | The role of a person: the `roles` provider that the guards ask                                                                                                                                                                    |
 | `api.services@1`       | A service lent to the other extensions: the `service` provider                                                                                                                                                                    |
 | `api.person-created@1` | Called when the application makes a person, again after a deletion included: clear what the extension kept under that id, so that a person made again takes nothing back. If it throws, the person is not made and the call fails |
+| `api.simulation@1`     | Answers the simulation of Dev: given a role, some profiles and maybe a person, tells what they could do, with the extension's own rules; it reads, never writes                                                                   |
 
 ## Testing
 

@@ -43,3 +43,27 @@ describe("the popular packages (docs/test-plan: npm packages)", () => {
     }
   });
 });
+
+describe("the logo of a package (docs/test-plan: npm packages)", () => {
+  function withLogo(registry: { repositoryOf: (name: string) => Promise<string | null> }) {
+    const instance = new PackagesService({ NPM_REGISTRY: "https://registry.npmjs.org" } as never);
+    const holder = instance as unknown as { registry: unknown; logos: unknown };
+    holder.registry = registry;
+    holder.logos = { of: async (address: string | null) => (address ? "data:image/png;x" : null) };
+    return instance;
+  }
+
+  it("is the logo of the repository the package declares", async () => {
+    const instance = withLogo({ repositoryOf: async () => "https://github.com/nestjs/config" });
+    expect(await instance.logo("@nestjs/config")).toBe("data:image/png;x");
+  });
+
+  it("is null, not an error, when the registry cannot say", async () => {
+    const instance = withLogo({
+      repositoryOf: async () => {
+        throw new Error("down");
+      },
+    });
+    expect(await instance.logo("necord")).toBeNull();
+  });
+});
