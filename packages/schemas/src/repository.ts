@@ -1148,6 +1148,7 @@ export const jobsSchema = z.object({ jobs: z.array(jobSchema) });
 
 /** The tests of a branch, as they are committed (ADR 0042). */
 export const startTestsSchema = z.object({ branch: branchNameSchema });
+export type StartTests = z.output<typeof startTestsSchema>;
 
 export const startChecksSchema = z.object({
   branch: branchNameSchema,
@@ -1157,6 +1158,7 @@ export const startChecksSchema = z.object({
    */
   drafts: z.boolean().default(false),
 });
+export type StartChecks = z.output<typeof startChecksSchema>;
 
 /**
  * What a person decides for a column Dev would refuse (ADR 0087). `value` fills the rows there
@@ -1281,6 +1283,7 @@ export const jobsQuerySchema = z.object({
   /** The jobs of a kind: the checks when none is asked. */
   kind: jobSchema.shape.kind.optional(),
 });
+export type JobsQuery = z.output<typeof jobsQuerySchema>;
 
 export type Job = z.infer<typeof jobSchema>;
 export type MigrationHint = z.infer<typeof migrationHintSchema>;

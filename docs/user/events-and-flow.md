@@ -9,6 +9,9 @@ Filters keep only the events that start nothing, that nothing emits or that some
 
 ![The list of events](images/en/events-list.webp)
 
+An extension can send events too, named after it: `acme--stripe.payment-received`. In the editor, a
+workflow of the application that has the extension starts on them, or waits for them, as on its own.
+
 ## The Flow
 
 **Flow** draws how the workflows of an environment join. **Graph** lays them out from left to right: what starts each workflow (a route, a schedule, an outside event), the workflow, the events it emits, and the workflows they start. A dashed line goes from an event to a workflow that waits for it.

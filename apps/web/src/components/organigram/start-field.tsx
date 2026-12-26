@@ -4,6 +4,7 @@ import {
   controllerOf,
   decoratorPathOf,
   ENGINE_REGISTRY_PATH,
+  eventsOfApp,
   guardPathOf,
   type IndexedWorkflow,
   type NewTrigger,
@@ -103,16 +104,7 @@ export function StartField({
 
   const elements = index.data?.elements ?? [];
   const inApp = (path: string) => app !== undefined && path.startsWith(`${app}/`);
-  const events = elements
-    .flatMap((element) =>
-      element.kind === "event" &&
-      element.name !== undefined &&
-      element.declaredAs !== undefined &&
-      inApp(element.path)
-        ? [{ name: element.name, variable: element.declaredAs, path: element.path }]
-        : [],
-    )
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const events = eventsOfApp(elements, workflow.path);
 
   const apply = async (wanted: NewTrigger) => {
     if (modulePath === undefined) return creating("workflow.nothing");

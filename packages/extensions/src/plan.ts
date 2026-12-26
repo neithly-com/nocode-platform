@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { eventName, KEPT_IN_PACKAGE } from "./event-files";
 import { tablePrefix } from "./short-writing";
 import { parseRange } from "./versions";
 
@@ -78,6 +79,13 @@ const operationSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("node"), file: packagePath, category: z.string().regex(ID) }),
   z.object({ op: z.literal("workflow"), file: packagePath }),
+  /** An event of the extension, which the workflows of the project may start on (ADR 0097). */
+  z.object({
+    op: z.literal("event"),
+    file: packagePath,
+    /** The text it is shown by: its file is what names it. */
+    label: z.string().min(1).max(200),
+  }),
   /** A check of its own rules, run in the executor with the checks of the project (ADR 0092). */
   z.object({ op: z.literal("check"), file: packagePath }),
   z.object({
@@ -116,7 +124,8 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   route: [".route.ts"],
   provider: [".provider.ts"],
   node: [".node.ts"],
-  workflow: [".workflow.ts", ".function.ts", ".event.ts"],
+  workflow: [".workflow.ts"],
+  event: [".event.ts"],
   hook: [".hook.ts"],
   check: [".check.ts"],
 };
@@ -124,7 +133,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
 /**
  * What is wrong with a plan for the extension of `slug` (its name), one line each, beyond its shape:
  * a name without the prefix of the extension, a file the plan does not copy or of the wrong suffix,
- * the same table, route or variable twice.
+ * the same table, route, variable or event twice.
  */
 export function problemsOfPlan(plan: Plan, slug: string): string[] {
   const problems: string[] = [];
@@ -146,7 +155,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
       }
       const suffixes = SUFFIXES[operation.op] ?? [];
       if (!suffixes.some((suffix) => operation.file.endsWith(suffix))) {
-        problems.push(`${at}.file: a ${operation.op} is in a file ending ${suffixes.join(" or ")}`);
+        problems.push(
+          `${at}.file: ${operation.op === "event" ? "an" : "a"} ${operation.op} is in a file ending ${suffixes.join(" or ")}`,
+        );
       }
     }
     switch (operation.op) {
@@ -168,6 +179,20 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
           `The route ${operation.method} ${operation.path}`,
         );
         break;
+      case "event": {
+        const name = eventName(operation.file);
+        if (!ID.test(name)) {
+          problems.push(
+            `${at}.file: ${operation.file} names an event, in lowercase words joined by dashes: payment-received.event.ts`,
+          );
+        }
+        // Where the tool keeps those a later release drops.
+        if (operation.file.startsWith(KEPT_IN_PACKAGE)) {
+          problems.push(`${at}.file: ${KEPT_IN_PACKAGE} is the folder of the tool`);
+        }
+        once(`event ${name}`, `The event ${name}`);
+        break;
+      }
       case "provider":
         once(
           `provider ${operation.kind} ${operation.name}`,

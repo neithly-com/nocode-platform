@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-import { Controller, Get, Global, type INestApplication, Module } from "@nestjs/common";
+import { Controller, Get, type INestApplication } from "@nestjs/common";
 import { authUsersTable, type Db } from "@repo/db";
 import { eq, like } from "drizzle-orm";
 import request from "supertest";
@@ -71,13 +71,6 @@ Object.assign(extensions, {
   },
 });
 
-@Global()
-@Module({
-  providers: [{ provide: Symbol.for("nocode.extension-users"), useValue: extensions }],
-  exports: [Symbol.for("nocode.extension-users")],
-})
-class SignInModule {}
-
 @Controller("probe")
 class ProbeController {
   @Get("anyone")
@@ -125,7 +118,11 @@ let db: Db;
 beforeAll(async () => {
   app = await startApp({
     controllers: [ProbeController, ManagersController],
-    imports: [SignInModule],
+    // Not by the token of the runtime: a project with an extension has the real one there.
+    override: (builder) =>
+      builder
+        .overrideProvider(People)
+        .useFactory({ factory: (own: Db) => new People(own, extensions), inject: [DB] }),
   });
   db = app.get<Db>(DB);
 });

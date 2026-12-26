@@ -170,6 +170,14 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
         rules: z.array(codeRuleSchema).optional(),
       })
       .optional(),
+    /** The package of the extension that sends it (ADR 0097): `acme--stripe`. */
+    extension: z.string().optional(),
+    /** The text its extension shows it by. */
+    label: textsSchema.optional(),
+    /** The constant of each application for it: `stripePaymentReceivedEvent`. */
+    constants: z.array(z.object({ app: z.string(), name: z.string() })).optional(),
+    /** Its extension no longer sends it: declared for the code that still names it. */
+    kept: z.literal(true).optional(),
   }),
   z.object({
     ...common,

@@ -59,6 +59,11 @@ literal, a record) has the type `code` and keeps its zod. An object with a `...`
 A step that calls one has a `node`, in this form or by `runExtensionNode("…", "…", { … })`, with the fields
 it gives. `withTypedNodeCalls` turns the second form into the first, for the calls it can check.
 
+**The events of the extensions** (`*.event.ts` of a package, ADR 0097), under the name the engine knows
+(`acme--stripe.payment-received`), and the constant each application has for them, listed in
+`constants`. Those in `kept/` are read to name the triggers that still use one, and marked. `eventsOfApp` gives
+the events the code of an application may name, its own and those of its extensions.
+
 **What two runs would both do** (`decidedWrites`, ADR 0031): the writes to a table that the workflow
 decides from what it read there, in one step or from one to another. It says nothing of what it does not
 read: a query written as code, a step of a function in another file. `turnProblems` makes a warning of it

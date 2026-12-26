@@ -304,6 +304,8 @@ const common = {
       network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
       /** The hook points it plugs into, by name (ADR 0076). */
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
+      /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
+      events: z.array(z.string().regex(ID)).optional(),
       /**
        * Where its screens plug in, shown before it is installed: a page of the project
        * (`ui.project-page@1`) or a slot another extension opens (`permissions#matrix.column@1`).
