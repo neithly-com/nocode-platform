@@ -125,7 +125,8 @@ await callRoute(receipt, { body }, { answers });
 await withAnswers(answers, () => sendReceipt.run(input, context)); // a node, a function
 ```
 
-A call nobody answers throws a 503, `service_missing`. That of who answers goes
+A call nobody answers throws a 503, `service_missing`; one the project did not agree to for this extension,
+`service_not_allowed`: the tool writes `.of("<key>")` in the code it installs, by which it knows who calls. That of who answers goes
 up without what was sent: its message, where the texts of the input are redacted, its code and its
 stack. One made with `error(…)` goes up as it is.
 

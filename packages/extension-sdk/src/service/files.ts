@@ -48,11 +48,11 @@ const store = service(
     /** Done as well when there is no such file. */
     remove: { input: { path }, output: nothing },
   },
-  { nobody: "No one keeps files in this project" },
+  { name: "files", nobody: "No one keeps files in this project" },
 );
 
 /** The files whose path, as whoever keeps them sees it, starts with `folder`. */
-function filesIn(folder: string) {
+function filesIn(folder: string, kept: ReturnType<typeof store.of>) {
   // Checked as it is written, so that `../other` never leaves that folder.
   const at = (given: string) => {
     const read = path.safeParse(given);
@@ -64,7 +64,7 @@ function filesIn(folder: string) {
   return {
     /** Writes a file, over the one that has this path if there is one. */
     save: async (given: string, content: Uint8Array | string) =>
-      store.save({
+      kept.save({
         path: at(given),
         // A copy: whoever keeps it is not handed memory its caller may change meanwhile.
         content:
@@ -72,31 +72,28 @@ function filesIn(folder: string) {
       }),
     /** The bytes of a file: a 404 error, `file_missing`, when there is none. */
     read: async (given: string) => {
-      const content = await store.read({ path: at(given) });
+      const content = await kept.read({ path: at(given) });
       if (content === null) throw error(404, "No such file", { code: "file_missing" });
       return content;
     },
     /** An address that opens the file for a time, an hour if nothing is said. */
     link: async (given: string, { expires = "1h" }: { expires?: Expiry } = {}) =>
-      store.link({ path: at(given), seconds: secondsOf(expires) }),
+      kept.link({ path: at(given), seconds: secondsOf(expires) }),
     /** Removes a file; nothing to say when it was not there. */
-    remove: async (given: string) => store.remove({ path: at(given) }),
-    answer: store.answer,
+    remove: async (given: string) => kept.remove({ path: at(given) }),
     get available() {
-      return store.available;
+      return kept.available;
     },
   };
 }
 
 /**
  * Keeps files with whoever the project chose: `await files.save("receipts/42.pdf", pdf)`, then
- * `files.read`, `files.link`, `files.remove`. Installed, an extension has `filesOf` in place of this
- * one, so that it sees its own files only.
+ * `files.read`, `files.link`, `files.remove`. Installed, an extension has the `files.of` of its key in
+ * place of this one: its files are in a folder of its own, so that two extensions that save
+ * `logo.png` never write over each other.
  */
-export const files = filesIn("");
-
-/**
- * The files of one extension, by its key. The tool writes it in the code it installs, where the
- * author wrote `files`: two extensions that save `logo.png` never write over each other.
- */
-export const filesOf = (extension: string) => filesIn(`${extension}/`);
+export const files = Object.assign(filesIn("", store), {
+  answer: store.answer,
+  of: (extension: string) => filesIn(`${extension}/`, store.of(extension)),
+});

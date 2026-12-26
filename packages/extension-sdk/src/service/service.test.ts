@@ -3,9 +3,9 @@ import { inspect } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { ai, email, error, files, filesOf, notify, route } from "../index";
+import { ai, email, error, files, notify, route } from "../index";
 import { callRoute, withAnswers } from "../testing";
-import { answersOf } from "./answers";
+import { allowedIn, answersOf } from "./answers";
 import { lendAnswers, service, type ServiceAnswer } from "./service";
 
 const lendAnswer = (...answers: ServiceAnswer[]) =>
@@ -15,8 +15,15 @@ const lendAnswer = (...answers: ServiceAnswer[]) =>
       () => ({ db: "the database" }),
       {},
     ),
+    ALLOWED,
   );
 afterEach(() => lendAnswers(new Map()));
+
+/** The keys of two extensions the project lets keep files, and send e-mails for the first. */
+const ALLOWED = allowedIn([
+  { slug: "acme--stripe", settings: {}, allows: ["files", "email"] },
+  { slug: "acme--shop", settings: {}, allows: ["files"] },
+]);
 
 const mail = { to: "ada@example.com", subject: "Your receipt", text: "Thank you." };
 
@@ -54,6 +61,30 @@ describe("a service", () => {
     lendAnswer(email.answer({ send: () => {} }));
     expect(email.available).toBe(true);
     expect(notify.available).toBe(false);
+  });
+
+  it("is refused to an extension the project did not agree to", async () => {
+    const send = vi.fn();
+    lendAnswer(email.answer({ send }), notify.answer({ send }), ai.answer({ ask: send }));
+    await email.of("acme--stripe").send(mail);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    expect(email.of("acme--stripe").available).toBe(true);
+    expect(email.of("acme--shop").available).toBe(false);
+    for (const [call, who] of [
+      [() => email.of("acme--shop").send(mail), "acme--shop may not use the service email"],
+      [() => notify.of("acme--shop").send({ to: "1", text: "Hi" }), "acme--shop"],
+      [() => ai.of("acme--stripe").ask("Why?"), "acme--stripe may not use the service ai"],
+      // One the list of the project does not have.
+      [() => files.of("acme--gone").read("a.txt"), "acme--gone may not use the service files"],
+    ] as const) {
+      await expect(call()).rejects.toMatchObject({
+        status: 503,
+        code: "service_not_allowed",
+        message: expect.stringContaining(who),
+      });
+    }
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("gives back the error of who answers", async () => {
@@ -161,6 +192,7 @@ describe("a service made by its description", () => {
 });
 
 describe("files", () => {
+  const own = (extension: string) => files.of(extension);
   const kept = new Map<string, Uint8Array>();
   const memory = files.answer({
     save: ({ path, content }) => void kept.set(path, content),
@@ -172,13 +204,13 @@ describe("files", () => {
 
   it("keeps the files of each extension apart", async () => {
     lendAnswer(memory);
-    await filesOf("acme--stripe").save("logo.txt", "Stripe");
-    await filesOf("acme--shop").save("logo.txt", "Shop");
+    await own("acme--stripe").save("logo.txt", "Stripe");
+    await own("acme--shop").save("logo.txt", "Shop");
 
     expect([...kept.keys()]).toEqual(["acme--stripe/logo.txt", "acme--shop/logo.txt"]);
-    expect(new TextDecoder().decode(await filesOf("acme--stripe").read("logo.txt"))).toBe("Stripe");
-    await filesOf("acme--shop").remove("logo.txt");
-    await expect(filesOf("acme--shop").read("logo.txt")).rejects.toMatchObject({
+    expect(new TextDecoder().decode(await own("acme--stripe").read("logo.txt"))).toBe("Stripe");
+    await own("acme--shop").remove("logo.txt");
+    await expect(own("acme--shop").read("logo.txt")).rejects.toMatchObject({
       status: 404,
       code: "file_missing",
     });
@@ -195,11 +227,11 @@ describe("files", () => {
     "",
   ])("never leaves its folder: %j", async (path) => {
     lendAnswer(memory);
-    const own = filesOf("acme--stripe");
-    await expect(own.save(path, "x")).rejects.toThrow(/with no \.\. in it/);
-    await expect(own.read(path)).rejects.toThrow(/with no \.\. in it/);
-    await expect(own.link(path)).rejects.toThrow(/with no \.\. in it/);
-    await expect(own.remove(path)).rejects.toThrow(/with no \.\. in it/);
+    const stripe = own("acme--stripe");
+    await expect(stripe.save(path, "x")).rejects.toThrow(/with no \.\. in it/);
+    await expect(stripe.read(path)).rejects.toThrow(/with no \.\. in it/);
+    await expect(stripe.link(path)).rejects.toThrow(/with no \.\. in it/);
+    await expect(stripe.remove(path)).rejects.toThrow(/with no \.\. in it/);
   });
 
   it("opens a file for a time, a week at most", async () => {

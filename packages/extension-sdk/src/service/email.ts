@@ -23,5 +23,5 @@ export const email = service(
       output: nothing,
     },
   },
-  { nobody: "No one sends e-mails in this project" },
+  { name: "email", nobody: "No one sends e-mails in this project" },
 );

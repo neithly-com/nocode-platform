@@ -27,6 +27,8 @@ export type InstalledExtension = {
   events?: Readonly<Record<string, ExtensionEvent>>;
   /** The services it answers because the project chose it to (ADR 0104): `email.answer(…)`. */
   answers?: readonly ServiceAnswer[];
+  /** The services the project lets it use, by name (ADR 0104): `email`. */
+  allows?: readonly string[];
   /** What binds it to the engine of the application, made by `./workflow`: imported with the rest. */
   modules?: readonly NestImport[];
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */

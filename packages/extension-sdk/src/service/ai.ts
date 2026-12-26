@@ -17,42 +17,50 @@ const model = service(
       output: z.unknown(),
     },
   },
-  { nobody: "No one gives a model of AI to this project" },
+  { name: "ai", nobody: "No one gives a model of AI to this project" },
 );
 
 /** Asks the model of the project, a text back, or the fields of `output` when it is given. */
-function ask(question: string, options?: { context?: unknown }): Promise<string>;
-function ask<const D extends Described>(
-  question: string,
-  options: { context?: unknown; output: D },
-): Promise<z.output<SchemaOf<D>>>;
-async function ask(
-  question: string,
-  { context, output }: { context?: unknown; output?: Described } = {},
-): Promise<unknown> {
-  const schema = output === undefined ? z.string() : schemaOf(output);
-  const reply = await model.ask({
-    question,
-    context,
-    ...(output === undefined ? {} : { output: z.toJSONSchema(schema, { io: "input" }) }),
-  });
-  const read = schema.safeParse(reply);
-  if (read.success) return read.data;
-  // A model may reply anything: the names of the fields, never what it said.
-  const fields = read.error.issues.map((issue) => issue.path.join(".")).filter(Boolean);
-  throw new Error(
-    `The reply to ai.ask is not what was asked for${fields.length > 0 ? `: ${fields.join(", ")}` : ""}`,
-  );
+type Ask = {
+  (question: string, options?: { context?: unknown }): Promise<string>;
+  <const D extends Described>(
+    question: string,
+    options: { context?: unknown; output: D },
+  ): Promise<z.output<SchemaOf<D>>>;
+};
+
+function askerOf(asked: ReturnType<typeof model.of>) {
+  const ask = async (
+    question: string,
+    { context, output }: { context?: unknown; output?: Described } = {},
+  ): Promise<unknown> => {
+    const schema = output === undefined ? z.string() : schemaOf(output);
+    const reply = await asked.ask({
+      question,
+      context,
+      ...(output === undefined ? {} : { output: z.toJSONSchema(schema, { io: "input" }) }),
+    });
+    const read = schema.safeParse(reply);
+    if (read.success) return read.data;
+    // A model may reply anything: the names of the fields, never what it said.
+    const fields = read.error.issues.map((issue) => issue.path.join(".")).filter(Boolean);
+    throw new Error(
+      `The reply to ai.ask is not what was asked for${fields.length > 0 ? `: ${fields.join(", ")}` : ""}`,
+    );
+  };
+  return {
+    ask: ask as Ask,
+    get available() {
+      return asked.available;
+    },
+  };
 }
 
 /**
  * Asks a question to the model the project chose, never one the extension names:
  * `const { topic } = await ai.ask("What is it about?", { context, output: { topic: z.string() } })`.
  */
-export const ai = {
-  ask,
+export const ai = Object.assign(askerOf(model), {
   answer: model.answer,
-  get available() {
-    return model.available;
-  },
-};
+  of: (extension: string) => askerOf(model.of(extension)),
+});

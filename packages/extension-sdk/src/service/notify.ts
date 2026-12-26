@@ -16,5 +16,5 @@ export const notify = service(
       output: nothing,
     },
   },
-  { nobody: "No one sends notifications in this project" },
+  { name: "notify", nobody: "No one sends notifications in this project" },
 );

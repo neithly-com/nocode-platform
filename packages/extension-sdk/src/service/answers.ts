@@ -1,5 +1,5 @@
 import { contextOf, type InstalledExtension } from "../extension/installed";
-import type { LentAnswers } from "./service";
+import type { Allowed, LentAnswers } from "./service";
 
 /** Who answers each service, from the list the tool wrote: what the project chose, and no one else. */
 export function answersOf(
@@ -20,3 +20,7 @@ export function answersOf(
     ),
   );
 }
+
+/** The services each extension may use, from the same list. */
+export const allowedIn = (extensions: readonly InstalledExtension[]): Allowed =>
+  new Map(extensions.map((extension) => [extension.slug, extension.allows ?? []]));

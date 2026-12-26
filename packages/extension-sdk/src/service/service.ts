@@ -38,11 +38,16 @@ export type ServiceAnswer = {
 export type LentAnswer = { answer: ServiceAnswer; context: () => ExtensionContext };
 export type LentAnswers = ReadonlyMap<object, LentAnswer>;
 
-let lent: LentAnswers = new Map();
+/** The services each extension may use, by its key: what the project agreed to. */
+export type Allowed = ReadonlyMap<string, readonly string[]>;
 
-/** The answers the project chose, lent as the application starts, as the services are to the nodes. */
-export function lendAnswers(answers: LentAnswers) {
+let lent: LentAnswers = new Map();
+let allowed: Allowed = new Map();
+
+/** What the project chose, lent as the application starts, as the services are to the nodes. */
+export function lendAnswers(answers: LentAnswers, agreed: Allowed = new Map()) {
   lent = answers;
+  allowed = agreed;
 }
 
 /** Those a test gives, for the time of one call: two tests running together do not share them. */
@@ -54,9 +59,10 @@ const issuesOf = (failed: z.ZodError) =>
     .join("; ");
 
 /** The names a service keeps for itself. */
-type Free<F> = F & { answer?: never; available?: never };
+type Free<F> = F & { answer?: never; available?: never; of?: never };
 
-export type Service<F extends Functions> = {
+/** What whoever asks sees of a service. */
+export type Asked<F extends Functions> = {
   /** Its input is checked before who answers sees it, and what they give back after. */
   readonly [N in keyof F]: (
     input: z.input<SchemaOf<F[N]["input"]>>,
@@ -64,20 +70,45 @@ export type Service<F extends Functions> = {
 } & {
   /** Whether someone answers it in this project: for an extension that can do without. */
   readonly available: boolean;
+};
+
+export type Service<F extends Functions> = Asked<F> & {
+  /**
+   * The service as the extension of this key uses it: each call needs the agreement of the project.
+   * The tool writes it in the code it installs, an author never does.
+   */
+  of: (extension: string) => Asked<F>;
   /** Answers the service, in a `*.answer.ts` file, exported by default. */
   answer: (handlers: { [N in keyof F]: Handler<F[N]> }) => ServiceAnswer;
 };
 
 /**
  * Makes a service, whose functions are then called on it: `email.send(…)`. `label` is the name its
- * errors say, `nobody` what they say when no one answers.
+ * errors say, `nobody` what they say when no one answers, `name` what the project agrees to.
  */
 export function service<const F extends Functions>(
   label: string,
   functions: Free<F>,
-  { nobody = `No one answers ${label} in this project` }: { nobody?: string } = {},
+  {
+    nobody = `No one answers ${label} in this project`,
+    name: own = label,
+  }: { nobody?: string; name?: string } = {},
 ): Service<F> {
-  const call = async (name: string, described: ServiceFunction, input: unknown) => {
+  /** Without a key, it is the code of the project, or an extension in the tests of its author. */
+  const mayUse = (asker: string | undefined) =>
+    asker === undefined || (allowed.get(asker)?.includes(own) ?? false);
+  const call = async (
+    asker: string | undefined,
+    [name, described]: readonly [string, ServiceFunction],
+    input: unknown,
+  ) => {
+    if (!mayUse(asker)) {
+      throw error(
+        503,
+        `${asker} may not use the service ${own}. Allow it in Project settings, Services.`,
+        { code: "service_not_allowed" },
+      );
+    }
     const who = found();
     if (!who) {
       throw error(503, `${nobody}. Choose who does in Project settings, Services.`, {
@@ -103,10 +134,17 @@ export function service<const F extends Functions>(
     return output.data;
   };
 
-  const calls = Object.entries(functions as Functions).map(([name, described]) => [
-    name,
-    async (input: unknown) => call(name, described, input),
-  ]);
+  const askedBy = (asker?: string) => ({
+    ...Object.fromEntries(
+      Object.entries(functions as Functions).map((each) => [
+        each[0],
+        async (input: unknown) => call(asker, each, input),
+      ]),
+    ),
+    get available() {
+      return mayUse(asker) && found() !== undefined;
+    },
+  });
   const answer = (handlers: Record<string, Handler<ServiceFunction>>): ServiceAnswer => ({
     kind: "answer",
     service: self,
@@ -118,13 +156,7 @@ export function service<const F extends Functions>(
     ),
   });
   // Each call is that of the function of its name: what `Service` says of it.
-  const self = {
-    ...Object.fromEntries(calls),
-    answer,
-    get available() {
-      return found() !== undefined;
-    },
-  } as unknown as Service<F>;
+  const self = Object.assign(askedBy(), { answer, of: askedBy }) as unknown as Service<F>;
   // The service itself finds its answer: made once, as the module that describes it is.
   const found = () => (testAnswers.getStore() ?? lent).get(self);
   return self;
