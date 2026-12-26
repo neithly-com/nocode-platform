@@ -12,6 +12,7 @@ import {
   planKey,
 } from "./plan";
 import { providerName, withTablePrefix } from "./short-writing";
+import { emptiedColumnProblems, tableNeedsOf } from "./table-needs";
 import { readWorkflow } from "./workflow-files";
 
 /**
@@ -278,7 +279,12 @@ export function buildPlans(
       const name = tableName(withTablePrefix(files[file]!, slug));
       if (name === undefined) problems.push(`${file}: no table name written as a string`);
       else operations.push({ op: "table", name, file });
+      problems.push(...emptiedColumnProblems(file, files[file]!));
     }
+    const needs = tableNeedsOf(Object.fromEntries(copied.map((path) => [path, files[path]!])));
+    problems.push(...needs.problems);
+    for (const type of needs.types) operations.push({ op: "type", ...type });
+    for (const asked of needs.users) operations.push({ op: "people", ...asked });
     for (const definitionOf of Object.values(definition.settings ?? {})) {
       if (!("env" in definitionOf)) continue;
       if (definitionOf.type === "secret") {

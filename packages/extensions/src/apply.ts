@@ -503,7 +503,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const merges: FileMerge[] = [];
   const shown: { original: string; file: string; name: string; content: string }[] = [];
   const inProject = (path: string, text: string | undefined) =>
-    text === undefined ? undefined : asInstalled(path, text, extension.slug);
+    text === undefined ? undefined : asInstalled(path, text, extension);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
   let short = false;
   for (const operation of plan.operations) {
@@ -813,6 +813,14 @@ export function planInstall(input: InstallInput): InstallResult {
   const checks = plan.operations.flatMap((each) =>
     each.op === "check" ? [{ file: each.file }] : [],
   );
+  const types = plan.operations.flatMap((each) =>
+    each.op === "type"
+      ? [{ file: each.file, label: each.label, unique: each.unique, columns: each.columns }]
+      : [],
+  );
+  const asked = plan.operations.flatMap((each) => (each.op === "people" ? [each.columns] : []));
+  // A column asked by two files is one: the build refuses it asked in two ways.
+  const people = [...new Map(asked.flat().map((need) => [need.name, need])).values()];
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
     ...(reason === "dependency" ? { reason } : {}),
@@ -850,6 +858,8 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(checks.length > 0 ? { checks } : {}),
     ...(events.length > 0 ? { events } : {}),
+    ...(types.length > 0 ? { types } : {}),
+    ...(asked.length > 0 ? { people } : {}),
     ...(workflows.length > 0 ? { workflows } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),

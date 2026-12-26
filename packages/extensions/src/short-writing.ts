@@ -3,6 +3,8 @@
  * from the older writing, and what changes in its files as they enter a project.
  */
 
+import { withTypeKeys } from "./table-needs";
+
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
 
@@ -37,14 +39,20 @@ export function withTablePrefix(text: string, slug: string) {
 const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
- * A file of the extension `slug` as a project holds it: its tables under their whole name, and the
+ * A file of an extension as a project holds it: its tables under their whole name, its key in what
+ * it asks of the tables of the project, and the
  * SDK imported from the copy of the project, which its applications bundle, rather than under the
  * name an author installs it by. The same for the version before, so that a merge compares alike.
  */
-export function asInstalled(path: string, text: string, slug: string) {
+export function asInstalled(
+  path: string,
+  text: string,
+  { slug, key }: { slug: string; key: string },
+) {
   if (!/\.tsx?$/.test(path)) return text;
   const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
-  return path.endsWith(".table.ts") ? withTablePrefix(imported, slug) : imported;
+  const keyed = withTypeKeys(path, imported, key);
+  return path.endsWith(".table.ts") ? withTablePrefix(keyed, slug) : keyed;
 }
 
 /** What the plan names a sign-in by: its text in lower case, the words joined by dashes (the SDK says the same). */

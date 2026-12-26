@@ -119,6 +119,11 @@ export const groups = tableType("Groups", {
   adding the extension does not look for them; `find` throws rather than pick one of two rows.
 - Every function takes the database it is given: a transaction is passed along like any `db`.
 - The key of the extension is written by the tool as it installs, like the prefix of its tables.
+- The tool reads what is asked from the code without running it, and `extension build` puts it in the plan
+  (operations `type` and `people`): a type is known by its file, `groups.type.ts`. What it cannot read
+  is refused by `extension check`. The points `db.types@1` and `db.people@1` take them; no project has
+  them until the add window asks for the columns, so that no extension is installed with none.
+- An author tests with `testTables`, which gives tables the types as a project does.
 
 ### The type of another extension
 

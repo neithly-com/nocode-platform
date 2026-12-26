@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
-import { APP_KINDS } from "./index";
+import { APP_KINDS, type HookPoint, PROJECT_HOOK_POINTS } from "./index";
+import { TABLE_POINTS } from "./table-needs";
 import { WORKFLOWS_POINT } from "./workflow-files";
 
 /**
@@ -20,4 +21,13 @@ export function withWorkflowsPoint() {
   const { hookPoints = [] } = nestjs;
   nestjs.hookPoints = [...hookPoints, { id: WORKFLOWS_POINT, operation: "workflow" }];
   return () => void (nestjs.hookPoints = hookPoints);
+}
+
+/** Gives projects the points that take what an extension asks of their tables; the result takes them back. */
+export function withTablePoints() {
+  const points = PROJECT_HOOK_POINTS as HookPoint[];
+  points.push(...TABLE_POINTS);
+  return () => {
+    points.splice(points.length - TABLE_POINTS.length);
+  };
 }

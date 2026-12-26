@@ -2,6 +2,7 @@ import { EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan } from "./plan";
+import { TABLE_TYPES_SINCE } from "./table-needs";
 import { workflowName } from "./workflow-files";
 
 /**
@@ -44,11 +45,16 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
     // An older tool has no such point: it must not offer the extension.
     const point =
       operation.op === "hook" ? operation.at : operation.op === "event" ? EVENTS_POINT : undefined;
-    const since = point === undefined ? undefined : hookPoint(point)?.since;
+    const asksTables = operation.op === "type" || operation.op === "people";
+    const since = asksTables
+      ? TABLE_TYPES_SINCE
+      : point === undefined
+        ? undefined
+        : hookPoint(point)?.since;
     const engine = toolEngine(engines);
     if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
       problems.push(
-        `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${point}`,
+        `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${point ?? "the types of tables"}`,
       );
     }
   }

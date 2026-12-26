@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
 import { tablePrefix } from "./short-writing";
+import { needSchema, typeName } from "./table-needs";
 import { parseRange } from "./versions";
 import { isTimeZone, workflowName } from "./workflow-files";
 
@@ -67,6 +68,17 @@ const operationSchema = z.discriminatedUnion("op", [
     name: z.string().regex(/^[a-z][a-z0-9_]*$/),
     file: packagePath,
   }),
+  /** A type it brings for the tables of the project (ADR 0100): its file is what names it. */
+  z.object({
+    op: z.literal("type"),
+    file: packagePath,
+    label: z.string().min(1).max(200),
+    /** For one table of the project, or for as many as it wants. */
+    unique: z.boolean(),
+    columns: z.array(needSchema),
+  }),
+  /** The columns it asks of the table of the people, whatever it is called there. */
+  z.object({ op: z.literal("people"), file: packagePath, columns: z.array(needSchema) }),
   z.object({
     op: z.literal("route"),
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
@@ -138,6 +150,8 @@ export type Plan = z.infer<typeof planSchema>;
 /** The suffix each operation that names a file expects: how the SDK found it. */
 const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   table: [".table.ts"],
+  type: [".type.ts"],
+  people: [".ts"],
   route: [".route.ts"],
   provider: [".provider.ts"],
   node: [".node.ts"],
@@ -186,6 +200,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
           problems.push(`${at}.name: a table of the extension starts with ${prefix}`);
         }
         once(`table ${operation.name}`, `The table ${operation.name}`);
+        break;
+      case "type":
+        once(`type ${typeName(operation.file)}`, `The type ${typeName(operation.file)}`);
         break;
       case "env":
         if (!operation.name.startsWith(envPrefix)) {

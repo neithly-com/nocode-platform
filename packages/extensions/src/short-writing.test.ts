@@ -6,6 +6,8 @@ import { checkExtension } from "./check";
 import { extensionSchema } from "./extension";
 import { asInstalled, isShortWriting, withTablePrefix } from "./short-writing";
 
+const BASIC_AUTH = { slug: "basic-auth", key: "ada--basic-auth" };
+
 const definition: BuildDefinition = {
   id: "ada/basic-auth",
   targets: ["nestjs"],
@@ -342,8 +344,8 @@ describe("what the short functions need", () => {
 
   it("leaves a text that is not code alone", () => {
     const text = `from "@neithly-com/sdk"\n`;
-    expect(asInstalled("LICENSE.md", text, "basic-auth")).toBe(text);
-    expect(asInstalled("src/a.ts", `${text}// by "@neithly-com/sdk-tools"\n`, "basic-auth")).toBe(
+    expect(asInstalled("LICENSE.md", text, BASIC_AUTH)).toBe(text);
+    expect(asInstalled("src/a.ts", `${text}// by "@neithly-com/sdk-tools"\n`, BASIC_AUTH)).toBe(
       `from "@repo/extension-sdk"\n// by "@neithly-com/sdk-tools"\n`,
     );
   });
