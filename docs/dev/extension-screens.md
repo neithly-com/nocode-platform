@@ -122,7 +122,7 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   service is not read). The cell draws one icon per kind of place, with a shape of its own: route,
   workflow, event (a workflow an event starts), scheduled start (a workflow the clock starts) and code
   (a function or an event file). Over an icon, a tooltip says the kind and how many files, lists the
-  first three and counts the others ("and 6 others"). A row nobody asks for shows a dash. The names
+  first three and counts the others ("and 6 others"). A row for which the tool found no use shows a dash that says so (never "unused": the tool does not read every file, so a use may exist elsewhere). The names
   come from strings only: a constant or a template with `${}` is not read.
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows

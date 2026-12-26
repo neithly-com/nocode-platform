@@ -803,7 +803,7 @@ describe("the screens of extensions", () => {
       .element(screen.getByRole("img", { name: "Workflow · 1 fichier" }))
       .not.toBeInTheDocument();
     await expect
-      .element(screen.getByRole("img", { name: "Demandée nulle part dans le code" }))
+      .element(screen.getByRole("img", { name: "Aucun usage trouvé par l'outil" }))
       .toBeVisible();
     // Over the icon, the first files only, then how many more.
     await routes.hover();

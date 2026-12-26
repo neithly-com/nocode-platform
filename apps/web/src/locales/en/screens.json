@@ -126,7 +126,7 @@
     }
   },
   "usedBy": {
-    "none": "Not asked for anywhere in the code",
+    "none": "No use found by the tool",
     "kind": {
       "route": "Route",
       "workflow": "Workflow",
