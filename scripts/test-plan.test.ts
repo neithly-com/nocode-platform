@@ -1,7 +1,16 @@
 // docs/test-plan/*.md against the tests themselves (AGENTS.md: a new use case or test goes
 // there): each row says how it is checked, each test it cites exists, and each test is cited.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -11,10 +20,13 @@ const planDir = "docs/test-plan";
 // A use case that many pull requests write in at once has a folder named after it, with one file
 // per feature in it: rows added in different files cannot conflict where rows added at the end of
 // one table do.
-const planFiles = readdirSync(join(root, planDir), { recursive: true, encoding: "utf8" })
-  .map((name) => name.replaceAll("\\", "/"))
-  .filter((name) => name.endsWith(".md"))
-  .sort();
+function listPlanFiles(dir: string) {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .map((name) => name.replaceAll("\\", "/"))
+    .filter((name) => name.endsWith(".md"))
+    .sort();
+}
+const planFiles = listPlanFiles(join(root, planDir));
 const CONDITIONS = "NBIPXCES";
 const TEST_FILE = /\.(test|spec)\.tsx?$/;
 
@@ -81,6 +93,19 @@ const testFiles = execFileSync(
   .filter((path) => TEST_FILE.test(path) && existsSync(join(root, path)));
 
 describe("docs/test-plan", () => {
+  it("lists the files of a use case that is a folder, with their folder in the name", () => {
+    const dir = mkdtempSync(join(tmpdir(), "test-plan-"));
+    try {
+      mkdirSync(join(dir, "busy-case"));
+      writeFileSync(join(dir, "plain-case.md"), "");
+      writeFileSync(join(dir, "busy-case", "one-feature.md"), "");
+      writeFileSync(join(dir, "busy-case", "notes.txt"), "");
+      expect(listPlanFiles(dir)).toEqual(["busy-case/one-feature.md", "plain-case.md"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("has rows of use cases", () => {
     expect(useCases.length).toBeGreaterThan(100);
   });
