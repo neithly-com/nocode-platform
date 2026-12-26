@@ -888,7 +888,13 @@ export class ProjectExtensionsService {
     }
 
     const slugs = inputs.map(({ step }) => step.key);
-    const project = await this.projectFiles(projectId, body.branch, slugs, body.apps, reader);
+    // Choosing a service writes the files of every application with an extension, not only of those
+    // the person picked: unread, the file they filled in there would be taken for a missing one.
+    const inApps =
+      body.services || body.allow
+        ? [...body.apps, ...Object.values(lock.extensions).flatMap((locked) => locked.apps)]
+        : body.apps;
+    const project = await this.projectFiles(projectId, body.branch, slugs, inApps, reader);
     const installs: InstallInput[] = [];
     // The versions installed that could not be read: what the person changed cannot be told apart.
     const unread: string[] = [];

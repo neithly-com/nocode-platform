@@ -495,8 +495,9 @@ function service(
       applications: [
         { id: "a1", slug: "api" },
         { id: "a2", slug: "site" },
+        { id: "a3", slug: "worker" },
       ],
-      kinds: { a1: "nestjs", a2: "vite" },
+      kinds: { a1: "nestjs", a2: "vite", a3: "nestjs" },
     }),
   };
   return {
@@ -1467,6 +1468,31 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
     expect(again.services.map(({ service: name, allowed }) => [name, allowed])).toEqual([
       ["email", false],
       ["files", true],
+    ]);
+  });
+
+  it("leaves the other applications as they are, the file filled in there included", async () => {
+    const both = {
+      ...PROJECT,
+      "apps/worker/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/worker/src/app.module.ts": APP_MODULE,
+    };
+    let project = await after(both, (each) => each.add("p", SMTP, { ...add, apps: ["worker"] }));
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { files: "project" } }),
+    );
+    const file = "apps/worker/src/files.answer.ts";
+    expect(project[file]).toContain("files.answer({");
+    project[file] = "// ours\n";
+    const next = await after(project, (each) =>
+      each.add("p", INVOICES, { ...add, allow: { [INVOICES]: ["files", "email"] } }),
+    );
+    expect(next[file]).toBe("// ours\n");
+    expect(next["apps/api/src/files.answer.ts"]).toContain("files.answer({");
+    expect((await listed(next)).flatMap((each) => each.askedBy)).toEqual([
+      // SMTP is in the other application only.
+      expect.objectContaining({ allowed: true, unanswered: ["api"] }),
+      expect.objectContaining({ allowed: true, unanswered: [] }),
     ]);
   });
 
