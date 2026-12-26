@@ -23,7 +23,9 @@ function Window() {
 test("a refusal is said until the folder it was sent for changes", async () => {
   await render(<Window />);
   await page.getByRole("button", { name: "send" }).click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent("does not receive");
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("The constructor does not receive Workflows");
   await page.getByRole("button", { name: "other folder" }).click();
   await expect.element(page.getByRole("alert")).toBeEmptyDOMElement();
   // Back where it was refused, it is not said again: it is computed again on the next « Create ».
