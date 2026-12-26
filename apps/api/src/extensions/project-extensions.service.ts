@@ -71,6 +71,7 @@ import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-cli
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
+import { globalPrefixOf } from "./global-prefix";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
@@ -223,6 +224,7 @@ export class ProjectExtensionsService {
         installed: previous?.version ?? null,
         baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
         takenRoutes: [],
+        globalPrefix: null,
         conflicts: [],
         files: [],
         tables: [],
@@ -244,7 +246,7 @@ export class ProjectExtensionsService {
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
-    const locked = result.lock.extensions[key];
+    const locked = result.lock.extensions[slug];
     const takenRoutes = locked
       ? takenByProject(
           locked,
@@ -263,8 +265,13 @@ export class ProjectExtensionsService {
       plan: key,
       settings,
       installed: previous?.version ?? null,
-      baseAddress: result.lock.extensions[key]?.baseAddress ?? null,
+      baseAddress: result.lock.extensions[slug]?.baseAddress ?? null,
       takenRoutes,
+      globalPrefix: locked
+        ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
+            this.read(projectId, body.branch, path),
+          )
+        : null,
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -299,6 +306,39 @@ export class ProjectExtensionsService {
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /**
+   * The prefix the first application that sets one gives to its routes, from a search of the branch.
+   * Said in the field of the base address; a search that fails leaves it out, nothing depends on it.
+   */
+  private async globalPrefix(
+    projectId: string,
+    branch: string,
+    apps: readonly string[],
+    reader: (path: string) => Promise<string | undefined>,
+  ): Promise<string | null> {
+    try {
+      const { files } = await this.executor.search(projectId, {
+        branch,
+        query: "setGlobalPrefix(",
+        caseSensitive: true,
+        wholeWord: false,
+        regex: false,
+        drafts: [],
+      });
+      for (const app of apps) {
+        for (const { path } of files.filter((file) => file.path.startsWith(`apps/${app}/`))) {
+          const prefix = globalPrefixOf((await reader(path)) ?? "");
+          if (prefix !== undefined) return prefix;
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        `The prefix of ${projectId} not read: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    return null;
   }
 
   /**

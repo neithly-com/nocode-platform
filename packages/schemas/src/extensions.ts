@@ -373,6 +373,8 @@ export const extensionPreviewSchema = z.object({
   installed: z.string().nullable(),
   /** The address all its routes are mounted under, null when it has none. */
   baseAddress: z.string().nullable(),
+  /** The prefix the project gives to all its routes (`/api`), read from its code; null when it has none. */
+  globalPrefix: z.string().nullable(),
   /**
    * The routes of the extension that a route of the project answers already (in the applications
    * it is added to): the extension's would never be called. A warning, not a refusal.

@@ -1021,6 +1021,9 @@ describe("adding a module to a project", () => {
       { path: "apps/api/src/app.module.ts", change: "changed" },
     ],
     tables: ["basic_auth_users"],
+    baseAddress: null,
+    takenRoutes: [],
+    globalPrefix: null,
     renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
@@ -1202,6 +1205,71 @@ describe("adding a module to a project", () => {
     ]);
     await expect
       .element(dialog.getByRole("link", { name: "Ouvrir la branche dans l'éditeur" }))
+      .toBeVisible();
+  });
+
+  it("asks the base address after the applications and warns of the routes of the project that answer there (#1993)", async () => {
+    const asked: { baseAddress?: string }[] = [];
+    const taken = {
+      method: "GET",
+      path: "/billing/payments",
+      project: {
+        method: "GET",
+        path: "/billing/payments",
+        file: "src/billing/billing.controller.ts",
+      },
+    };
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as { baseAddress?: string };
+        asked.push(body);
+        return HttpResponse.json({
+          ...preview,
+          baseAddress: body.baseAddress ?? null,
+          globalPrefix: "/api",
+          routes: [
+            { method: "POST", path: "/webhook" },
+            { method: "GET", path: "/payments" },
+          ],
+          takenRoutes: body.baseAddress === "/billing" ? [taken] : [],
+        });
+      }),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    const field = dialog.getByRole("textbox", { name: "Adresse de base" });
+    await expect.element(field).toBeVisible();
+    // The prefix of the project is said before the field, as the mockup draws it.
+    await expect.element(dialog.getByText("/api", { exact: true })).toBeVisible();
+
+    // Typed half way, it is said under the field and not sent: the preview keeps what it read.
+    await field.fill("b");
+    await expect.element(dialog.getByText(/Une adresse de base commence par/)).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Continuer" })).toBeDisabled();
+    expect(asked.some((body) => body.baseAddress === "b")).toBe(false);
+
+    await field.fill("/billing");
+    await expect
+      .element(dialog.getByText(/GET \/api\/billing\/payments est déjà servie par le projet/))
+      .toBeVisible();
+
+    // The settings of the module, then what it brings.
+    await goOn(dialog, 2);
+    await expect
+      .element(dialog.getByRole("listitem").filter({ hasText: /^POST\/api\/billing\/webhook$/ }))
+      .toBeVisible();
+    await expect.element(dialog.getByText("Prise")).toBeVisible();
+    await expect
+      .element(dialog.getByText("Déjà servie par src/billing/billing.controller.ts"))
       .toBeVisible();
   });
 

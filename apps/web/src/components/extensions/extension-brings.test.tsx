@@ -19,12 +19,14 @@ const kinds: BringsKind[] = [
     id: "tables",
     label: "Tables",
     icon: Table2,
+    color: "slate",
     items: ["a", "b", "c", "d"].map((name) => item(name)),
   },
   {
     id: "routes",
     label: "Routes",
     icon: Plug,
+    color: "blue",
     items: [
       item("GET /billing/payments", { alert: true, tag: "Taken", note: "Already served by x.ts" }),
       item("POST /billing/webhook"),
