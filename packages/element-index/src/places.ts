@@ -32,3 +32,18 @@ export const placeOf = (file: string, reference: Reference) =>
   reference.from === undefined
     ? `${withoutExtension(file)}#${reference.local}`
     : `${resolveImport(file, reference.from) ?? reference.from}#${reference.local}`;
+
+/**
+ * Where the code of the project finds an element, as `placeOf` says it: its class or its constant,
+ * and for the event of an extension the constant each application has for it.
+ */
+export const placesOf = (element: {
+  path: string;
+  declaredAs?: string | undefined;
+  constants?: readonly { app: string; name: string }[] | undefined;
+}) => [
+  ...(element.declaredAs === undefined
+    ? []
+    : [`${withoutExtension(element.path)}#${element.declaredAs}`]),
+  ...(element.constants ?? []).map(({ app, name }) => `apps/${app}/src/extensions#${name}`),
+];
