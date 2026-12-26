@@ -10,6 +10,7 @@
     "./screens": "./src/screens/index.ts",
     "./table": "./src/table/index.ts",
     "./testing": "./src/testing.ts",
+    "./reading": "./src/workflow/reading.ts",
     "./workflow": "./src/workflow/index.ts"
   },
   "scripts": {

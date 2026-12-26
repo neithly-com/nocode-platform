@@ -1,4 +1,4 @@
-import { field, node, route } from "@neithly-com/sdk";
+import { field, node, route, workflow } from "@neithly-com/sdk";
 import { z } from "zod";
 
 import paymentReceived from "./payment-received.event";
@@ -28,4 +28,16 @@ export const refused = [
   route.get("/a", { access: "public" }, ({ emit }) => emit(paymentReceived, { orderId: "1" })),
   // @ts-expect-error -- an event goes by the object its file exports, not by a name
   route.get("/a", { access: "public" }, ({ emit }) => emit("payment-received", {})),
+  // @ts-expect-error -- a field the event does not carry
+  workflow("Thank", { on: paymentReceived }, ({ input }) => input.name),
+  // @ts-expect-error -- a time nothing starts at
+  workflow("Clean", { every: "week" }, () => 1),
+  // @ts-expect-error -- 7 does not divide the hour
+  workflow("Clean", { every: "7 minutes" }, () => 1),
+  // @ts-expect-error -- a schedule gives nothing
+  workflow("Clean", { every: "monday at 8:05" }, ({ input }) => input.orderId.length),
+  // @ts-expect-error -- it starts one way or the other
+  workflow("Thank", { on: paymentReceived, every: "hour" }, () => 1),
+  // @ts-expect-error -- the time zone is that of a schedule
+  workflow("Thank", { on: paymentReceived, timezone: "Europe/Paris" }, () => 1),
 ];

@@ -5,9 +5,10 @@ import { lendSender, type Sender } from "../event/emit";
 import type { ExtensionEvent } from "../event/event";
 
 export { eventKey } from "../event/emit";
+export { workflowKey, workflowsModule } from "./run-workflow";
 
 /**
- * What binds the events of the extensions to the workflow engine of an application (ADR 0097), in
+ * What binds the events and the workflows of the extensions to the workflow engine of an application (ADR 0097), in
  * the list the tool writes. The engine is given, not imported: this package is the same in a project
  * that has none.
  */
