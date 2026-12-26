@@ -19,6 +19,7 @@
     "prepare": "lefthook install",
     "promote": "node scripts/promote.ts",
     "test": "vitest run --dir scripts",
+    "code-limits": "node scripts/code-limits.ts",
     "decisions": "node scripts/decisions.ts",
     "test:linux": "node scripts/test-linux.ts",
     "typecheck": "tsc --noEmit"

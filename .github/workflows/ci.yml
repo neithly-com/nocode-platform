@@ -157,6 +157,16 @@ jobs:
       - name: Format
         run: pnpm format:check
 
+      # Not a turbo task: its inputs are every source file, which the root tasks do not list, and a
+      # cached answer would let a file grow (scripts/code-limits.ts).
+      # Skipped in the merge queue while the baseline is young: dev moves faster than the queue
+      # tests it (dozens of commits per run), so a ceiling taken from dev a few minutes ago fails
+      # the queue on files that other pull requests grew meanwhile. The pull request run still
+      # holds the ceiling. Remove the condition once dev has settled with the ceiling in it.
+      - name: Limits on file size and forced types
+        if: github.event_name != 'merge_group'
+        run: pnpm code-limits
+
       - name: Full check (lint, typecheck, test and build)
         run: |
           pnpm turbo run lint typecheck test build --filter='!@repo/web'
