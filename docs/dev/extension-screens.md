@@ -340,6 +340,12 @@ line ends is refused: the tool hashes the text as the project holds it, and ever
 `archive` is asked by the format but the tool decides by the screen hashes alone and does not check it
 yet: the script writes the hash of the signed list.
 
-The tool reads `EXTENSION_REGISTRY_FILE` (the signed file) and `EXTENSION_REGISTRY_KEY` (the public key,
-base64); with neither, no extension is official. The key is a pair made once: a lost private key means
-a new pair, a new public key in the tool and a new release.
+The public key is in the code of the tool (`packages/extensions/src/official-key.ts`), and an installation
+needs no setting: about every hour it reads `registry.json` beside the index of the marketplace
+(`EXTENSION_REGISTRY_URL`, `off` to read nothing), checks the signature, and keeps the copy as
+`extension-registry.json` beside `EXTENSIONS_DIR`. A read that fails, does not check out or has a lower
+sequence never replaces the kept copy. With no copy yet, `EXTENSION_REGISTRY_BUNDLED` (the registry that
+comes with the image, once one is signed) is used. `EXTENSION_REGISTRY_FILE` reads one file and nothing
+else (no fetch, no kept copy); `EXTENSION_REGISTRY_KEY` replaces the key (tests). To publish: put the
+signed `registry.json` at the root of `neithly-studio-registry`; its Index Action serves it. A lost
+private key means a new pair, a new public key in the tool and a new release.

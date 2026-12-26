@@ -2,7 +2,7 @@
 // a slot another extension fills, and a value written back as a draft of the branch.
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 
 import type { Project, Repository } from "#src/api/generated/api.schemas";
@@ -784,6 +784,22 @@ describe("the screens of extensions", () => {
     // The group's title says it is an extension: no pill is repeated on each line.
     await expect.element(entry.getByText("Extension", { exact: true })).not.toBeInTheDocument();
     await page.screenshot({ path: "./.shots/extension-screen.png" });
+  });
+
+  it("keeps a screen shown and says the list is not rechecked once the signed list is past its date", async () => {
+    screens.stale = true;
+    onTestFinished(() => {
+      screens.stale = false;
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
+    await expect.element(screen.getByRole("heading", { name: "Réglages de Hello" })).toBeVisible();
+    await expect
+      .element(
+        screen.getByText(
+          "La liste des extensions officielles est périmée et n'a pas pu être revérifiée.",
+        ),
+      )
+      .toBeVisible();
   });
 
   it("writes a value as a draft of the branch, in the data of its own extension", async () => {

@@ -43,7 +43,7 @@ const LOCK = JSON.stringify({
   },
 });
 
-async function verdictFor(screens: Record<string, string>) {
+async function verdictFor(screens: Record<string, string>, now = "2026-12-24T00:00:00Z") {
   const pair = await generate();
   const payload = JSON.stringify({
     sequence: 1,
@@ -69,7 +69,7 @@ async function verdictFor(screens: Record<string, string>) {
     signature,
     publicKey: b64(await crypto.subtle.exportKey("raw", pair.publicKey)),
     lastSequence: 0,
-    now: new Date("2026-12-24T00:00:00Z"),
+    now: new Date(now),
   });
   if (!result.ok) throw new Error(result.reason);
   return result;
@@ -92,6 +92,20 @@ describe("screensOfBranch", () => {
     });
     expect(result.screens.map((each) => each.extension)).toEqual(["hello"]);
     expect(result.hidden).toEqual([]);
+  });
+
+  it("keeps what the registry listed once it is past its date, says so, and accepts nothing new", async () => {
+    const all = { ...files(SCREEN), "packages/other/main.screen.json": SCREEN };
+    const result = await screensOfBranch({
+      paths: Object.keys(all),
+      read: reading(all),
+      // The registry is valid until 2099; this read happens after.
+      verdict: await verdictFor({ "main.screen.json": SCREEN }, "2100-01-01T00:00:00Z"),
+      mode: "official",
+    });
+    expect(result.stale).toBe(true);
+    expect(result.screens.map((each) => each.extension)).toEqual(["hello"]);
+    expect(result.hidden.map((each) => each.extension)).toEqual(["other"]);
   });
 
   it("lists the screens of a branch holding a folder named like a member of Object", async () => {
