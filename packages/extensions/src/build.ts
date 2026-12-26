@@ -55,6 +55,13 @@ const NOT_COPIED = [
   "*.md",
   "package.json",
   "tsconfig.json",
+  "vite.config.ts",
+  "vitest.config.ts",
+  // What the install of its author's packages leaves beside them.
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
   // The types of its author's editor: several extensions compile together in a project, and each
   // would say its own settings (ADR 0096).
   "neithly.d.ts",
@@ -199,7 +206,7 @@ function shortHook(text: string) {
 }
 
 /** The names the SDK has: a project holds its own copy, which an install links by itself. */
-const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@neithly/sdk", "@repo/extension-sdk"]);
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@repo/extension-sdk"]);
 
 /**
  * The npm packages the code of an extension needs in a project: the `dependencies` of its author's

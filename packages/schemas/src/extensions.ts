@@ -65,6 +65,7 @@ export const EXTENSION_REFUSALS = [
   "built_in",
   "id_taken",
   "kind_taken",
+  "registry_unavailable",
   "tool_too_old",
 ] as const;
 
@@ -128,6 +129,7 @@ export const extensionSourceQuerySchema = z.object({
   repository: githubRepositorySchema,
   ref: gitRef.optional(),
 });
+export type ExtensionSourceQuery = z.output<typeof extensionSourceQuerySchema>;
 
 /** What a repository offers at a ref: each folder with an `extension.json`. */
 export const extensionSourcesSchema = z.object({
@@ -294,6 +296,7 @@ export const marketplaceDocsQuerySchema = z.object({
     .regex(/^[a-z]{2}$/)
     .optional(),
 });
+export type MarketplaceDocsQuery = z.output<typeof marketplaceDocsQuerySchema>;
 
 /** The README of a version, in the language asked when it has it, and its changelog. */
 export const marketplaceDocsSchema = z.object({

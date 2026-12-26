@@ -73,6 +73,7 @@ import { Tooltip } from "#src/components/ui/tooltip";
 import { VersionList, type VersionRow } from "#src/components/version-list";
 import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
 import { type ExtensionPageTab } from "#src/lib/address/tabs";
+import { apiAddress } from "#src/lib/api-address";
 import { extensionsLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { day } from "#src/lib/time";
@@ -256,7 +257,7 @@ function Loaded({
       <header className="flex min-w-0 flex-col gap-3">
         {banner !== undefined && !bannerBroken && (
           <img
-            src={banner}
+            src={apiAddress(banner)}
             alt=""
             onError={() => setBannerBroken(true)}
             className="aspect-[4/1] w-full rounded-lg border object-cover"

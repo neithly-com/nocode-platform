@@ -37,7 +37,7 @@ Write a key, and put the words in one file per language:
 
 ## In the editor
 
-`neithly-studio extension init <folder> --id <owner/name>` writes an example that passes `check`: a
+`neithly-studio extension init <folder> --id <owner/name>` (its model `screens`) writes an example that passes `check`: a
 screen, the document it edits, `locales/en.json` and `fr.json` with the same keys, and
 `screens/screen.schema.json` (kept out of the plans: it is for your editor). Start from it.
 
@@ -334,7 +334,8 @@ node scripts/registry.ts sign --key D:\keys\neithly-registry.key --out registry.
 `--add <key>@<version>=<folder>` signs the screen, document and language files of the package folder
 (`packages/<key>`, the folder an installed extension has in a project) and replaces that version;
 `--previous` keeps the extensions and revocations of the last registry and raises its sequence by one;
-`--revoke <key|key@version>` stops one being official. The output is the file the tool reads,
+`--repository <key>=<owner/repository>:<number>` notes the repository of an extension already added and the
+number GitHub gives it (`gh api repos/<owner>/<repository> --jq .id`), which the tool compares; `--revoke <key|key@version>` stops one being official. The output is the file the tool reads,
 `{ payload, signature }`, and the command prints the public key that verifies it. A file with Windows
 line ends is refused: the tool hashes the text as the project holds it, and every screen would be hidden.
 `archive` is asked by the format but the tool decides by the screen hashes alone and does not check it

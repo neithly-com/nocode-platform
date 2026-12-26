@@ -167,6 +167,18 @@ jobs:
           pnpm turbo run lint typecheck test build --filter='!@repo/web'
           pnpm turbo run lint typecheck build --filter=@repo/web
 
+      # What an author of an extension installs (ADR 0098), as npm would give it: each model of
+      # `extension init`, outside of this repository. Not in the queue: the pull request ran it.
+      - name: Packages of npm
+        if: github.event_name != 'merge_group'
+        run: node scripts/npm-packages.ts "$RUNNER_TEMP/npm-packages"
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'merge_group'
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm-packages
+
       - &prune
         name: Prune the turbo cache
         run: node scripts/turbo-cache.ts

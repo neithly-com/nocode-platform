@@ -22,10 +22,10 @@
 
 `--root <dossier>` désigne votre projet.
 
-| Commande                                                          | Fait                                            |
-| ----------------------------------------------------------------- | ----------------------------------------------- |
-| `pnpm neithly-studio check`                                       | Liste les problèmes du code                     |
-| `pnpm neithly-studio check --env <nom>`                           | Compare le code avec un environnement en marche |
-| `pnpm neithly-studio extension init <folder> --id <owner>/<name>` | Commence une extension                          |
-| `pnpm neithly-studio extension build <folder>`                    | Écrit les plans d'une extension                 |
-| `pnpm neithly-studio extension check <folder>`                    | Dit ce qui manque avant de la publier           |
+| Commande                                                          | Fait                                                                                    |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm neithly-studio check`                                       | Liste les problèmes du code                                                             |
+| `pnpm neithly-studio check --env <nom>`                           | Compare le code avec un environnement en marche                                         |
+| `pnpm neithly-studio extension init <folder> --id <owner>/<name>` | Commence une extension ; `--model screens`, `nodes` ou `sign-in` choisit de quoi partir |
+| `pnpm neithly-studio extension build <folder>`                    | Écrit les plans d'une extension                                                         |
+| `pnpm neithly-studio extension check <folder>`                    | Dit ce qui manque avant de la publier                                                   |
