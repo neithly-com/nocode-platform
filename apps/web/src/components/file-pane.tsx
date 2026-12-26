@@ -1946,6 +1946,72 @@ export function FilePane({
           <ElementHeading key={`${element.kind}:${element.at.from}`} element={element} />
         ))}
       </div>
+      {/* The live region says the state once; the countdown beside it is not read out each
+          second (F-editeur-etats). */}
+      <CutText
+        as="p"
+        role="status"
+        className={cn(
+          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
+          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
+        )}
+        title={
+          retryAt !== undefined
+            ? t("save.keptHere")
+            : hasDraft || save.state === "saving"
+              ? t("save.automatic")
+              : undefined
+        }
+      >
+        {save.state === "saving" ? (
+          <>
+            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
+          </>
+        ) : retryAt !== undefined ? (
+          <>
+            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
+          </>
+        ) : hasDraft ? (
+          save.state === "saved" ? (
+            <>
+              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
+            </>
+          ) : (
+            t("save.draft")
+          )
+        ) : (
+          ""
+        )}
+      </CutText>
+      {retryAt !== undefined && save.state !== "saving" && (
+        <>
+          <RetryCountdown key={retryAt} at={retryAt} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            title={t("save.now")}
+            onClick={() => queue.retryNow()}
+          >
+            {t("common:actions.retry")}
+          </Button>
+        </>
+      )}
+      {hasDraft && !readOnly && (
+        // Before the tabs, in the room the name leaves, and not after them: a draft appearing
+        // pushes nothing, so a click meant for « Code » never falls on it (test of 2026-12-26;
+        // before, with it last in the row, the tabs moved left under the pointer when it came, and
+        // a draft was nearly lost, test of 2026-12-13). Asked once. Its icon alone in a narrow
+        // pane, its name kept for a screen reader and on hover: the names beside it get the room.
+        <Button
+          variant="ghost"
+          size="sm"
+          title={t("drafts.discardOne")}
+          onClick={() => setAskGiveUp(true)}
+        >
+          <Undo2 aria-hidden /> <span className="@max-3xl:sr-only">{t("drafts.discardOne")}</span>
+        </Button>
+      )}
       {/*
         Kept in the row off the steps, hidden and with no width (`-ml-2` takes back the gap): the
         row keeps its height, so the tabs under it do not move, and the names get its room.
@@ -2062,60 +2128,6 @@ export function FilePane({
           onChange={(next) => setPreferences({ markdownView: next })}
         />
       )}
-      {/* The live region says the state once; the countdown beside it is not read out each
-          second (F-editeur-etats). */}
-      <CutText
-        as="p"
-        role="status"
-        className={cn(
-          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
-          // Its room kept whether it says something or not, so the tabs before it do not move
-          // when a draft appears and the text with it (a click meant for « Code » lost a draft).
-          canWrite && !readOnly && "min-w-24 justify-end",
-          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
-        )}
-        title={
-          retryAt !== undefined
-            ? t("save.keptHere")
-            : hasDraft || save.state === "saving"
-              ? t("save.automatic")
-              : undefined
-        }
-      >
-        {save.state === "saving" ? (
-          <>
-            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
-          </>
-        ) : retryAt !== undefined ? (
-          <>
-            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
-          </>
-        ) : hasDraft ? (
-          save.state === "saved" ? (
-            <>
-              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
-            </>
-          ) : (
-            t("save.draft")
-          )
-        ) : (
-          ""
-        )}
-      </CutText>
-      {retryAt !== undefined && save.state !== "saving" && (
-        <>
-          <RetryCountdown key={retryAt} at={retryAt} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            title={t("save.now")}
-            onClick={() => queue.retryNow()}
-          >
-            {t("common:actions.retry")}
-          </Button>
-        </>
-      )}
       {shown !== undefined && shown !== null && !codeHidden && !stepsHidden && (
         // The main commands of the code, their keys in their tooltips (F-raccourcis).
         <div className="flex shrink-0 items-center gap-1">
@@ -2140,23 +2152,6 @@ export function FilePane({
             </IconButton>
           )}
         </div>
-      )}
-      {(hasDraft || canWrite) && !readOnly && (
-        // Last in the row, away from the tabs of the views, and asked once: a click meant for
-        // « Code » fell on it as the row moved, and lost a draft (test of 2026-12-13). Its room is
-        // kept while there is no draft (`invisible`: out of the focus and of the reading too), or
-        // it appearing would move the tabs under the pointer again (test of 2026-12-26). Its icon
-        // alone in a narrow pane, its name kept for a screen reader and on hover: the names beside
-        // it get the room.
-        <Button
-          variant="ghost"
-          size="sm"
-          className={hasDraft ? undefined : "invisible"}
-          title={t("drafts.discardOne")}
-          onClick={() => setAskGiveUp(true)}
-        >
-          <Undo2 aria-hidden /> <span className="@max-3xl:sr-only">{t("drafts.discardOne")}</span>
-        </Button>
       )}
       <GiveUpDraftDialog
         file={fileName(path)}
