@@ -83,6 +83,8 @@ export default route.get(
 - `errors` lists the statuses it throws, for the OpenAPI document.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
 - A node without `category` is listed under the name of the extension.
+- `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.
+- A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 
 ## Providers, services and the person who calls

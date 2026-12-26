@@ -83,6 +83,8 @@ export default route.get(
 - `errors` liste les statuts qu'elle lève, pour le document OpenAPI.
 - `table("users", …)` s'appelle `basic_auth_users` dans le projet : le nom de l'extension est ajouté devant à l'installation. `permissions.tables` donne le nom entier.
 - Un nœud sans `category` est rangé sous le nom de l'extension.
+- `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
+- Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
 
 ## Fournisseurs, services et la personne qui appelle
