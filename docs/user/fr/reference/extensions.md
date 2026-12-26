@@ -88,6 +88,52 @@ export default route.get(
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
 - `access` vaut `public`, `key` ou `user`, jamais un rôle : vous ne pouvez pas connaître les rôles d'un projet. La personne qui installe l'extension peut en exiger un, route par route.
 
+## Événements
+
+Une extension envoie des événements, et les workflows du projet démarrent dessus ou les attendent.
+
+```ts
+// src/payment-received.event.ts
+import { event } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default event("Payment received", { orderId: z.string(), amount: z.number() });
+```
+
+```ts
+// src/webhook.route.ts
+import { route } from "@repo/extension-sdk";
+import { z } from "zod";
+
+import paymentReceived from "./payment-received.event";
+
+export default route.post(
+  "/webhook",
+  { access: "public", body: { orderId: z.string(), amount: z.number() } },
+  async ({ body, emit }) => {
+    await emit(paymentReceived, body);
+    return { received: true };
+  },
+);
+```
+
+> Elle demande `"engines": { "neithly-studio": ">=2026.12.27" }`, et liste ses événements dans `permissions.events` : `["payment-received"]`.
+
+- L'événement porte le nom de son fichier : `acme--stripe.payment-received` dans le projet. Son texte peut changer à tout moment.
+- Le fichier dit tout le contenu de l'événement, et n'importe aucun autre fichier de l'extension. Il fait 50 Ko au plus.
+- `emit` rend la main une fois l'événement enregistré, et lève une erreur s'il n'a pas pu l'être : envoyez-le en dernier, pour que l'appelant réessaie. Chaque appel lance les workflows une fois de plus.
+- Dans une étape d'un workflow, l'événement d'un nœud est enregistré avec cette étape.
+- Son contenu est gardé dans la base du projet : envoyez un identifiant plutôt qu'une fiche entière.
+- Un événement ne change jamais d'une façon qui casse les workflows qui s'en servent. On peut ajouter un champ facultatif. Un champ retiré, renommé, d'un autre type ou devenu obligatoire est un nouvel événement, dans un nouveau fichier : sinon la mise à jour est refusée.
+- Un événement que la nouvelle version n'envoie plus reste dans le projet, dans le dossier `kept/` du paquet, tant qu'un fichier de l'application s'en sert.
+- L'application a besoin du moteur de workflows : l'installation le dit quand elle ne l'a pas.
+
+Le code du projet l'importe depuis la liste de ses extensions :
+
+```ts
+import { stripePaymentReceivedEvent } from "#src/extensions";
+```
+
 ## Fournisseurs, services et la personne qui appelle
 
 - `kind: "roles"` dit quel rôle a une personne (`roleOf`, et `setRole` pour en donner un). L'extension Permissions est celle qui le fait.

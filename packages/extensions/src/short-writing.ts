@@ -33,7 +33,7 @@ export function withTablePrefix(text: string, slug: string) {
   });
 }
 
-const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])@neithly-com\/sdk(?=["'/])/g;
+const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
  * A file of the extension `slug` as a project holds it: its tables under their whole name, and the

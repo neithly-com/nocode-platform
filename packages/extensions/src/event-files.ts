@@ -14,13 +14,23 @@ export const KEPT_IN_PACKAGE = "kept/";
 export const eventName = (file: string) =>
   file.slice(file.lastIndexOf("/") + 1).replace(/\.event\.ts$/, "");
 
-/** What code is made of; spaces and comments, matched first, are left out. */
+/** An event says a few fields: past this, its file is refused rather than read. */
+export const MAX_EVENT_KB = 50;
+
+/**
+ * What code is made of; spaces and comments, matched first, are left out. No part is ever tried
+ * twice: a comment, a string or a pattern left open goes to the end of its line or of the file,
+ * rather than have each of its characters look for that end again.
+ */
 const TOKEN =
-  /\s+|\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|(?<=[(,=:[!&|?{};]\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\/[a-z]*|[\w$]+|=>|[^]/g;
+  /\s+|\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|`(?:\\[^]|[^`\\])*`?|(?<=(?:[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]?|[^/\\\n[])+(?:\/[a-z]*)?|[\w$]+|=>|[^]/g;
+
+/** What says nothing: spaces and comments. A comment left open hides the code after it: it stays. */
+const SILENT = /^(?:\s|\/\/|\/\*[^]*\*\/$)/;
 
 /** A string between double quotes, whatever the quotes the formatter of a project prefers. */
 function sameQuotes(token: string) {
-  if (!token.startsWith("'")) return token;
+  if (!/^'[^]*'$/.test(token)) return token;
   return JSON.stringify(token.slice(1, -1).replace(/\\'/g, "'"));
 }
 
@@ -28,7 +38,7 @@ function sameQuotes(token: string) {
 function tokensOf(text: string) {
   const tokens = [...text.matchAll(TOKEN)]
     .map(([token]) => sameQuotes(token))
-    .filter((token) => !/^(?:\s|\/\/|\/\*)/.test(token) && token !== ";");
+    .filter((token) => !SILENT.test(token) && token !== ";");
   return tokens.filter(
     (token, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1] ?? ""),
   );
@@ -71,9 +81,12 @@ function withoutDocs(tokens: readonly string[]) {
 function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
   const rest: string[] = [];
+  let from = -1;
   for (let index = 0; index < tokens.length; index += 1) {
-    const from = tokens.indexOf("from", index);
-    if (tokens[index] !== "import" || from < 0) {
+    // Looked for once per `from`, not once per token: an event may have none.
+    if (from < index) from = tokens.indexOf("from", index);
+    if (from < 0) return { names, rest: [...rest, ...tokens.slice(index)] };
+    if (tokens[index] !== "import") {
       rest.push(tokens[index]!);
       continue;
     }
@@ -129,8 +142,11 @@ export function eventLabel(text: string): string | undefined {
  * what a release changes of it is all in that file, and that the file can be kept alone.
  */
 export function eventFileProblem(file: string, text: string): string | undefined {
+  if (new TextEncoder().encode(text).length > MAX_EVENT_KB * 1024) {
+    return `${file}: it is larger than ${MAX_EVENT_KB} KB, the most the file of an event may be`;
+  }
   // By a path, or by the name of a package of the project: that of the extension is one.
-  const own = [...text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']*)["']/g)]
+  const own = [...text.matchAll(/\b(?:from|import)\s*(?:\(\s*)?["']([^"']*)["']/g)]
     .map(([, from]) => from!)
     .find((from) => /^(?:[.#]|@repo\/(?!extension-sdk(?:\/|$)))/.test(from));
   return own === undefined
