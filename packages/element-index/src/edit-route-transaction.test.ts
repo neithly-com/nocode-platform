@@ -312,3 +312,49 @@ export class ClientsController {
     expect(move(one!.at.from, { after: two!.at.from })).not.toHaveProperty("refused");
   });
 });
+
+describe("what a transaction of a route cannot undo, written by hand", () => {
+  const written = (
+    inside: string,
+  ) => `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { clientsTable, type Db } from "@repo/db";
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(
+    private readonly db: Db,
+    @Inject(Workflows) private readonly workflows: Workflows,
+  ) {}
+
+  @Post()
+  async add(@Body() body: { name: string }) {
+    await this.db.transaction(async (tx) => {
+${inside}
+    });
+    return { ok: true };
+  }
+}
+`;
+  const codes = (text: string) => readFile(PATH, text).problems.map((problem) => problem.code);
+
+  it("flags a workflow run in it as an error that says to put it after", () => {
+    const text = written("      await this.workflows.run(CreateClientWorkflow, body);");
+    const problem = readFile(PATH, text).problems.find(
+      (one) => one.code === "launch-in-transaction",
+    );
+    expect(problem).toMatchObject({ severity: "error" });
+    expect(JSON.stringify(problem)).toContain("after the transaction");
+  });
+
+  it("flags an HTTP call in it, as the transaction of a workflow does", () => {
+    const text = written('      await fetch("https://example.com/hook");');
+    expect(codes(text)).toContain("http-in-transaction");
+  });
+
+  it("says nothing of a transaction that only writes", () => {
+    const text = written("      await tx.insert(clientsTable).values({ name: body.name });");
+    expect(codes(text)).not.toContain("launch-in-transaction");
+    expect(codes(text)).not.toContain("http-in-transaction");
+  });
+});
