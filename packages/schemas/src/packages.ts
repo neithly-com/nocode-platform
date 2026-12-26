@@ -153,6 +153,11 @@ export const changePackageSchema = z.object({
 export const packageChangedSchema = z.object({
   drafts: z.array(draftSchema),
   installed: z.boolean(),
+  /**
+   * True when the change brought the package files back to what the branch holds (a package added
+   * and removed before any commit): its drafts are gone, there is nothing left to commit.
+   */
+  restored: z.boolean(),
 });
 
 export type PackageDetails = z.infer<typeof packageDetailsSchema>;
