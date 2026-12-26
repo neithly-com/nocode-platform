@@ -359,6 +359,17 @@ export class ExtensionsService {
         message: `${parsed.data.id} is listed in the registry in ${listing.repository}, not in ${repository}`,
       };
     }
+    // The registry notes the number GitHub gives the repository: the repository read now must be it.
+    if (listing?.state === "listed" && listing.repositoryId !== null) {
+      const live = await this.github.repositoryId(repository);
+      if (live !== listing.repositoryId) {
+        return {
+          ok: false,
+          problem: "id_taken",
+          message: `${repository} is not the repository the registry lists for ${parsed.data.id}`,
+        };
+      }
+    }
     if (
       !listedHere &&
       owner !== undefined &&
@@ -368,6 +379,18 @@ export class ExtensionsService {
         ok: false,
         problem: "invalid_extension",
         message: `id: ${parsed.data.id} is not of the owner of ${repository}`,
+      };
+    }
+    // An id the tool has not seen is added only when the registry answers, so that what it says
+    // about the id is known; one already installed keeps being updated.
+    if (
+      listing?.state === "unknown" &&
+      this.store.find(ownedBy(parsed.data, repository).key) === undefined
+    ) {
+      return {
+        ok: false,
+        problem: "invalid_extension",
+        message: "The registry does not answer now: try again in a moment",
       };
     }
     // Known by its owner and its name: one of the same name from another owner is another.
