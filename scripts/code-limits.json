@@ -209,7 +209,7 @@
     "apps/web/src/monitoring.test.tsx": 1265,
     "apps/web/src/new-elements.test.tsx": 1029,
     "apps/web/src/new-module.test.tsx": 417,
-    "apps/web/src/new-project.test.tsx": 898,
+    "apps/web/src/new-project.test.tsx": 908,
     "apps/web/src/new-workflow.test.tsx": 1528,
     "apps/web/src/organigram.test.tsx": 746,
     "apps/web/src/overview-layout.test.tsx": 343,
