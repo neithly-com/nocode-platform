@@ -68,6 +68,7 @@ import {
   routeLabel,
   routeOfCall,
 } from "#src/components/organigram/http-routes";
+import { MissingColumns, missingRequired } from "#src/components/organigram/missing-columns";
 import { MissingRowNotice } from "#src/components/organigram/missing-row";
 import {
   DB_CONNECTIVES,
@@ -158,6 +159,8 @@ export interface ValuesContext {
   tableTypes?: ((node: OutlineNode) => Readonly<Record<string, string>>) | undefined;
   /** What an insert must give each of those columns, by name, when the index reads it. */
   tableFacts?: ((node: OutlineNode) => Readonly<Record<string, ColumnFacts>>) | undefined;
+  /** The required columns the insert of a step does not give yet, for the mark on the step. */
+  missingColumns?: ((node: OutlineNode) => readonly string[]) | undefined;
   /** What a value of a column of that table is, by its name, when the index reads it (P15). */
   columnType?: ((node: OutlineNode, column: string) => ValueType | undefined) | undefined;
   /** The tables a database step can name instead of its own, as the index knows them. */
@@ -1643,10 +1646,16 @@ export function FieldsEditor({
   completeFor,
   showFor,
   switcher,
+  pending = [],
+  onGiveUp,
   onSet,
 }: {
   label: string;
   fields: Fields | undefined;
+  /** Fields with a row but no value yet, empty and marked: written when a value is chosen. */
+  pending?: readonly string[];
+  /** Gives up the empty row of a pending field. */
+  onGiveUp?: ((name: string) => void) | undefined;
   /** Under its title, the width of the drawer: the switch « Champs | JSON » of its group. */
   switcher?: ReactNode;
   /** How it names what it holds: fields, unless they are columns. */
@@ -1838,6 +1847,39 @@ export function FieldsEditor({
                 />
               </div>
             ))}
+            {pending
+              .filter((name) => !list.some((field) => same(field.name, name)))
+              .map((name) => (
+                // Empty and marked: the code has nothing for it, and cannot until a value is chosen.
+                <div
+                  key={name}
+                  data-field={name}
+                  data-pending=""
+                  className="rounded-md border border-status-failed/40 p-2"
+                >
+                  <ValueEditor
+                    label={name}
+                    tag={t("pending.required")}
+                    hint={t("pending.hint")}
+                    value={undefined}
+                    expected={fieldOf?.(name)}
+                    names={names}
+                    inputFields={inputFields}
+                    disabled={disabled}
+                    complete={completeFor?.(name)}
+                    onCommit={(value) => onSet(name, value)}
+                    action={
+                      !readOnly && (
+                        <TrashButton
+                          label={words.giveUp}
+                          disabled={disabled}
+                          onClick={() => onGiveUp?.(name)}
+                        />
+                      )
+                    }
+                  />
+                </div>
+              ))}
             {adding !== undefined && chosen === undefined ? (
               // First the field, chosen in a menu: an object has a value to give for each.
               <div className="flex flex-col gap-1.5 rounded-md border border-dashed p-2">
@@ -1982,27 +2024,12 @@ const insertSuggestions =
   };
 
 /**
- * Under the values of an insert: the columns it must give and does not yet, then what the others
- * take. The database refuses a row without them; only TypeScript said so, in the Code view.
+ * Under the values of an insert: what the columns it does not give take. The ones it must give
+ * and does not yet have a block of their own (`MissingColumns`).
  */
-function InsertHint({ missing }: { missing: readonly string[] }) {
+function InsertHint() {
   const { t } = useTranslation("parts");
-  return (
-    <>
-      {missing.length > 0 && (
-        <span className="block font-medium text-status-waiting">
-          <Trans
-            t={t}
-            count={missing.length}
-            i18nKey="insert.missing"
-            values={{ fields: missing.join(", ") }}
-            components={{ fields: <span className="font-mono" /> }}
-          />
-        </span>
-      )}
-      {t("insert.others")}
-    </>
-  );
+  return <>{t("insert.others")}</>;
 }
 
 /**
@@ -4106,11 +4133,18 @@ function DatabaseValues({
     database.values && "fields" in database.values
       ? database.values.fields.map((field) => field.name)
       : [];
-  const missing = insert
-    ? columns.filter((column) => facts[column]?.required && !written.includes(column))
-    : [];
+  const missing = missingRequired(database, columns, facts);
+  // The columns whose empty row the block opened in the form, until each has its value.
+  const [opened, setOpened] = useState<readonly string[]>([]);
   return (
     <div className="flex flex-col gap-4">
+      <MissingColumns
+        table={table}
+        columns={missing}
+        opened={opened}
+        disabled={disabled || readOnly}
+        onOpen={(columns) => setOpened((now) => [...new Set([...now, ...columns])])}
+      />
       {transaction && writes && (
         <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
       )}
@@ -4172,7 +4206,9 @@ function DatabaseValues({
           }
           fieldOf={columnType}
           words={COLUMN_WORDS}
-          hint={insert ? <InsertHint missing={missing} /> : undefined}
+          hint={insert ? <InsertHint /> : undefined}
+          pending={insert ? opened : undefined}
+          onGiveUp={(name) => setOpened((now) => now.filter((one) => one !== name))}
           names={names}
           inputFields={inputFields}
           readOnly={readOnly}

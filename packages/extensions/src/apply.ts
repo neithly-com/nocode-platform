@@ -7,10 +7,13 @@ import {
   droppedSpellings,
   markScoped,
 } from "./adopt-roles";
+import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { dependantsOf, lockProblems } from "./dependencies";
+import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./event-files";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
+  BASE_ADDRESS,
   type Lock,
   LOCK_FILE,
   lockText,
@@ -20,13 +23,20 @@ import {
   readLock,
 } from "./lock";
 import { messageText } from "./messages";
-import { nodeFunction, nodesObject } from "./node-names";
+import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
 import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
-import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
+import {
+  columnsOf,
+  renameTable,
+  type TableRename,
+  tableNameOf,
+  type TypedColumn,
+  typedColumnsOf,
+} from "./tables";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -42,9 +52,12 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
  * - the dependencies of the packages, the catalog, the variables of `.env.example`.
  */
 
+export { askedBy, catalogOf } from "./catalog";
 export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
+export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
-export { appRegistry, withExtensionsModule } from "./sockets/nestjs";
+export { eventConstant } from "./node-names";
+export { appRegistry, engineFile, withExtensionsModule } from "./sockets/nestjs";
 
 /** The name of the lock before the rename: read, and replaced at the next change. */
 export const OLD_LOCK_FILE = "nocode.extensions.json";
@@ -82,6 +95,11 @@ export type InstallInput = {
   projectFile: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
   /**
+   * The address all its routes are mounted under (`/billing`). Absent keeps what an update finds in
+   * the lock; an empty string takes it away (ADR 0103).
+   */
+  baseAddress?: string;
+  /**
    * A file of the version installed before, read again from its release: the base of a three-way
    * merge when the person changed a file the new version changes too. Absent for a first install.
    */
@@ -101,6 +119,18 @@ export type InstallInput = {
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
    */
   checkRelations?: boolean;
+  /**
+   * The files of the project whose code names an event, by the constant it has there (ADR 0097): one
+   * the new version drops stays declared for them. Undefined when it could not be told: it stays.
+   */
+  eventUsers?: (constant: string) => readonly string[] | undefined;
+  /**
+   * Whether the project uses a package anywhere but in its extensions: then its version is the
+   * project's to choose. Unknown means it does. The other extensions are read from the project.
+   */
+  usedInProject?: (name: string) => boolean;
+  /** What the extensions written with this one ask for, by key: they change version together. */
+  together?: ReadonlyMap<string, Record<string, string>>;
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
@@ -126,7 +156,7 @@ export type InstallResult = {
    */
   merges: FileMerge[];
   /** The tables it brings with the names they will have, for the console to let a person rename them. */
-  tables: { original: string; name: string; columns: TableColumn[] }[];
+  tables: { original: string; name: string; columns: TypedColumn[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -185,35 +215,6 @@ class Changes {
   list(): Change[] {
     return [...this.byPath].map(([path, content]) => ({ path, content }));
   }
-}
-
-/** The entries of the `catalog:` of a `pnpm-workspace.yaml`, by name. */
-export function catalogOf(yaml: string): Map<string, string> {
-  const entries = new Map<string, string>();
-  const lines = yaml.split("\n");
-  const start = lines.findIndex((line) => /^catalog:\s*$/.test(line));
-  if (start < 0) return entries;
-  for (const line of lines.slice(start + 1)) {
-    if (!/^\s/.test(line) && line.trim() !== "") break;
-    const match = /^\s+"?([^"\s:]+(?::[^"\s:]+)?)"?\s*:\s*(.+?)\s*$/.exec(line);
-    if (match) entries.set(match[1]!, match[2]!.replace(/^["']|["']$/g, ""));
-  }
-  return entries;
-}
-
-/** The catalog with `added` entries, each after `catalog:` in the order of its names. */
-function withCatalog(yaml: string, added: Record<string, string>) {
-  const names = Object.keys(added).sort();
-  if (names.length === 0) return yaml;
-  const lines = yaml.split("\n");
-  let start = lines.findIndex((line) => /^catalog:\s*$/.test(line));
-  if (start < 0) {
-    lines.push("catalog:");
-    start = lines.length - 1;
-  }
-  const quote = (name: string) => (/^[a-z0-9-]+$/.test(name) ? name : `"${name}"`);
-  lines.splice(start + 1, 0, ...names.map((name) => `  ${quote(name)}: ${added[name]}`));
-  return lines.join("\n");
 }
 
 /** A `package.json` with `dependencies` added, as `workspace:*` or `catalog:`. */
@@ -295,13 +296,25 @@ function sameFile(path: string, now: string | undefined, next: string) {
   }
 }
 
-/** The names of the functions of the nodes that are the same, in an application or an extension. */
+/** The names of the nodes and of the events that are the same, in an application or an extension. */
 function sameNames(lock: Lock, folders: readonly string[]) {
   const problems = new Set<string>();
   for (const folder of folders) {
     const objects = new Map<string, string>();
+    const constants = new Map<string, string>();
     for (const [key, locked] of Object.entries(lock.extensions)) {
-      if (!locked.apps.includes(folder) || locked.nodes.length === 0) continue;
+      if (!locked.apps.includes(folder)) continue;
+      for (const { file } of locked.events ?? []) {
+        const name = eventConstant(key, file);
+        const same = constants.get(name);
+        if (same) {
+          problems.add(
+            messageText({ code: "sameFunction", file: `${key}/${file}`, other: same, name }),
+          );
+        }
+        constants.set(name, `${key}/${file}`);
+      }
+      if (locked.nodes.length === 0) continue;
       const object = nodesObject(key);
       const other = objects.get(object);
       if (other) problems.add(`The nodes of ${key} and of ${other} would both be called ${object}`);
@@ -317,6 +330,10 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   }
   return [...problems];
 }
+
+/** Where a route of `locked` answers, under its base address (the global prefix is the project's). */
+const addressOf = (locked: LockedExtension, path: string) =>
+  `${locked.baseAddress ?? ""}${path === "/" && locked.baseAddress ? "" : path}`;
 
 /**
  * A path as the requests that match it see it: neither the names of its parameters, nor its case,
@@ -336,7 +353,7 @@ function takenRoutes(lock: Lock, key: string) {
   const own = lock.extensions[key]!;
   const answered = (locked: LockedExtension) =>
     locked.routes.map(({ method, path }) => {
-      const now = locked.overrides[`${method} ${path}`]?.path ?? path;
+      const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);
       return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
     });
   return Object.entries(lock.extensions).flatMap(([other, locked]) => {
@@ -406,6 +423,18 @@ function variablesOf(extension: Extension): NonNullable<LockedExtension["variabl
   );
 }
 
+/** The base address as the lock keeps it, or why it is not one: nothing when there is none. */
+function baseOf(base: string | undefined, problems: string[]) {
+  if (base === undefined || base === "") return {};
+  if (!BASE_ADDRESS.test(base)) {
+    problems.push(
+      `The base address ${base} is not valid: start with a slash and use letters, digits, - and _ only, like /billing`,
+    );
+    return {};
+  }
+  return { baseAddress: base };
+}
+
 /** What installing `input.extension` writes, or why it cannot. */
 export function planInstall(input: InstallInput): InstallResult {
   const { extension, plan, apps, settings } = input;
@@ -459,12 +488,19 @@ export function planInstall(input: InstallInput): InstallResult {
     if (Object.keys(lock.kept).length === 0) delete lock.kept;
   }
 
+  // Two versions of an event are compared as the project holds them, edits of the person included.
+  const eventsBefore = new Map(
+    (previous?.events ?? []).map(({ file, label }) => [
+      eventName(file),
+      { file, label, text: input.projectFile(`${folder}/${file}`) },
+    ]),
+  );
   // Its files, those of the kinds of its applications. A file the person changed since the tool
   // wrote it keeps their change: taken as is when the new version leaves it alone, merged when
   // both changed it.
   const files: string[] = [];
   const merges: FileMerge[] = [];
-  const shown: { original: string; file: string; content: string }[] = [];
+  const shown: { original: string; file: string; name: string; content: string }[] = [];
   const inProject = (path: string, text: string | undefined) =>
     text === undefined ? undefined : asInstalled(path, text, extension.slug);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
@@ -483,6 +519,29 @@ export function planInstall(input: InstallInput): InstallResult {
       const target = `${folder}/${path}`;
       const ours = input.projectFile(target);
       const ancestor = base(path);
+      if (path.endsWith(".event.ts")) {
+        const problem = eventFileProblem(path, theirs);
+        if (problem !== undefined) problems.push(problem);
+        // What the person added to theirs stays through the merge: only the release is judged then.
+        const was = eventsBefore.get(eventName(path));
+        const before = was && (was.file === path ? (ancestor ?? was.text) : was.text);
+        const field =
+          before === undefined || problem !== undefined ? undefined : brokenEvent(before, theirs);
+        if (field !== undefined) {
+          const said = {
+            name: extension.name,
+            version: extension.version,
+            event: eventName(path),
+          };
+          problems.push(
+            messageText(
+              field === "content"
+                ? { code: "eventContent", ...said }
+                : { code: "eventField", ...said, field },
+            ),
+          );
+        }
+      }
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
         const before = kept.get(path);
@@ -502,9 +561,14 @@ export function planInstall(input: InstallInput): InstallResult {
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
         } else {
-          // On an update, the names are those the project's file has: the person may have renamed.
-          shown.push({ original: table.name, file: path, content: ours ?? renamed.content });
           theirs = renamed.content;
+          // On an update, a name the person gave stays; one they left alone follows the author's.
+          const isUntouched = ours === undefined || ancestor === undefined || ours === ancestor;
+          const content = isUntouched ? theirs : ours;
+          const own = tableNameOf(content);
+          const isNamedByPerson = !isUntouched && own !== tableNameOf(ancestor);
+          const name = (isNamedByPerson ? own : tableNameOf(theirs)) ?? table.name;
+          shown.push({ original: table.name, file: path, name, content });
         }
       }
       if (ours !== undefined && ancestor !== undefined && ours !== ancestor && ours !== theirs) {
@@ -549,11 +613,43 @@ export function planInstall(input: InstallInput): InstallResult {
       );
     } else changes.set(PERMISSIONS_FILE, marked);
   }
+  // An event the new version no longer has: declared as long as the code of the project names it, or
+  // its triggers would name nothing, and the runs it started could not read their input again.
+  const events = plan.operations.flatMap((each) =>
+    each.op === "event" ? [{ file: each.file, label: each.label }] : [],
+  );
+  const sent = new Set(events.map(({ file }) => eventName(file)));
+  const movedToKept = new Set<string>();
+  for (const [name, { file, label, text }] of eventsBefore) {
+    if (sent.has(name) || text === undefined) continue;
+    const users = input.eventUsers?.(eventConstant(slug, file));
+    if (users?.length === 0) continue;
+    const said = { name: extension.name, version: extension.version, event: name };
+    const keptFile = `${KEPT_IN_PACKAGE}${name}.event.ts`;
+    if (file !== keptFile) {
+      changes.set(`${folder}/${keptFile}`, text);
+      movedToKept.add(file);
+      warnings.push(
+        messageText(
+          users === undefined
+            ? { code: "eventMaybeKept", ...said }
+            : { code: "eventKept", ...said, files: users.join(", ") },
+        ),
+      );
+    }
+    files.push(keptFile);
+    events.push({ file: keptFile, label });
+  }
   for (const stale of previous?.files ?? []) {
     if (files.includes(stale)) continue;
     const target = `${folder}/${stale}`;
     const ours = input.projectFile(target);
-    if (ours !== undefined && base(stale) !== undefined && ours !== base(stale)) {
+    if (
+      ours !== undefined &&
+      base(stale) !== undefined &&
+      ours !== base(stale) &&
+      !movedToKept.has(stale)
+    ) {
       warnings.push(`${target} is removed with your changes: the new version no longer has it`);
     }
     changes.set(target, null);
@@ -562,28 +658,33 @@ export function planInstall(input: InstallInput): InstallResult {
   // Its dependencies, from the catalog of the project.
   const workspace = changes.get("pnpm-workspace.yaml") ?? "";
   const catalog = catalogOf(workspace);
-  const wanted: Record<string, string> = {};
-  for (const operation of plan.operations) {
-    if (operation.op === "dependency") Object.assign(wanted, operation.catalog);
-  }
+  const wanted = askedBy(plan);
   const tables = plan.operations.flatMap((each) => (each.op === "table" ? [each] : []));
-  const added: Record<string, string> = {};
-  for (const [name, range] of Object.entries(wanted)) {
-    const known = catalog.get(name);
-    if (known === undefined) added[name] = range;
-    else if (known !== range) {
-      warnings.push(`${name}: the project's ${known} is kept, the extension asks ${range}`);
-    }
-  }
+  const entries = catalogEntries({
+    catalog,
+    asked: wanted,
+    before: previous && askedBefore(input.baseFile?.(`plans/${previous.plan}.json`)),
+    usedElsewhere: (name) =>
+      (input.usedInProject?.(name) ?? true) ||
+      Object.keys(lock.extensions).some(
+        (other) =>
+          other !== slug &&
+          name in dependenciesOf(input.projectFile, other) &&
+          input.together?.get(other)?.[name] !== wanted[name],
+      ),
+    extension: extension.name,
+  });
+  problems.push(...entries.problems);
+  warnings.push(...entries.warnings);
   const { dependencies: framework, tsconfig } = hookNeeds(plan);
   for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
-    if (!catalog.has(needed) && !(needed in added)) {
+    if (!catalog.has(needed) && !(needed in entries.written)) {
       problems.push(
         messageText({ code: "missingPackage", package: needed, extension: extension.name }),
       );
     }
   }
-  changes.set("pnpm-workspace.yaml", withCatalog(workspace, added));
+  changes.set("pnpm-workspace.yaml", withCatalog(workspace, entries.written));
   const packageDependencies: Record<string, string> = {
     "@repo/extension-sdk": "workspace:*",
     zod: "catalog:",
@@ -669,7 +770,7 @@ export function planInstall(input: InstallInput): InstallResult {
   }
 
   const nameOf = (original: string, file: string) =>
-    tableNameOf(shown.find((each) => each.file === file)?.content ?? "") ?? original;
+    shown.find((each) => each.file === file)?.name ?? original;
   // Two tables of one name in a database: the second would fail at the migration.
   const takenBy = new Map(
     Object.entries(lock.extensions).flatMap(([key, locked]) =>
@@ -732,8 +833,11 @@ export function planInstall(input: InstallInput): InstallResult {
     ),
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(checks.length > 0 ? { checks } : {}),
+    ...(events.length > 0 ? { events } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
+    ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
+  if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
   if (input.checkRelations !== false) problems.push(...lockProblems(lock));
@@ -746,12 +850,38 @@ export function planInstall(input: InstallInput): InstallResult {
     problems,
     warnings,
     merges,
-    tables: shown.map(({ original, content }) => ({
+    tables: shown.map(({ original, name, content }) => ({
       original,
-      name: tableNameOf(content) ?? original,
-      columns: columnsOf(content),
+      name,
+      columns: typedColumnsOf(content),
     })),
   };
+}
+
+/**
+ * The settings that change in an application the person did not choose here: an extension has one
+ * set of them for the whole project (#1960).
+ */
+function changedElsewhere(
+  previous: LockedExtension,
+  settings: InstallInput["settings"],
+  apps: readonly TargetApp[],
+) {
+  const others = previous.apps.filter((folder) => !apps.some((app) => app.folder === folder));
+  if (others.length === 0) return [];
+  return Object.entries(settings).flatMap(([setting, value]) => {
+    const before = previous.settings[setting];
+    if (before === undefined || before === value) return [];
+    return [
+      messageText({
+        code: "settingElsewhere",
+        setting,
+        before: String(before),
+        after: String(value),
+        apps: others.map((folder) => `apps/${folder}`).join(", "),
+      }),
+    ];
+  });
 }
 
 /** The hook points an update plugs the extension into, or no longer, one line each. */
@@ -805,7 +935,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   const answered = new Map<string, string>();
   for (const route of locked.routes) {
     const key = `${route.method} ${route.path}`;
-    const at = `${route.method} ${overrides[key]?.path ?? route.path}`;
+    const at = `${route.method} ${addressOf(locked, overrides[key]?.path ?? route.path)}`;
     const other = answered.get(at);
     if (other) problems.push(`${key} and ${other} would both answer ${at}`);
     answered.set(at, key);
@@ -1018,7 +1148,7 @@ export function planRemove({
  */
 export function importsPackage(line: string, name: string) {
   const way = new RegExp(
-    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
+    `(?:\\bfrom\\s*|\\bimport\\s*(?:\\(\\s*)?|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
   );
   return way.test(line);
 }
@@ -1059,9 +1189,11 @@ export function planInstallSet(
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
   for (const input of inputs) {
     const result = planInstall({
       ...input,
+      together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,
     });

@@ -11,6 +11,7 @@ import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import type { ApplicationsService } from "#src/projects/applications.service";
+import type { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import type { DraftsService } from "#src/projects/branches/drafts.service";
 import { type ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import type { RepositoryService } from "#src/projects/repository/repository.service";
@@ -88,7 +89,9 @@ function instance() {
   hashModule(join(dir, "hash"));
   hookModule(join(dir, "audit"), "audit", "Audit");
   hookModule(join(dir, "guard"), "guard", "Guard");
+  bellModule(join(dir, "bell"));
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
+  relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
   relatedModule(join(dir, "rival"), "rival", {
@@ -180,8 +183,37 @@ function hashModule(folder: string) {
   );
 }
 
+const eventFile = (name: string) =>
+  `import { event } from "@neithly-com/sdk";\nimport { z } from "zod";\n\nexport default event("${name}", { at: z.string() });\n`;
+
+/** A module that sends an event, `rung` (ADR 0097). */
+function bellModule(folder: string) {
+  relatedModule(folder, "bell", {
+    permissions: { events: ["rung"] },
+    engines: { "neithly-studio": ">=2026.12.27" },
+  });
+  writeFileSync(join(folder, "src/rung.event.ts"), eventFile("Rung"));
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: ["src/rung.event.ts"] },
+        { op: "event", file: "src/rung.event.ts", label: "Rung" },
+      ],
+    }),
+  );
+}
+
 /** A module with one file, and the relations given (ADR 0091). */
-function relatedModule(folder: string, id: string, relations: Record<string, unknown>) {
+function relatedModule(
+  folder: string,
+  id: string,
+  relations: Record<string, unknown>,
+  version = "1.0.0",
+  catalog?: Record<string, string>,
+) {
   mkdirSync(join(folder, "plans"), { recursive: true });
   mkdirSync(join(folder, "src"));
   const file = `src/${id}.ts`;
@@ -191,7 +223,7 @@ function relatedModule(folder: string, id: string, relations: Record<string, unk
       kind: "module",
       id: `alice/${id}`,
       name: id,
-      version: "1.0.0",
+      version,
       targets: ["nestjs"],
       ...relations,
     },
@@ -202,7 +234,14 @@ function relatedModule(folder: string, id: string, relations: Record<string, unk
       commit: "f".repeat(40),
       installedAt: "2026-12-20T00:00:00.000Z",
     },
-    "plans/default.json": { plan: 1, settings: {}, operations: [{ op: "files", paths: [file] }] },
+    "plans/default.json": {
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: [file] },
+        ...(catalog ? [{ op: "dependency", catalog }] : []),
+      ],
+    },
   };
   for (const [path, content] of Object.entries(json)) {
     writeFileSync(join(folder, path), JSON.stringify(content));
@@ -248,7 +287,7 @@ function hookModule(folder: string, id: string, name: string) {
   writeFileSync(join(folder, file), "export default 1;\n");
 }
 
-/** GitHub, holding the release of `hello` 0.9.0 at commit b…b, whose route said 0. */
+/** GitHub, holding `hello` 0.9.0, whose route said 0, and `pay` 1.0.0, at commit b…b. */
 function github(downloads: string[] = [], down = false) {
   return {
     download: async (repository: string, commit: string, into: string) => {
@@ -257,6 +296,11 @@ function github(downloads: string[] = [], down = false) {
       const root = join(into, "files");
       mkdirSync(join(root, "hello/src"), { recursive: true });
       writeFileSync(join(root, "hello/src/hello.route.ts"), "export default 0;\n");
+      // The one before: it sent `muted` too.
+      mkdirSync(join(root, "bell/src"), { recursive: true });
+      writeFileSync(join(root, "bell/src/rung.event.ts"), eventFile("Rung"));
+      writeFileSync(join(root, "bell/src/muted.event.ts"), eventFile("Muted"));
+      relatedModule(join(root, "pay"), "pay", {}, "1.0.0", { stripe: "^14.0.0" });
       writeFileSync(join(into, "secret.txt"), "not for the project\n");
       return root;
     },
@@ -298,6 +342,7 @@ function service(
     down = false,
     drafted = {},
     meanwhile,
+    protectedBranch,
     ...searched
   }: {
     downloads?: string[];
@@ -307,6 +352,8 @@ function service(
     drafted?: Record<string, string>;
     /** A file another tab saves once the branch was first read. */
     meanwhile?: string;
+    /** The branch a protected environment runs: nothing is written there. */
+    protectedBranch?: string;
     timedOut?: boolean;
     truncated?: boolean;
   } = {},
@@ -314,6 +361,22 @@ function service(
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
   const formatted: string[] = [];
+  const searchIn = (
+    files: Record<string, string>,
+    { query, wholeWord }: { query: string; wholeWord?: boolean },
+  ) => ({
+    ...searched,
+    files: Object.keys(files)
+      .filter((path) =>
+        wholeWord ? new RegExp(`\\b${query}\\b`).test(files[path]!) : files[path]!.includes(query),
+      )
+      .map((path) => ({
+        path,
+        lines: files[path]!.split("\n")
+          .map((text, index) => ({ line: index + 1, text }))
+          .filter((each) => each.text.includes(query)),
+      })),
+  });
   const executor = {
     file: async (_: string, __: string, path: string) => {
       if (!(path in project)) throw new ExecutorError(404, "not_found", `No ${path}`);
@@ -323,17 +386,8 @@ function service(
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    search: async (_: string, { query }: { query: string }) => ({
-      ...searched,
-      files: Object.keys(project)
-        .filter((path) => project[path]!.includes(query))
-        .map((path) => ({
-          path,
-          lines: project[path]!.split("\n")
-            .map((text, index) => ({ line: index + 1, text }))
-            .filter((each) => each.text.includes(query)),
-        })),
-    }),
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
+      searchIn(project, query),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -383,6 +437,9 @@ function service(
         },
       };
     },
+    // The files of the branch, the drafts over them.
+    search: async (_: string, query: { query: string; wholeWord?: boolean }) =>
+      searchIn({ ...project, ...drafted }, query),
     saveMany: async (
       _: string,
       input: {
@@ -423,13 +480,55 @@ function service(
       repositories as unknown as RepositoryService,
       github(downloads, down) as unknown as GitHub,
       drafts as unknown as DraftsService,
+      {
+        refuseProtected: async (_: string, branch: string) => {
+          if (branch === protectedBranch) {
+            throw new ExecutorError(409, "branch_protected", `The branch ${branch} is protected`);
+          }
+        },
+      } as unknown as BranchCommits,
       marketplace as unknown as MarketplaceService,
-      { TOOL_VERSION: "2026.12.24" },
+      { TOOL_VERSION: "2026.12.27" },
     ),
   };
 }
 
 describe("adding a module to a project", () => {
+  it("refuses a protected branch before any plan: no preview, no add, no removal, no routes", async () => {
+    const { extensions, commits, saved } = service(PROJECT, {
+      protectedBranch: "main",
+    });
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    await expect(extensions.preview("p", "alice--hello", body)).rejects.toMatchObject({
+      problem: "branch_protected",
+    });
+    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject({
+      problem: "branch_protected",
+    });
+    await expect(
+      extensions.previewRemoval("p", "alice--hello", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    ).rejects.toMatchObject({ problem: "branch_protected" });
+    await expect(
+      extensions.remove("p", "alice--hello", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    ).rejects.toMatchObject({ problem: "branch_protected" });
+    await expect(
+      extensions.setOverrides("p", "alice--hello", {
+        branch: "main",
+        overrides: {},
+      }),
+    ).rejects.toMatchObject({ problem: "branch_protected" });
+    expect(commits).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
   it("shows what its plan would write, for the settings given, before writing anything", async () => {
     const { extensions, commits } = service();
     const preview = await extensions.preview("p", "alice--hello", {
@@ -657,6 +756,58 @@ describe("updating a module of a project", () => {
     expect(route?.content).toBe("export default 1;\n");
     // The release is read once for both.
     expect(downloads).toEqual([`alice/extensions@${"b".repeat(40)}`]);
+  });
+
+  it("raises a package only the module brought, and refuses once the project uses it (#1958)", async () => {
+    const project = {
+      ...PROJECT,
+      "pnpm-workspace.yaml": `${PROJECT["pnpm-workspace.yaml"]}  stripe: ^14.0.0\n`,
+      "apps/api/package.json": JSON.stringify({ dependencies: { stripe: "catalog:" } }),
+      "packages/alice--pay/package.json": JSON.stringify({ dependencies: { stripe: "catalog:" } }),
+      "packages/alice--pay/src/pay.ts": 'import Stripe from "stripe";\n',
+      [LOCK_FILE]: JSON.stringify({
+        version: 1,
+        extensions: {
+          "alice--pay": {
+            id: "alice/pay",
+            version: "1.0.0",
+            settings: {},
+            plan: "default",
+            apps: ["api"],
+            source: { repository: "alice/extensions", folder: "pay", commit: "b".repeat(40) },
+            files: ["src/pay.ts"],
+            tables: [],
+            env: [],
+            routes: [],
+            providers: [],
+            nodes: [],
+            overrides: {},
+          },
+        },
+      }),
+    };
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--pay", body);
+    const workspace = commits[0]!.changes.find((each) => each.path === "pnpm-workspace.yaml");
+    expect(workspace?.content).toContain("  stripe: ^17.0.0\n");
+
+    const refusal = [expect.stringContaining("another major version")];
+    const uses: Record<string, string>[] = [
+      { "apps/api/src/bill.ts": 'import Stripe from "stripe";\n' },
+      { "packages/billing/package.json": '{\n  "dependencies": {\n    "stripe": "catalog:"\n' },
+    ];
+    for (const used of uses) {
+      const { extensions: other } = service({ ...project, ...used });
+      expect((await other.preview("p", "alice--pay", body)).problems).toEqual(refusal);
+    }
+    // A file not committed yet counts as well.
+    const drafted = { "apps/api/src/bill.ts": 'import Stripe from "stripe";\n' };
+    const { extensions: draft } = service(project, { drafted });
+    expect((await draft.preview("p", "alice--pay", body)).problems).toEqual(refusal);
+    // A search cut short cannot tell: the version of the project is not touched.
+    const { extensions: cut } = service(project, { truncated: true });
+    expect((await cut.preview("p", "alice--pay", body)).problems).toEqual(refusal);
   });
 
   it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
@@ -1092,5 +1243,93 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
       commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!,
     );
     expect(lock.extensions).toEqual({});
+  });
+});
+
+describe("an extension that sends events (ADR 0097)", () => {
+  const WITH_ENGINE: Record<string, string> = {
+    ...PROJECT,
+    "apps/api/src/workflows/workflows.module.ts":
+      "export class WorkflowsModule {\n  static forFeature({ events }) {}\n}\n",
+  };
+  const USER = "apps/api/src/ring/on-muted.workflow.ts";
+  const USES = "@Workflow({ trigger: { event: bellMutedEvent.name } })\n";
+  const add = { branch: "main", apps: ["api"], settings: {} };
+  const remove = { branch: "main", deleteTables: false, withDependants: false };
+
+  async function withBell() {
+    const { extensions, commits } = service(WITH_ENGINE);
+    await extensions.add("p", "alice--bell", add);
+    const project = { ...WITH_ENGINE };
+    for (const { path, content } of commits[0]!.changes) {
+      if (content !== null) project[path] = content;
+    }
+    return project;
+  }
+
+  /** The project where the version before went in, which sent `muted` too. */
+  async function withOldBell() {
+    const project = await withBell();
+    const lock = JSON.parse(project[LOCK_FILE]!);
+    const bell = lock.extensions["alice--bell"];
+    bell.version = "0.9.0";
+    bell.source.commit = "b".repeat(40);
+    bell.files.push("src/muted.event.ts");
+    bell.events.push({ file: "src/muted.event.ts", label: "Muted" });
+    project[LOCK_FILE] = JSON.stringify(lock);
+    // As the tool writes it, for the packages of the project.
+    project["packages/alice--bell/src/muted.event.ts"] = project[
+      "packages/alice--bell/src/rung.event.ts"
+    ]!.replace("Rung", "Muted");
+    return project;
+  }
+
+  it("goes in an application that has the engine, and says it needs it in one that has not", async () => {
+    const without = await service().extensions.preview("p", "alice--bell", add);
+    expect(without.problems).toEqual([expect.stringContaining("engine")]);
+    const project = await withBell();
+    expect(project["apps/api/src/extensions.ts"]).toContain(
+      'export const bellRungEvent = engineEvent("alice--bell.rung"',
+    );
+  });
+
+  it("keeps an event a new version no longer sends while a file uses it, a draft included", async () => {
+    const old = await withOldBell();
+    const kept = "packages/alice--bell/kept/muted.event.ts";
+    const used = service(old, { drafted: { [USER]: USES } });
+    expect((await used.extensions.preview("p", "alice--bell", add)).warnings).toEqual([
+      expect.stringContaining(USER),
+    ]);
+    await used.extensions.add("p", "alice--bell", add);
+    expect(used.commits[0]!.changes.map((change) => change.path)).toContain(kept);
+
+    // No file names it: it goes.
+    const free = service(old);
+    expect((await free.extensions.preview("p", "alice--bell", add)).warnings).toEqual([]);
+    await free.extensions.add("p", "alice--bell", add);
+    expect(free.commits[0]!.changes.map((change) => change.path)).not.toContain(kept);
+  });
+
+  it("keeps it too when the search was cut short: no one knows whether it is used", async () => {
+    const { extensions, commits } = service(await withOldBell(), { timedOut: true });
+    await extensions.add("p", "alice--bell", add);
+    expect(commits[0]!.changes.map((change) => change.path)).toContain(
+      "packages/alice--bell/kept/muted.event.ts",
+    );
+  });
+
+  it("names, before a removal, the files that still use its events", async () => {
+    const project = await withBell();
+    expect(
+      (await service(project).extensions.previewRemoval("p", "alice--bell", remove)).warnings,
+    ).toEqual([]);
+    project[USER] = USES.replace("Muted", "Rung");
+    const preview = await service(project).extensions.previewRemoval("p", "alice--bell", remove);
+    expect(preview.warnings).toEqual([
+      `${USER} still uses the event rung: it fails without the extension`,
+    ]);
+    expect(preview.said).toEqual([
+      expect.objectContaining({ message: { code: "stillUses", path: USER, event: "rung" } }),
+    ]);
   });
 });

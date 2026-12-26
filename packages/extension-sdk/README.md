@@ -9,13 +9,16 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
+- `@repo/extension-sdk/workflow`: what gives the events of an extension to the engine of the application
+  (ADR 0097). The list the tool writes, `src/extensions.ts`, is the only one to import it, and hands it the
+  parts of the engine: this package never depends on `@repo/workflow`, which a project may not have.
 - `@repo/extension-sdk/table`: `table` and `secret`, apart because they need Drizzle.
 
-`src` has a folder per subject (`route`, `node`, `table`, `settings`, `provider`, `hook`, `check`,
+`src` has a folder per subject (`route`, `node`, `event`, `table`, `settings`, `provider`, `hook`, `check`,
 `extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
 
 The short functions (ADR 0096) make the same objects as `define…()`: `route.post(…)`, `node(…)`,
-`table(…)`, `toggle(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
+`table(…)`, `toggle(…)`, `signIn(…)`, `roles(…)`, `hook.beforeRequest(…)`, `check(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
 types, and `src/editor.test.ts` what the editor offers in it. `settings` is typed there by
 `neithly.d.ts`, which an author writes once.
 
@@ -93,6 +96,22 @@ fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
 A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
 `engines.neithly-studio` the first version of the tool that has it.
 
+## Sending an event
+
+`event(name, content)` in a `*.event.ts` file is an event of the extension, and the `emit` a handler is given
+sends it to the engine of the application (ADR 0097), under the key of the extension and the name of
+the file: `acme--stripe.payment-received`. Only its own events: `emit` throws on another one. A test
+finds what was sent in the `emitted` of its context.
+
+```ts
+import paymentReceived from "./payment-received.event";
+
+export default route.post("/webhook", { access: "public", body }, async ({ body, emit }) => {
+  await emit(paymentReceived, body);
+  return { received: true };
+});
+```
+
 ## Hooking into the application
 
 What no other contribution reaches goes through a hook point of the application, by its name and its
@@ -162,5 +181,26 @@ const answer = await callRoute(
 const user = await authenticate(basic, { authorization: `Bearer ${token}` }, { env });
 ```
 
+To test the whole extension, with no project, `testExtension` finds its routes by their suffix as the
+tool does (from the folder the tests run in, or `root`), and answers calls to them:
+
+```ts
+import { testExtension } from "@repo/extension-sdk/testing";
+
+import extension from "./extension";
+
+const app = await testExtension(extension, { services: { db }, settings: { tokenTtl: 60 } });
+const answer = await app.post("/auth/login", { email: "ada@example.com", password: "wrong" });
+// answer.status is 401. `app.as({ id: "u1", roles: ["admin"] }).get("/admin")` calls as that user.
+```
+
+The access, the rate limit (kept across the calls), the check of the input and of the output run as
+in an application. A secret the tool generates is there with a fixed value, and a variable is read
+from `env`. What the extension sends as events cannot be read yet (#1856).
+
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.
+
+- `@repo/extension-sdk/screens`: the screens of an extension written in TypeScript (`screen`, `data`,
+  `grid`, `heatmap`, `section`, `columns`, `extend`) and built into the `*.screen.json` the tool reads.
+  See `docs/dev/extension-screens.md`.

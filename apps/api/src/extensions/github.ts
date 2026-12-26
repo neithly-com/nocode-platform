@@ -66,6 +66,17 @@ export class GitHub {
     return response;
   }
 
+  /** The number GitHub gives `repository`, which no rename or transfer changes. */
+  async repositoryId(repository: string) {
+    const about = (await (
+      await this.api(`repos/${repository}`, "repository_not_found")
+    ).json()) as { id?: unknown };
+    if (typeof about.id !== "number") {
+      throw new GitHubError("github_unavailable", `GitHub gave no number for ${repository}`);
+    }
+    return about.id;
+  }
+
   /** Its default branch and its tags, the latest first. */
   async describe(repository: string) {
     const about = (await (

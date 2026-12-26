@@ -56,8 +56,10 @@ export type ColumnComponent = {
         key: string;
         title: string;
         badge?: string | undefined;
-        badges?: { when: string; text: Words }[] | undefined;
-        bypass?: { when: string; text: Words } | undefined;
+        badges?:
+          | { when?: string | undefined; keyAt?: string | undefined; text: Words }[]
+          | undefined;
+        bypass?: { when: string; text: Words; with?: string | undefined } | undefined;
       }
     | undefined;
   title?: Words | undefined;
@@ -220,7 +222,11 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
         take(one.hint);
       }
     }
-    if (component.type === "stack" || component.type === "if")
+    if (component.type === "section") {
+      take(component.title);
+      take(component.description);
+    }
+    if (component.type === "stack" || component.type === "if" || component.type === "section")
       keysOf(component.children, title, found);
     if (component.type === "list") {
       keysOf(component.item, title, found);
@@ -265,6 +271,8 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
     }
     if (component.type === "table") {
       take(component.rowTitle);
+      if ("document" in component.rows)
+        for (const each of component.rows.subtitle ?? []) take(each.text);
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
       keysOf(
@@ -326,7 +334,7 @@ const option = z.object({
   hint: text.optional(),
   /** A corner mark on the icon of a `choice`: the scope of a right, say. */
   mark: z.enum(["dot", "triangle", "square"]).optional(),
-  /** `none`: dotted, nothing said; `denied`: struck through in red. */
+  /** `none`: dotted, nothing said; `denied`: the icon in a muted red. */
   state: z.enum(["none", "denied"]).optional(),
 });
 
@@ -415,11 +423,32 @@ const column = z.object({
       badge: z.string().min(1).max(100).optional(),
       /** Badges beside the title, each shown where the element holds `true` at its `when` field. */
       badges: z
-        .array(z.object({ when: z.string().min(1).max(100), text }))
+        .array(
+          z
+            .object({
+              when: z.string().min(1).max(100).optional(),
+              /** Shown where the key of the element is the value at this path of the root (the default role). */
+              keyAt: z.string().min(1).max(100).optional(),
+              text,
+            })
+            .refine((one) => (one.when === undefined) !== (one.keyAt === undefined), {
+              message: "a badge has one of when and keyAt",
+            }),
+        )
         .max(5)
         .optional(),
-      /** Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). */
-      bypass: z.object({ when: z.string().min(1).max(100), text }).optional(),
+      /**
+       * Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). With
+       * `with`, only while the root of the same document also holds `true` there: an option that can
+       * be switched off (`adminBypass`) must not leave the text saying a role still passes.
+       */
+      bypass: z
+        .object({
+          when: z.string().min(1).max(100),
+          text,
+          with: z.string().min(1).max(100).optional(),
+        })
+        .optional(),
     })
     .optional(),
   title: text.optional(),
@@ -446,13 +475,29 @@ const component: z.ZodType<Component> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({ when, type: z.literal("text"), text }),
     z.object({ type: z.literal("heading"), text, level: z.int().min(1).max(3).default(2) }),
+    z
+      .object({
+        type: z.literal("stack"),
+        direction: z.enum(["row", "column"]).default("column"),
+        /** Side by side in this many equal columns (a grid), instead of one after the other. */
+        columns: z.int().min(1).max(3).default(1),
+        /** Relative widths of those columns (`[2, 1]`: the first twice as wide); one per column. */
+        widths: z.array(z.int().min(1).max(12)).min(2).max(3).optional(),
+        /** Drawn as a card of its own: a bordered panel. */
+        panel: z.boolean().default(false),
+        children: z.array(component).max(50),
+      })
+      // A share missing or left over would be dropped without a word by the console.
+      .refine((one) => one.widths === undefined || one.widths.length === one.columns, {
+        message: "`widths` needs one share for each column",
+        path: ["widths"],
+      }),
     z.object({
-      type: z.literal("stack"),
-      direction: z.enum(["row", "column"]).default("column"),
-      /** Side by side in this many equal columns (a grid), instead of one after the other. */
-      columns: z.int().min(1).max(3).default(1),
-      /** Drawn as a card of its own: a bordered panel. */
-      panel: z.boolean().default(false),
+      // A titled block, with a line of explanation and a tone for its edge.
+      type: z.literal("section"),
+      title: text,
+      description: text.optional(),
+      tone: tone().default("neutral"),
       children: z.array(component).max(50),
     }),
     z.object({
@@ -482,6 +527,15 @@ const component: z.ZodType<Component> = z.lazy(() =>
           path: z.string().min(1).max(200),
           key: z.string().min(1).max(100),
           title: z.string().min(1).max(100),
+          /**
+           * Under the title of each row, one muted line: the non-empty texts at these paths of the row,
+           * joined by « · ». A `text` with `{value}` says the word before a value (`table {value}`).
+           */
+          subtitle: z
+            .array(z.object({ path: z.string().min(1).max(100), text: text.optional() }))
+            .min(1)
+            .max(4)
+            .optional(),
         }),
       ]),
       rowTitle: text.optional(),
@@ -726,7 +780,15 @@ export type Component =
       type: "stack";
       direction: "row" | "column";
       columns: number;
+      widths?: number[] | undefined;
       panel: boolean;
+      children: Component[];
+    }
+  | {
+      type: "section";
+      title: Words;
+      description?: Words | undefined;
+      tone: Tone;
       children: Component[];
     }
   | { type: "if"; document: string; path: string; equals: unknown; children: Component[] }
@@ -760,6 +822,7 @@ export type Component =
             path: string;
             key: string;
             title: string;
+            subtitle?: { path: string; text?: Words | undefined }[] | undefined;
           };
       rowTitle?: Words | undefined;
       search: boolean;

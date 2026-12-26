@@ -12,6 +12,7 @@ import {
   useReadPackage,
 } from "#src/api/generated/api";
 import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
+import { Collaborators } from "#src/components/packages/collaborators";
 import { PackageDependencies } from "#src/components/packages/dependencies-tab";
 import { DownloadsChart } from "#src/components/packages/downloads-chart";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
@@ -181,12 +182,17 @@ export function PackagePage({
                 <InfoColumn
                   facts={[
                     [t("page.info.version"), data.version],
+                    [t("page.info.license"), data.license ?? t("page.unknown")],
+                    [
+                      t("page.info.created"),
+                      data.createdAt ? day(data.createdAt, timeZone) : t("page.unknown"),
+                    ],
                     [
                       t("page.info.published"),
-                      data.publishedAt ? day(data.publishedAt, timeZone) : t("page.unknown"),
+                      (data.lastPublishedAt ?? data.publishedAt)
+                        ? day((data.lastPublishedAt ?? data.publishedAt)!, timeZone)
+                        : t("page.unknown"),
                     ],
-                    [t("page.info.license"), data.license ?? t("page.unknown")],
-                    [t("page.info.maintainers"), data.maintainers],
                   ]}
                   links={[
                     ...(safeLink(data.homepage)
@@ -198,6 +204,11 @@ export function PackagePage({
                   ]}
                 >
                   <DownloadsChart projectId={projectId} name={data.name} />
+                  <Collaborators
+                    projectId={projectId}
+                    name={data.name}
+                    maintainers={data.maintainers}
+                  />
                 </InfoColumn>
               }
             >
@@ -464,7 +475,9 @@ export function PackagePage({
                       ? `${t("page.install.failed")} ${repositoryRefusal(change.error)}`
                       : change.isSuccess
                         ? change.data.drafts.length === 0
-                          ? t("page.install.nothing")
+                          ? change.data.restored
+                            ? t("page.install.restored")
+                            : t("page.install.nothing")
                           : change.data.installed
                             ? t("page.install.done")
                             : t("page.install.doneNotInstalled")

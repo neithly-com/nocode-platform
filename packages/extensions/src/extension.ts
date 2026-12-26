@@ -304,6 +304,8 @@ const common = {
       network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
       /** The hook points it plugs into, by name (ADR 0076). */
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
+      /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
+      events: z.array(z.string().regex(ID)).optional(),
       /**
        * Where its screens plug in, shown before it is installed: a page of the project
        * (`ui.project-page@1`) or a slot another extension opens (`permissions#matrix.column@1`).
@@ -380,11 +382,15 @@ export function keyOf(owner: string, id: string) {
 }
 
 /**
- * The extension, with its key from the owner of the repository it comes from: a manifest 1 does
- * not say its owner, a manifest 2 says it (and the import refuses one that says another).
+ * The extension, with its key from its owner: a manifest 2 says it in its id, fixed at the first
+ * publication (ADR 0101), even when the repository has moved to another account since; a manifest 1
+ * does not say it, so it takes the owner of the repository it comes from.
  */
 export function ownedBy(extension: Extension, repository: string): Extension {
-  return { ...extension, key: keyOf(repository.split("/")[0]!, extension.id) };
+  const owner = extension.id.includes("/")
+    ? extension.id.split("/")[0]!
+    : repository.split("/")[0]!;
+  return { ...extension, key: keyOf(owner, extension.id) };
 }
 
 /**

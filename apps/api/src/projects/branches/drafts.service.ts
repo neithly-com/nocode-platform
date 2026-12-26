@@ -945,6 +945,19 @@ export class DraftsService {
     );
   }
 
+  /** Gives up the drafts of the manifests, the workspace file and the lockfile of a branch. */
+  async discardPackageDrafts(projectId: string, branch: string) {
+    await this.db
+      .delete(draftsTable)
+      .where(
+        and(
+          eq(draftsTable.projectId, projectId),
+          eq(draftsTable.branch, branch),
+          sql`${draftsTable.path} ~ ${PACKAGE_FILE_SQL}`,
+        ),
+      );
+  }
+
   /**
    * Saves the files a package change wrote as drafts, all or none and with one date: they are one
    * change, which giving up one of them gives up with the others.

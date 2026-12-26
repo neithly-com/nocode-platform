@@ -1,8 +1,18 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { GitBranch, Route } from "lucide-react";
-import { type ReactNode, useDeferredValue, useId, useState } from "react";
+import type { TFunction } from "i18next";
+import {
+  ArrowLeftRight,
+  FileText,
+  GitBranch,
+  KeyRound,
+  Package,
+  Plug,
+  Route,
+  Table2,
+} from "lucide-react";
+import { type ReactNode, useDeferredValue, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -20,7 +30,15 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { TYPE_NAMES } from "#src/components/column-type";
+import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
+import {
+  ALL_OPEN_UP_TO,
+  brought,
+  BringsList,
+  type BringsKind,
+} from "#src/components/extensions/extension-brings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
@@ -36,16 +54,20 @@ import { BusyBar, Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
+import { Steps } from "#src/components/ui/steps";
 import { Switch } from "#src/components/ui/switch";
-import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
+import { wordsOf } from "#src/lib/data/type-words";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { extensionLink, projectEditorLink } from "#src/lib/links";
+import { PLACE_COLOR } from "#src/lib/ui/appearance";
+import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
@@ -108,7 +130,14 @@ export function AddModuleDialog({
           setPane(undefined);
         }
       }}
-      className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] flex-col gap-4 p-5"
+      className={cn(
+        "flex w-[min(61rem,calc(100vw-2rem))] flex-col gap-4 p-5",
+        // The add form keeps one height from step to step, so the title, the steps and the buttons
+        // stay where they are (the content scrolls only when it overflows); the other panes fit.
+        pane === undefined && added === undefined
+          ? "h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:h-auto has-[[data-fit]]:max-h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:w-[min(47rem,calc(100vw-2rem))]"
+          : "max-h-[min(44rem,calc(100dvh-2rem))]",
+      )}
     >
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
       {(added || pane?.kind !== "remove") && (
@@ -224,7 +253,20 @@ function AddForm(props: FormProps) {
   // The branch the editor opens on (Local's), where the work of the person is: the module goes
   // there, not on the default branch, which holds none of it (test of 2026-12-21, R17).
   const start = workspace === null ? undefined : startBranchOf(props.project, workspace);
-  const branch = chosen !== undefined && names.includes(chosen) ? chosen : start;
+  // A protected branch receives no extension, no update and no setting (the API refuses it): it
+  // stays in the list, greyed, as in the other places that ask for a branch.
+  const locked = new Set(
+    props.project.environments
+      .filter((environment) => environment.protected && environment.branch !== null)
+      .map((environment) => environment.branch),
+  );
+  const open = names.filter((name) => !locked.has(name));
+  const branch =
+    chosen !== undefined && open.includes(chosen)
+      ? chosen
+      : start !== undefined && !locked.has(start)
+        ? start
+        : open[0];
   const there = useListProjectExtensions(
     props.project.id,
     { branch: branch ?? "" },
@@ -238,7 +280,11 @@ function AddForm(props: FormProps) {
     );
   }
   if (workspace === null || branch === undefined) {
-    return <p className="text-sm text-muted-foreground">{t("add.noRepository")}</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {workspace !== null && names.length > 0 ? t("add.allProtected") : t("add.noRepository")}
+      </p>
+    );
   }
   const field = (
     <Field>
@@ -250,6 +296,7 @@ function AddForm(props: FormProps) {
         project={props.project}
         defaultBranch={workspace.defaultBranch}
         disabled={props.busy}
+        isDisabled={(candidate) => locked.has(candidate)}
         aria-describedby={`${id}-branch-hint`}
         onValueChange={setChosen}
       />
@@ -270,20 +317,18 @@ function AddForm(props: FormProps) {
   // A lock file that cannot be read is no reason to refuse: the preview says what it finds.
   const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
   return (
-    <>
-      {notice}
-      {field}
-      <Choices
-        // What is installed, and so the starting choices, are those of the branch.
-        key={branch}
-        {...props}
-        branch={branch}
-        read={read.data}
-        installed={installed}
-        initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
-        initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
-      />
-    </>
+    <Choices
+      // What is installed, and so the starting choices, are those of the branch.
+      key={branch}
+      {...props}
+      notice={notice}
+      branchField={field}
+      branch={branch}
+      read={read.data}
+      installed={installed}
+      initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
+      initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
+    />
   );
 }
 
@@ -313,7 +358,13 @@ function Choices({
   installed,
   initialApps,
   initialSettings,
+  notice,
+  branchField,
 }: FormProps & {
+  /** Said not maintained: above every step. */
+  notice: ReactNode;
+  /** The branch, asked in the first step. */
+  branchField: ReactNode;
   branch: string;
   /** It is on the branch already: it can be removed, its routes changed. */
   installed: ProjectExtensionsExtensionsItem | undefined;
@@ -322,6 +373,8 @@ function Choices({
   initialSettings: Settings;
 }) {
   const { t, i18n } = useTranslation(["extensions", "common"]);
+  const scroller = useRef<HTMLDivElement>(null);
+  const overflowing = useOverflowing(scroller);
   const [apps, setApps] = useState<string[]>(initialApps);
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [renames, setRenames] = useState<Renames>({});
@@ -360,6 +413,35 @@ function Choices({
 
   const kinds = read.kinds;
   const shown = preview.data;
+  // A plan with problems lists no table, but the names stay on the screen to be corrected: the last
+  // list the plan gave is kept.
+  const [known, setKnown] = useState(shown?.renamable ?? []);
+  if (shown !== undefined && shown.renamable.length > 0 && shown.renamable !== known) {
+    setKnown(shown.renamable);
+  }
+  // A step is there only when it has something to ask: the settings, the tables, when the module has some to name
+  // (a first add; an update keeps the names its files have).
+  const steps = [
+    { id: "where", label: t("add.steps.where") },
+    ...(extension.planSettings.length > 0
+      ? [{ id: "settings", label: t("add.steps.settings") }]
+      : []),
+    ...(installed === undefined && known.length > 0
+      ? [{ id: "tables", label: t("add.steps.tables") }]
+      : []),
+    { id: "brings", label: t("add.steps.brings") },
+  ];
+  // A small extension with nothing else to ask is one window, with no steps: the branch, the
+  // applications and what it brings under them (mockup P4).
+  const single =
+    shown !== undefined && steps.length === 2 && brought(bringsOf(shown, t)) <= ALL_OPEN_UP_TO;
+  if (single) steps.splice(1, 1);
+
+  const [at, setAt] = useState(0);
+  const index = Math.min(at, steps.length - 1);
+  const here = steps[index]!.id;
+  const last = index === steps.length - 1;
+  const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined);
   const ready =
     // With no application, the preview shown is that of the last one picked.
     apps.length > 0 &&
@@ -371,130 +453,178 @@ function Choices({
     shown.set.every((step) => step.importFrom === null) &&
     !preview.isFetching;
 
+  const bringsPane =
+    shown === undefined ? null : (
+      <>
+        <DependencySet
+          preview={shown}
+          use={use}
+          onUse={setUse}
+          allowDeclared={allowDeclared}
+          onAllowDeclared={setAllowDeclared}
+          stay={stay}
+          onStay={setStay}
+        />
+        <Preview
+          extensionName={extension.name}
+          preview={shown}
+          branch={branch}
+          version={extension.version}
+        />
+      </>
+    );
+  const brings = single ? <Group title={t("add.steps.brings")}>{bringsPane}</Group> : bringsPane;
   return (
     <form
-      className="flex min-h-0 flex-col gap-4"
+      data-fit={single ? "" : undefined}
+      className="flex min-h-0 flex-1 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (!last) {
+          if (canContinue) setAt(index + 1);
+          return;
+        }
         if (ready) void onAdd(asked);
       }}
     >
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
-        <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
-          {read.applications.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
-          ) : (
-            <MultiCombobox
-              aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
-              placeholder={t("add.pickApps")}
-              disabled={busy}
-              options={read.applications.map((application) => {
-                const kind = kinds[application.id];
-                const fits = kind !== undefined && extension.targets.includes(kind);
-                return {
-                  value: application.slug,
-                  label: application.name,
-                  description: `apps/${application.slug}`,
-                  disabled: !fits,
-                  ...(fits ? {} : { hint: t("add.otherKind", { kind: kind ?? "?" }) }),
-                };
-              })}
-              value={apps}
-              onValueChange={setApps}
-            />
-          )}
-        </Group>
-
-        {extension.planSettings.length > 0 && (
-          <Group title={t("add.settings")}>
-            <ul className="flex flex-col gap-2">
-              {extension.planSettings.map((setting) => {
-                const label =
-                  setting.label === null
-                    ? setting.name
-                    : french
-                      ? setting.label.fr
-                      : setting.label.en;
-                const value = settings[setting.name];
-                const change = (next: boolean | string) =>
-                  setSettings((now) => ({ ...now, [setting.name]: next }));
-                return (
-                  <li key={setting.name}>
-                    {setting.options.length === 0 ? (
-                      <label className="flex items-center justify-between gap-3 text-sm">
-                        {label}
-                        <Switch
-                          checked={value === true}
-                          disabled={busy}
-                          onCheckedChange={(checked) => change(checked)}
-                        />
-                      </label>
-                    ) : (
-                      <label className="flex items-center justify-between gap-3 text-sm">
-                        {label}
-                        <Select
-                          value={String(value)}
-                          disabled={busy}
-                          onChange={(event) => change(event.target.value)}
-                        >
-                          {setting.options.map((option) => (
-                            <option key={option} value={option}>
-                              {option}
-                            </option>
-                          ))}
-                        </Select>
-                      </label>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Group>
+      {notice}
+      {!single && (
+        <div className="-mx-5 border-b px-5 pb-4">
+          <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
+        </div>
+      )}
+      <div
+        ref={scroller}
+        className={cn(
+          "-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1",
+          overflowing && "pr-3",
         )}
+        data-scroll=""
+      >
+        {here === "where" && (
+          <>
+            <CommunityNotice extension={extension} />
+            {branchField}
+            <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
+              {read.applications.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
+              ) : (
+                <MultiCombobox
+                  aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
+                  placeholder={t("add.pickApps")}
+                  disabled={busy}
+                  options={read.applications.map((application) => {
+                    const kind = kinds[application.id];
+                    const fits = kind !== undefined && extension.targets.includes(kind);
+                    return {
+                      value: application.slug,
+                      label: application.name,
+                      description: `apps/${application.slug}`,
+                      disabled: !fits,
+                      ...(fits ? {} : { hint: t("add.otherKind", { kind: kind ?? "?" }) }),
+                    };
+                  })}
+                  value={apps}
+                  onValueChange={setApps}
+                />
+              )}
+            </Group>
 
-        {/* The field of the applications asks for one itself while none is picked. */}
-        {apps.length > 0 && (
-          <Group title={t("add.preview")}>
-            {preview.isError && isBrokenExtension(preview.error) ? (
-              <BrokenExtension error={preview.error} />
-            ) : shown === undefined ? (
-              <p
-                className="text-sm text-muted-foreground"
-                role={preview.isError ? "alert" : undefined}
-              >
-                {preview.isError
-                  ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
-                  : t("add.previewing")}
-              </p>
-            ) : (
+            {/* What cannot be read of the plan is said where the applications are picked. */}
+            {apps.length > 0 && shown === undefined && (
               <>
-                <DependencySet
-                  preview={shown}
-                  use={use}
-                  onUse={setUse}
-                  allowDeclared={allowDeclared}
-                  onAllowDeclared={setAllowDeclared}
-                  stay={stay}
-                  onStay={setStay}
-                />
-                <Preview
-                  extensionName={extension.name}
-                  preview={shown}
-                  branch={branch}
-                  version={extension.version}
-                  renames={installed === undefined ? renames : undefined}
-                  onRename={setRenames}
-                />
+                {preview.isError && isBrokenExtension(preview.error) ? (
+                  <BrokenExtension error={preview.error} />
+                ) : (
+                  <p
+                    className="text-sm text-muted-foreground"
+                    role={preview.isError ? "alert" : undefined}
+                  >
+                    {preview.isError
+                      ? t("add.previewFailed", {
+                          reason: repositoryRefusal(preview.error as Error),
+                        })
+                      : t("add.previewing")}
+                  </p>
+                )}
               </>
             )}
-          </Group>
+          </>
         )}
+
+        {here === "settings" && (
+          <>
+            {extension.planSettings.length > 0 && (
+              <>
+                <ul className="flex flex-col gap-2">
+                  {extension.planSettings.map((setting) => {
+                    const label =
+                      setting.label === null
+                        ? setting.name
+                        : french
+                          ? setting.label.fr
+                          : setting.label.en;
+                    const value = settings[setting.name];
+                    const change = (next: boolean | string) =>
+                      setSettings((now) => ({ ...now, [setting.name]: next }));
+                    return (
+                      <li key={setting.name}>
+                        {setting.options.length === 0 ? (
+                          <label className="flex items-center justify-between gap-3 text-sm">
+                            {label}
+                            <Switch
+                              checked={value === true}
+                              disabled={busy}
+                              onCheckedChange={(checked) => change(checked)}
+                            />
+                          </label>
+                        ) : (
+                          <label className="flex items-center justify-between gap-3 text-sm">
+                            {label}
+                            <Select
+                              value={String(value)}
+                              disabled={busy}
+                              onChange={(event) => change(event.target.value)}
+                            >
+                              {setting.options.map((option) => (
+                                <option key={option} value={option}>
+                                  {option}
+                                </option>
+                              ))}
+                            </Select>
+                          </label>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+
+        {here === "tables" && (
+          <>
+            <TableNames tables={known} renames={renames} onRename={setRenames} />
+            {shown !== undefined && <Problems preview={shown} extensionName={extension.name} />}
+          </>
+        )}
+
+        {(here === "brings" || single) &&
+          (shown === undefined
+            ? here === "brings" && (
+                <p className="text-sm text-muted-foreground">{t("add.previewing")}</p>
+              )
+            : brings)}
       </div>
 
       {failure !== undefined && <FormError message={failure} />}
       {busy && <BusyBar />}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {installed && (
+        {last && shown !== undefined && (
+          <p className="mr-auto text-xs text-muted-foreground">{filesLine(shown.files, t)}</p>
+        )}
+        {installed && here === "where" && (
           <div className="mr-auto flex items-center gap-1">
             <RemoveButton
               label={t("remove.open", { project: project.name })}
@@ -515,9 +645,15 @@ function Choices({
             )}
           </div>
         )}
-        <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
-          {t("common:actions.cancel")}
-        </Dialog.Close>
+        {index === 0 ? (
+          <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
+            {t("common:actions.cancel")}
+          </Dialog.Close>
+        ) : (
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => setAt(index - 1)}>
+            {t("add.back")}
+          </Button>
+        )}
         {unmaintained && replacement !== null && (
           <Button
             render={
@@ -532,27 +668,153 @@ function Choices({
             {t("maintenance.see", { name: replacement.name })}
           </Button>
         )}
-        <Button
-          type="submit"
-          variant={unmaintained && replacement !== null ? "outline" : "default"}
-          disabled={!ready || busy}
-        >
-          {busy && <Spinner />}
-          {busy
-            ? t("add.adding")
-            : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
-              ? t(shown.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
-                  count: shown.set.filter((step) => step.action !== "keep").length,
-                })
-              : shown?.installed
-                ? t("add.confirmUpdate")
-                : unmaintained
-                  ? t("maintenance.addAnyway")
-                  : t("add.confirm")}
-        </Button>
+        {last ? (
+          <Button
+            type="submit"
+            variant={unmaintained && replacement !== null ? "outline" : "default"}
+            disabled={!ready || busy}
+          >
+            {busy && <Spinner />}
+            {busy
+              ? t("add.adding")
+              : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
+                ? t(shown.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
+                    count: shown.set.filter((step) => step.action !== "keep").length,
+                  })
+                : shown?.installed
+                  ? t("add.confirmUpdate")
+                  : unmaintained
+                    ? t("maintenance.addAnyway")
+                    : t("add.confirm")}
+          </Button>
+        ) : (
+          <Button type="submit" disabled={!canContinue || busy}>
+            {t("add.next")}
+          </Button>
+        )}
       </div>
     </form>
   );
+}
+
+/** What stops the plan, said where it can be corrected: under the tables as well as in the last step. */
+function Problems({
+  preview,
+  extensionName,
+}: {
+  preview: ExtensionPreview;
+  extensionName: string;
+}) {
+  const { say } = useServerMessages();
+  if (preview.problems.length === 0) return null;
+  return (
+    <ul role="alert" className="flex flex-col gap-1 text-sm text-destructive">
+      {preview.problems.map((problem) => (
+        <li key={problem}>{say(preview.said, problem, extensionName)}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** What the plan writes, by kind, for the last step: the kinds an extension can bring, as the plan reads them. */
+/** The count of files in the footer: only the kinds there are, each said in the singular or plural. */
+function filesLine(files: ExtensionPreview["files"], t: TFunction<"extensions">) {
+  const kinds = [
+    ["added", "filesAdded"],
+    ["changed", "filesChanged"],
+    ["removed", "filesRemoved"],
+  ] as const;
+  return kinds
+    .map(([change, key]) => [key, files.filter((file) => file.change === change).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => t(`add.${key}`, { count }))
+    .join(", ");
+}
+
+/** As the changes of the editor colour them: added green, changed amber, removed red. */
+const FILE_TONE = {
+  added: "text-status-completed",
+  changed: "text-status-waiting",
+  removed: "text-destructive",
+} as const;
+
+function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): BringsKind[] {
+  return [
+    {
+      id: "hooks",
+      label: t("add.brings.hooks"),
+      icon: Plug,
+      color: "amber",
+      items: preview.hooks.map(({ at, before, after }) => {
+        const texts = textsOf(at);
+        const details = [
+          ...(texts?.note ? [t(texts.note)] : []),
+          // Those that run before it: it comes after them.
+          ...(before.length > 0 ? [t("add.hookAfter", { names: before.join(", ") })] : []),
+          ...(after.length > 0 ? [t("add.hookBefore", { names: after.join(", ") })] : []),
+        ].join(", ");
+        return {
+          key: at,
+          name: texts ? t(texts.label) : at,
+          ...(details === "" ? {} : { note: details }),
+        };
+      }),
+    },
+    {
+      id: "tables",
+      label: t("add.brings.tables"),
+      icon: Table2,
+      color: "green",
+      items: preview.tables.map((name) => {
+        const columns = preview.renamable.find((table) => table.name === name)?.columns.length;
+        return {
+          key: name,
+          name,
+          code: true,
+          ...(columns === undefined ? {} : { note: t("add.columns", { count: columns }) }),
+        };
+      }),
+    },
+    {
+      id: "routes",
+      label: t("add.brings.routes"),
+      icon: ArrowLeftRight,
+      color: "blue",
+      items: preview.routes.map(({ method, path }) => ({
+        key: `${method} ${path}`,
+        name: path,
+        method,
+        code: true,
+      })),
+    },
+    {
+      id: "env",
+      label: t("add.brings.env"),
+      icon: KeyRound,
+      color: "slate",
+      items: preview.env.map(({ name }) => ({ key: name, name, code: true })),
+    },
+    {
+      id: "files",
+      folded: true,
+      label: t("add.brings.files"),
+      icon: FileText,
+      color: "slate",
+      items: preview.files.map((file) => ({
+        key: file.path,
+        name: `${t(`add.change.${file.change}`)} ${file.path}`,
+        code: true,
+        tone: FILE_TONE[file.change],
+      })),
+    },
+    {
+      id: "packages",
+      label: t("add.brings.packages"),
+      icon: Package,
+      color: "orange",
+      items: preview.dependencies.map((name) => ({ key: name, name, code: true })),
+    },
+  ];
 }
 
 /** What the plan would write: its problems first, which stop it, then its warnings and its parts. */
@@ -561,40 +823,17 @@ function Preview({
   preview,
   branch,
   version,
-  renames,
-  onRename,
 }: {
   extensionName: string;
   preview: ExtensionPreview;
   branch: string;
   version: string;
-  /** The names given to the tables, when they can be (a first add); none for an update. */
-  renames: Renames | undefined;
-  onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
   const { say } = useServerMessages();
-  // A plan with problems lists no table, but the names stay on the screen to be corrected: the
-  // last list the plan gave is kept, with the problems below it.
-  const [known, setKnown] = useState(preview.renamable);
-  if (preview.renamable.length > 0 && preview.renamable !== known) setKnown(preview.renamable);
-  const names = { ...preview, renamable: known };
   if (preview.problems.length > 0) {
-    return (
-      <div className="flex flex-col gap-2 text-sm">
-        {renames !== undefined && names.renamable.length > 0 && (
-          <TableNames preview={names} renames={renames} onRename={onRename} />
-        )}
-        <ul role="alert" className="flex flex-col gap-1 text-destructive">
-          {preview.problems.map((problem) => (
-            <li key={problem}>{say(preview.said, problem, extensionName)}</li>
-          ))}
-        </ul>
-      </div>
-    );
+    return <Problems preview={preview} extensionName={extensionName} />;
   }
-  const counted = (change: "added" | "changed" | "removed") =>
-    preview.files.filter((file) => file.change === change).length;
   return (
     <div className="flex flex-col gap-2 text-sm">
       {preview.installed !== null && (
@@ -619,40 +858,7 @@ function Preview({
           </ul>
         </div>
       )}
-      <p>
-        {t("add.files", {
-          added: counted("added"),
-          changed: counted("changed"),
-          removed: counted("removed"),
-          branch,
-        })}
-      </p>
-      <Listed
-        title={t("add.hooks")}
-        words
-        items={preview.hooks.map(({ at, before, after }) => {
-          const texts = textsOf(at);
-          const hook = texts ? t(texts.label) : at;
-          const details = [
-            ...(texts?.note ? [t(texts.note)] : []),
-            // Those that run before it: it comes after them.
-            ...(before.length > 0 ? [t("add.hookAfter", { names: before.join(", ") })] : []),
-            ...(after.length > 0 ? [t("add.hookBefore", { names: after.join(", ") })] : []),
-          ].join(", ");
-          return details === "" ? hook : t("add.hookDetails", { hook, details });
-        })}
-      />
-      {renames !== undefined && preview.renamable.length > 0 ? (
-        <TableNames preview={preview} renames={renames} onRename={onRename} />
-      ) : (
-        <Listed title={t("add.tables")} items={preview.tables} />
-      )}
-      <Listed
-        title={t("add.routes")}
-        items={preview.routes.map((route) => `${route.method} ${route.path}`)}
-      />
-      <Listed title={t("add.env")} items={preview.env.map((variable) => variable.name)} />
-      <Listed title={t("add.dependencies")} items={preview.dependencies} />
+      <BringsList kinds={bringsOf(preview, t)} />
       {preview.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {preview.warnings.map((warning) => (
@@ -660,16 +866,6 @@ function Preview({
           ))}
         </ul>
       )}
-      <details className="text-xs">
-        <summary className={cn(textLink, "cursor-pointer")}>{t("add.allFiles")}</summary>
-        <ul className="mt-1 flex flex-col gap-0.5 font-mono">
-          {preview.files.map((file) => (
-            <li key={file.path}>
-              {t(`add.change.${file.change}`)} {file.path}
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }
@@ -679,94 +875,124 @@ function Preview({
  * names are written into the files before they are added. The code of the module keeps its own names.
  */
 function TableNames({
-  preview,
+  tables,
   renames,
   onRename,
 }: {
-  preview: ExtensionPreview;
+  tables: ExtensionPreview["renamable"];
   renames: Renames;
   onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
-  const id = useId();
   const change = (original: string, patch: Renames[string]) =>
     onRename({ ...renames, [original]: { ...renames[original], ...patch } });
+  const form = (table: ExtensionPreview["renamable"][number]) => (
+    <TableForm
+      table={table}
+      rename={renames[table.original]}
+      onChange={(patch) => change(table.original, patch)}
+    />
+  );
+  // One table is its form; several are folded, the first open, so that a long list stays short.
   return (
-    <div className="flex flex-col gap-2">
-      <span className="text-muted-foreground">{t("add.tables")}</span>
+    <div className="flex flex-col gap-3">
+      {tables.length === 1 ? (
+        form(tables[0]!)
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {tables.map((table, index) => (
+            <li key={table.original}>
+              <details className="group rounded-lg border" open={index === 0}>
+                <Summary className="items-center px-3 py-2 text-sm">
+                  <Table2 aria-hidden className={cn("size-4 shrink-0", PLACE_COLOR.green.text)} />
+                  <span className="font-mono text-xs font-medium">{table.name}</span>
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                    {t("add.columns", { count: table.columns.length })}
+                  </span>
+                </Summary>
+                <div className="border-t p-3">{form(table)}</div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-xs text-muted-foreground">{t("add.tablesHint")}</p>
-      <ul className="flex flex-col gap-2">
-        {preview.renamable.map((table) => (
-          <li key={table.original} className="flex flex-col gap-1.5 rounded-lg border p-2.5">
-            <label htmlFor={`${id}-${table.original}`} className="text-xs text-muted-foreground">
-              {t("add.tableName")}
-            </label>
-            <Input
-              id={`${id}-${table.original}`}
-              value={renames[table.original]?.name ?? table.name}
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono"
-              onChange={(event) => change(table.original, { name: event.target.value })}
-            />
-            <details className="text-xs">
-              <summary className={cn(textLink, "cursor-pointer")}>
-                {t("add.columns", { count: table.columns.length })}
-              </summary>
-              <ul className="mt-1.5 flex flex-col gap-1.5">
-                {table.columns.map((column) => (
-                  <li key={column.key} className="flex items-center gap-2">
-                    <CutText
-                      as="label"
-                      htmlFor={`${id}-${table.original}-${column.key}`}
-                      className="w-32 shrink-0 truncate font-mono text-muted-foreground"
-                      title={column.key}
-                    >
-                      {column.key}
-                    </CutText>
-                    <Input
-                      id={`${id}-${table.original}-${column.key}`}
-                      value={renames[table.original]?.columns?.[column.key] ?? column.name}
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="h-7 font-mono"
-                      onChange={(event) =>
-                        change(table.original, {
-                          columns: {
-                            ...renames[table.original]?.columns,
-                            [column.key]: event.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
 
-function Listed({
-  title,
-  items,
-  words = false,
+/** The name of a table and, column by column, the name each has in the database. */
+function TableForm({
+  table,
+  rename,
+  onChange,
 }: {
-  title: string;
-  items: string[];
-  /** Read as a sentence, not as code. */
-  words?: boolean;
+  table: ExtensionPreview["renamable"][number];
+  rename: Renames[string] | undefined;
+  onChange: (patch: Renames[string]) => void;
 }) {
-  if (items.length === 0) return null;
+  const { t } = useTranslation("extensions");
+  const id = useId();
   return (
-    <p>
-      <span className="text-muted-foreground">{title} </span>
-      <span className={words ? undefined : "font-mono text-xs"}>{items.join(", ")}</span>
-    </p>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+          {t("add.tableName")}
+        </label>
+        <Input
+          id={`${id}-name`}
+          value={rename?.name ?? table.name}
+          autoComplete="off"
+          spellCheck={false}
+          className="font-mono"
+          onChange={(event) => onChange({ name: event.target.value })}
+        />
+      </div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th className="pb-1.5 font-normal">{t("add.columnKey")}</th>
+            <th className="pb-1.5 font-normal">{t("add.columnType")}</th>
+            <th className="pb-1.5 font-normal">{t("add.columnName")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {table.columns.map((column) => (
+            <tr key={column.key} className="border-t">
+              <td className="w-2/5 py-1.5 pr-2 font-mono text-xs">
+                <CutText as="span" className="block truncate" title={column.key}>
+                  {column.key}
+                </CutText>
+              </td>
+              <td className="w-1/5 py-1.5 pr-2 font-mono text-xs text-status-completed">
+                {typeWords(column.type)}
+              </td>
+              <td className="py-1.5">
+                <Input
+                  aria-label={column.key}
+                  value={rename?.columns?.[column.key] ?? column.name}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-7 font-mono"
+                  onChange={(event) =>
+                    onChange({
+                      columns: { ...rename?.columns, [column.key]: event.target.value },
+                    })
+                  }
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
+}
+
+/** The type of a column in words: the function of Drizzle that types it, as « Nouvelle table » says it. */
+function typeWords(type: string) {
+  const named = TYPE_NAMES[type];
+  return named === undefined ? type : wordsOf(named);
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

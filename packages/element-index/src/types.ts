@@ -614,6 +614,21 @@ export interface BlockCall {
   node?: NodeCall;
 }
 
+/** A call of a route's transaction to a method of an injected class, whose file says what it does. */
+export interface ServiceCall {
+  at: Location;
+  /** The route that makes it, as the sentences name it. */
+  step: string;
+  reference: Reference;
+  method: string;
+}
+
+/** The methods of a class that call a service over HTTP in their own code, by the place of the class. */
+export interface HttpMethods {
+  place: string;
+  methods: string[];
+}
+
 export interface StepParameter {
   name: string;
   type?: string;
@@ -724,6 +739,26 @@ export interface IndexedEvent {
   fields: string[];
   /** Its schema read field by field; none when it is not written as a `z.object({ … })`. */
   schema?: SchemaShape;
+  /**
+   * The package of the extension it comes from (ADR 0097): `acme--stripe`. It is then the default
+   * export of its file, and the code of an application names it by the constant it has there.
+   */
+  extension?: string;
+  /** The text its extension shows it by; the same in both languages when it gives one. */
+  label?: { en: string; fr: string };
+  /** The constant of each application for it, in its `src/extensions.ts`. */
+  constants?: { app: string; name: string }[];
+  /** Dropped by its extension, and still declared for the code that names it: nothing sends it. */
+  kept?: true;
+}
+
+/** The constant an application has for the event of an extension, as its `src/extensions.ts` says. */
+export interface EventConstant {
+  app: string;
+  /** `stripePaymentReceivedEvent`. */
+  constant: string;
+  /** `acme--stripe.payment-received`. */
+  event: string;
 }
 
 /** A column a read computes: its name, what it says over the columns, and its code. */
@@ -921,8 +956,14 @@ export interface IndexedFile {
   routes?: IndexedRoute[];
   /** A controller of the file writes a path as code: not all its routes are in `routes`. */
   unreadRoute?: boolean;
+  /** A controller's calls, in a transaction of a route, to methods of the classes it injects. */
+  serviceCalls?: ServiceCall[];
+  /** A service file's methods that call over HTTP themselves; none in another file. */
+  httpMethods?: HttpMethods[];
   /** What the `src/extensions.ts` of an application exports for the nodes; none in another file. */
   nodeFunctions?: NodeFunction[];
+  /** The constants it exports for the events of the extensions; none in another file. */
+  eventConstants?: EventConstant[];
   modules: IndexedModule[];
   /** The names this file imports, and where from. */
   imports: Record<string, string>;

@@ -15,6 +15,9 @@
  *                                    its sequence goes up by one
  *       --add <key>@<version>=<folder>   sign the screens of this extension (the folder is its
  *                                    package folder, `packages/<key>`), replacing that version
+ *       --repository <key>=<owner/repository>:<number>   note the repository of this extension and
+ *                                    the number GitHub gives it (`gh api repos/<owner>/<repository>
+ *                                    --jq .id`); the tool compares both
  *       --revoke <key|key@version>   stop an extension, or one version of it, being official
  *       --days <n>                   how long the registry is valid (default 90)
  *       --sequence <n>               set the sequence by hand (default: previous + 1, else 1)
@@ -110,7 +113,11 @@ interface Registry {
   validUntil: string;
   extensions: Record<
     string,
-    { versions: Record<string, { archive: string; screens: Record<string, string> }> }
+    {
+      versions: Record<string, { archive: string; screens: Record<string, string> }>;
+      repository?: string;
+      repositoryId?: number;
+    }
   >;
   revoked: string[];
 }
@@ -119,6 +126,8 @@ export async function signRegistry(input: {
   keyFile: string;
   previous?: { payload: string } | undefined;
   add: string[];
+  /** `<key>=<owner/repository>:<number>`, for the extensions that are listed. */
+  repository?: string[] | undefined;
   revoke: string[];
   days: number;
   sequence?: number | undefined;
@@ -155,6 +164,17 @@ export async function signRegistry(input: {
       screens,
     };
   }
+  for (const spec of input.repository ?? []) {
+    const found = /^([^=\s]+)=([\w.-]+\/[\w.-]+):(\d+)$/.exec(spec);
+    if (!found)
+      throw new Error(`--repository wants <key>=<owner/repository>:<number>, not "${spec}"`);
+    const [, key, repository, id] = found as unknown as [string, string, string, string];
+    const listed = registry.extensions[key];
+    if (!listed)
+      throw new Error(`--repository ${key}: no such extension in the registry (add it first)`);
+    listed.repository = repository;
+    listed.repositoryId = Number(id);
+  }
   for (const one of input.revoke) if (!registry.revoked.includes(one)) registry.revoked.push(one);
   const payload = JSON.stringify(registry, null, 2);
   const signature = base64(
@@ -172,6 +192,7 @@ async function main() {
       key: { type: "string" },
       previous: { type: "string" },
       add: { type: "string", multiple: true },
+      repository: { type: "string", multiple: true },
       revoke: { type: "string", multiple: true },
       days: { type: "string" },
       sequence: { type: "string" },
@@ -200,6 +221,7 @@ async function main() {
         ? (JSON.parse(readFileSync(values.previous, "utf8")) as { payload: string })
         : undefined,
       add: values.add ?? [],
+      repository: values.repository ?? [],
       revoke: values.revoke ?? [],
       days: values.days ? Number(values.days) : 90,
       sequence: values.sequence ? Number(values.sequence) : undefined,

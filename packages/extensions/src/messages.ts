@@ -32,6 +32,10 @@ const TEMPLATES = {
   scopeUnmarked: "{{path}} cannot be read: Scope is installed without its mark (scoped)",
   removedWithChanges: "{{path}} is removed with your changes: the new version no longer has it",
   catalogKept: "{{package}}: the project's {{kept}} is kept, the extension asks {{asked}}",
+  otherMajor:
+    "{{package}}: the project uses {{kept}} and {{extension}} needs {{asked}}, another major version: change the project's version first",
+  settingElsewhere:
+    "The setting {{setting}} goes from {{before}} to {{after}} in {{apps}} too: an extension has the same settings in the whole project",
   noManifest: "apps/{{folder}} has no package.json",
   tableTaken: "The table {{table}} is the table of {{other}} already",
   tableTwice: "Two tables of the module are named {{table}}",
@@ -53,6 +57,16 @@ const TEMPLATES = {
   sameRoute: "{{key}} and {{other}} would both answer {{route}}",
   noRoute: "{{key}} has no route {{route}}",
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
+  noEngine:
+    "apps/{{folder}} has no workflow engine, which carries the events of {{id}}: add the workflows to it, or update the code of the tool, first",
+  eventField:
+    "{{name}} {{version}} changes {{field}} in the event {{event}}, which a workflow under way may still read as it was: it cannot replace the version of the project",
+  eventContent:
+    "{{name}} {{version}} changes what the event {{event}} carries, which a workflow under way may still read as it was: it cannot replace the version of the project",
+  eventKept:
+    "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}: it stays declared, and starts nothing any more",
+  eventMaybeKept:
+    "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use: it stays declared, and starts nothing any more",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",
@@ -90,6 +104,7 @@ const TEMPLATES = {
     "some calls of runExtensionNode may keep that form: the search of the project was cut short",
   stepStillCalls: "{{path}}, step {{step}}, still calls {{call}}: it fails without the extension",
   stillCalls: "{{path}} still calls {{call}}: it fails without the extension",
+  stillUses: "{{path}} still uses the event {{event}}: it fails without the extension",
   callsCut: "some calls may not be listed: the search of the project was cut short",
 };
 
