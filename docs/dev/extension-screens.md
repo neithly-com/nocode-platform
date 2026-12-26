@@ -227,8 +227,19 @@ registry, a copy of that version or a matching file, it answers 404 and writes n
 - A `select` field may read its options from the project: `from: { "tool": "tables" }`, or
   `from: { "tool": "columns", "table": "<path of the field that holds the table>" }`. A saved name
   that the database no longer has stays in the list, so that nothing is dropped unsaid.
-- A column made by `each` may carry `badges` (shown where the element holds `true` at `when`), and
-  `startsGroup` draws a line before it, where roles end and profiles begin.
+- A column made by `each` says its `badge` (a path of the element) or, when that gives none, the
+  `badge` of the column, the same for every element (« profile »). Its `badges` entries are shown
+  where the element holds `true` at `when`, or where its key is the value at `keyAt` in the root of
+  the same document (the default role); one of the two, never both.
+- `rows: { document, path, key, title, subtitle }` draws under each title one muted line: the
+  non-empty texts at the paths of `subtitle` joined by `·`. An entry may carry a `text` with
+  `{value}` to say a word before its value (`table {value}`).
+- A table lists, under its own `legend`, the corner marks that other extensions give to its icons
+  through a `choice-group`, once each, with the label of the option that carries them.
+- A `choice` option with `state: "denied"` draws its icon in a muted red, and its tooltip and its
+  name for a screen reader say « refused »: the colour is never the only sign.
+- A column made by `each` may carry `startsGroup`, which draws a line before it, where roles end and
+  profiles begin, and
   `bypass: { when, text, with? }` replaces its cells with a sentence where the element holds `true` at
   `when` (a role that passes every rule); `with` names a field of the root of the same document that
   must hold `true` too (`adminBypass`), so that switching the option off draws the cells again.
