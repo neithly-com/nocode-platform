@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { gzipSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
@@ -78,6 +79,38 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     expect([...(await client.maintainerAddresses("necord"))]).toEqual([["a", "a@example.com"]]);
     await client.maintainerAddresses("necord");
     expect(asked).toHaveLength(1);
+  });
+
+  it("reads the readme from the archive of the version when the document has none, only from its own host (#1897)", async () => {
+    const withoutReadme = {
+      ...PACKUMENT,
+      readme: "",
+      versions: {
+        ...PACKUMENT.versions,
+        "7.1.2": {
+          ...PACKUMENT.versions["7.1.2"],
+          dist: { tarball: "https://registry.test/necord/-/necord-7.1.2.tgz" },
+        },
+      },
+    };
+    const header = Buffer.alloc(512);
+    header.write("package/README.md");
+    header.write("00000000005\0", 124, "ascii");
+    header.write("0", 156, "ascii");
+    const archive = gzipSync(
+      Buffer.concat([header, Buffer.from("# Hey"), Buffer.alloc(507), Buffer.alloc(1024)]),
+    );
+    const { client, asked } = registry((url) =>
+      url.endsWith(".tgz") ? new Response(archive) : json(withoutReadme),
+    );
+    expect((await client.manifest("necord")).readme).toBe("# Hey");
+    expect(asked).toContain("https://registry.test/necord/-/necord-7.1.2.tgz");
+    // An archive on another host is not asked: no readme.
+    const elsewhere = structuredClone(withoutReadme);
+    elsewhere.versions["7.1.2"].dist.tarball = "https://elsewhere.test/necord.tgz";
+    const other = registry(() => json(elsewhere));
+    expect((await other.client.manifest("necord")).readme).toBeNull();
+    expect(other.asked).toEqual(["https://registry.test/necord"]);
   });
 
   it("encodes a scoped name and resolves an exact version", async () => {

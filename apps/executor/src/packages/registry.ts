@@ -1,6 +1,7 @@
 import { InvalidRequest } from "#src/names";
 import { packageName, packageVersion } from "#src/packages/package-rules";
 import { PackumentScanner } from "#src/packages/packument-scan";
+import { readmeOfTarball } from "#src/packages/tarball-readme";
 import { NotFound } from "#src/repository";
 
 /** What the executor asks of npm (ADR 0089): the search, and what a package says of itself. */
@@ -363,6 +364,43 @@ export class Registry {
 
   private readonly addresses = new Map<string, { at: number; byName: Map<string, string> }>();
 
+  /**
+   * The readme of a version: the document's own, else the one of the version, else the one in its
+   * archive (#1897; the registry gives none for `next`, `vite` or `prisma`). A blank one, or the
+   * placeholder npm writes for a package without one, is none. Never an error: no readme is a
+   * package that says it has none.
+   */
+  private async readmeOf(name: string, version: string, found: Version, own: unknown) {
+    for (const candidate of [own, found.readme]) {
+      if (typeof candidate === "string" && usableReadme(candidate)) {
+        return candidate.slice(0, 200_000);
+      }
+    }
+    const key = `${packageName(name)}@${version}`;
+    const kept = this.readmes.get(key);
+    if (kept && Date.now() - kept.at < 3_600_000) return kept.text;
+    const text = await this.archiveReadme(found.dist?.tarball);
+    if (this.readmes.size >= 50) this.readmes.delete(this.readmes.keys().next().value as string);
+    this.readmes.set(key, { at: Date.now(), text });
+    return text;
+  }
+
+  private readonly readmes = new Map<string, { at: number; text: string | null }>();
+
+  /** Only an archive of the registry's own host is asked, and a failure is no readme. */
+  private async archiveReadme(tarball: unknown) {
+    if (typeof tarball !== "string" || !URL.canParse(tarball)) return null;
+    if (new URL(tarball).origin !== new URL(this.base).origin) return null;
+    try {
+      const response = await this.fetched(tarball, { headers: { accept: "*/*" } }, 20_000);
+      if (!response.ok || !response.body) return null;
+      const text = await readmeOfTarball(response.body);
+      return text !== null && usableReadme(text) ? text.slice(0, 200_000) : null;
+    } catch {
+      return null;
+    }
+  }
+
   async manifest(name: string, version?: string): Promise<PackageManifest> {
     const wanted = packageVersion(version);
     const clean = packageName(name);
@@ -405,13 +443,18 @@ export class Registry {
       repository: urlOf(found.repository ?? document.repository),
       homepage: typeof found.homepage === "string" ? found.homepage : null,
       maintainers: maintainersOf(document.maintainers).map(({ name }) => ({ name })),
-      readme: typeof document.readme === "string" ? document.readme.slice(0, 200_000) : null,
+      readme: await this.readmeOf(name, resolved, found, document.readme),
       versions: scanned.versionNames
         .toReversed()
         .slice(0, 50)
         .map((key) => ({ version: key, publishedAt: times[key] ?? null })),
     };
   }
+}
+
+/** A readme with something in it: not blank, not what npm writes for a package that has none. */
+function usableReadme(text: string) {
+  return text.trim() !== "" && !/^ERROR: No README data found/i.test(text.trim());
 }
 
 /** The collaborators of a document, those that have a name; the registry says `{ name, email }`. */
@@ -459,6 +502,8 @@ type Version = {
   peerDependenciesMeta?: Record<string, { optional?: boolean } | undefined>;
   repository?: unknown;
   homepage?: unknown;
+  readme?: unknown;
+  dist?: { tarball?: unknown };
 };
 
 /** The old forms of a licence field: a string, or `{ type }`. */
