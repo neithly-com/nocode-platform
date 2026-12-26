@@ -112,13 +112,16 @@ export async function initExtension(folder: string, id: string, model: Model) {
   if (existing.length > 0) throw new ExtensionError(`${folder} is not empty`);
   const name = id.split("/")[1]!;
   const title = name.replaceAll("-", " ").replace(/^./, (first) => first.toUpperCase());
+  const names: Record<string, string> = {
+    "ada/my-extension": id,
+    "my-extension": name,
+    "My extension": title,
+    my_extension: name.replaceAll("-", "_"),
+    MY_EXTENSION: name.replaceAll("-", "_").toUpperCase(),
+  };
+  // All in one pass: the name of the author may itself hold `my-extension`.
   const named = (text: string) =>
-    text
-      .replaceAll("ada/my-extension", id)
-      .replaceAll("my-extension", name)
-      .replaceAll("My extension", title)
-      .replaceAll("my_extension", name.replaceAll("-", "_"))
-      .replaceAll("MY_EXTENSION", name.replaceAll("-", "_").toUpperCase());
+    text.replace(new RegExp(Object.keys(names).join("|"), "g"), (found) => names[found]!);
   const write = async (path: string, text: string) => {
     await mkdir(join(folder, path, ".."), { recursive: true });
     await writeFile(join(folder, path), text);

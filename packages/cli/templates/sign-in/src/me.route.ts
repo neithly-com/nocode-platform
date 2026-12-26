@@ -14,7 +14,9 @@ export default route.get(
     errors: [404],
   },
   async ({ db, user }) => {
-    const [account] = await db.select().from(users).where(eq(users.id, user.id));
+    // Another way to sign in may name a person by something else than a UUID, which Postgres refuses.
+    const { data: id } = z.uuid().safeParse(user.id);
+    const [account] = id ? await db.select().from(users).where(eq(users.id, id)) : [];
     if (!account) throw error(404, "This account no longer exists");
     return account;
   },

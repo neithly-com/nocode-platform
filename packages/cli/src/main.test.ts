@@ -466,6 +466,19 @@ describe("neithly-studio extension", () => {
     },
   );
 
+  it("names a module whose name holds that of the model", async () => {
+    const folder = join(root, "pro");
+    const args = ["extension", "init", folder, "--id", "bob/my-extension-pro"];
+    expect(await run([...args, "--model", "sign-in"], {}, output())).toBe(0);
+    const { id, permissions } = JSON.parse(await readFile(join(folder, "extension.json"), "utf8"));
+    expect(id).toBe("bob/my-extension-pro");
+    expect(permissions.env).toContain("MY_EXTENSION_PRO_SECRET");
+    expect(await readFile(join(folder, "extension.ts"), "utf8")).toContain(`"${id}"`);
+    expect(await readFile(join(folder, "src/token.provider.ts"), "utf8")).toContain(
+      `"MY_EXTENSION_PRO_SECRET"`,
+    );
+  });
+
   it("names the models it has when asked for another", async () => {
     const io = output();
     const args = ["extension", "init", join(root, "y"), "--id", "bob/y", "--model", "toString"];

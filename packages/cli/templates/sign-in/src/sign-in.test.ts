@@ -10,7 +10,7 @@ import provider from "./token.provider";
 const secret = "s".repeat(32);
 const settings = { registration: true, tokenTtl: 60, secret };
 const account = {
-  id: "1",
+  id: "5f0c1c0e-6f0e-4c57-9d5b-0d2f6f3f5a11",
   email: "ada@example.com",
   passwordHash: await hashPassword("correct horse battery"),
 };
@@ -25,7 +25,7 @@ it("gives a token for the right password, which says who calls", async () => {
   expect(status).toBe(200);
   const { token } = body as { token: string };
   const env = { MY_EXTENSION_SECRET: secret };
-  expect(await authenticate(provider, headers(token), { env })).toEqual({ id: "1" });
+  expect(await authenticate(provider, headers(token), { env })).toEqual({ id: account.id });
 });
 
 it("refuses a wrong password", async () => {
@@ -43,6 +43,11 @@ it("recognises nobody by a token that ended, was changed or signed with another 
 });
 
 it("never sends the hash of the password", async () => {
-  const answer = await callRoute(me, {}, { user: { id: "1" }, services: { db } });
-  expect(answer.body).toEqual({ id: "1", email: "ada@example.com" });
+  const answer = await callRoute(me, {}, { user: { id: account.id }, services: { db } });
+  expect(answer.body).toEqual({ id: account.id, email: account.email });
+});
+
+it("finds no account for a person another way of signing in names without a UUID", async () => {
+  const answer = await callRoute(me, {}, { user: { id: "ada" }, services: { db } });
+  expect(answer.status).toBe(404);
 });
