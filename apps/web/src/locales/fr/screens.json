@@ -137,8 +137,10 @@
       "code": "Code"
     },
     "kindFiles_one": "{{kind}} · {{count}} fichier",
+    "kindFiles_many": "{{kind}} · {{count}} fichiers",
     "kindFiles_other": "{{kind}} · {{count}} fichiers",
     "others_one": "et {{count}} autre",
+    "others_many": "et {{count}} autres",
     "others_other": "et {{count}} autres",
     "hint": "Survolez une icône pour lister les fichiers, les premiers seulement."
   }
