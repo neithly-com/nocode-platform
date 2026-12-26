@@ -86,17 +86,46 @@ export function statusToWrite(
 
 type PullRequest = { number: number; head: { sha: string }; base: { ref: string } };
 
+/**
+ * How long to wait before asking again, when GitHub refuses a request for want of quota; none when
+ * the refusal is of another kind, or when the quota comes back later than `limit`: the job then
+ * ends in error, with the time to run it again, rather than hold a runner for most of an hour.
+ * The token of a workflow has 1 000 requests an hour for the whole repository, all runs together.
+ */
+export function waitForQuota(
+  response: { status: number; headers: { get(name: string): string | null } },
+  text: string,
+  now: number,
+  limit = 3 * 60_000,
+) {
+  if (response.status !== 403 && response.status !== 429) return undefined;
+  const asked = Number(response.headers.get("retry-after"));
+  const reset = Number(response.headers.get("x-ratelimit-reset"));
+  const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+  if (!/rate limit/i.test(text) && !exhausted && !asked) return undefined;
+  const wait = asked > 0 ? asked * 1000 : reset > 0 ? reset * 1000 - now + 1000 : 60_000;
+  return wait <= limit ? Math.max(wait, 1000) : undefined;
+}
+
 async function github<T>(path: string, init: RequestInit = {}) {
-  const response = await fetch(`https://api.github.com/${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
-      accept: "application/vnd.github+json",
-      "content-type": "application/json",
-    },
-  });
-  if (!response.ok) throw new Error(`GitHub ${path}: ${response.status} ${await response.text()}`);
-  return (await response.json()) as T;
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`https://api.github.com/${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+      },
+    });
+    if (response.ok) return (await response.json()) as T;
+    const text = await response.text();
+    const wait = waitForQuota(response, text, Date.now());
+    if (wait === undefined || attempt >= 3) {
+      throw new Error(`GitHub ${path}: ${response.status} ${text}`);
+    }
+    console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
 }
 
 async function all<T>(path: string) {
@@ -179,9 +208,15 @@ async function main() {
     );
     for (const { object } of branches) await report(repository, pull, object.sha);
   } else {
-    // A push to dev: every open pull request, which makes up for a missed event.
+    // A push to dev: the open pull requests that have no status, which makes up for a missed event.
+    // One read of the status each: a dev that takes ten merges an hour read every review of every
+    // pull request ten times over, and used up the quota of the token for all the other runs.
     for (const pull of await all<PullRequest>(`repos/${repository}/pulls?state=open&base=dev`)) {
       try {
+        const { statuses } = await github<{ statuses: { context: string }[] }>(
+          `repos/${repository}/commits/${pull.head.sha}/status?per_page=100`,
+        );
+        if (statuses.some((status) => status.context === CONTEXT)) continue;
         await report(repository, pull);
       } catch (error) {
         // The others are still read; the run ends in error.

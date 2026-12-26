@@ -5,7 +5,15 @@
  * on the last commit of each open pull request to `dev` as a review of the App: an approval, or a
  * request for changes. It never decides anything itself.
  */
-import { type Review, verdictOf, verdictOn, type Verdict } from "#scripts/review-gate";
+import { readFileSync } from "node:fs";
+
+import {
+  type Review,
+  verdictOf,
+  verdictOn,
+  type Verdict,
+  waitForQuota,
+} from "#scripts/review-gate";
 
 /** The App that signs. Its reviews are read back, so that a verdict is signed once. */
 export const SIGNER = "eunbi-the-ferret[bot]";
@@ -48,16 +56,25 @@ type PullRequest = {
 type FullReview = Review & { html_url: string };
 
 async function github<T>(token: string, path: string, init: RequestInit = {}) {
-  const response = await fetch(`https://api.github.com/${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept: "application/vnd.github+json",
-      "content-type": "application/json",
-    },
-  });
-  if (!response.ok) throw new Error(`GitHub ${path}: ${response.status} ${await response.text()}`);
-  return (await response.json()) as T;
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`https://api.github.com/${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+      },
+    });
+    if (response.ok) return (await response.json()) as T;
+    const text = await response.text();
+    // The quota of the token of a workflow is shared by every run of the repository.
+    const wait = waitForQuota(response, text, Date.now());
+    if (wait === undefined || attempt >= 3) {
+      throw new Error(`GitHub ${path}: ${response.status} ${text}`);
+    }
+    console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
 }
 
 async function all<T>(token: string, path: string) {
@@ -115,16 +132,38 @@ async function sign(read: string, write: string, repository: string, pull: PullR
   console.log(`#${pull.number} ${commit}: ${event}`);
 }
 
+/**
+ * The pull requests to look at for the run of `Review` that woke this one: none for a run of the
+ * queue (it signs nothing: a review has its own run), the one of a review for that review, and all
+ * for a push to `dev`, which makes up for a missed event. Reading every open pull request after each
+ * run of `Review` made hundreds of requests a run, and used up the quota of the token.
+ */
+export function scopeOf(run: { event: string; pull_requests?: { number: number }[] } | undefined) {
+  if (run?.event === "merge_group") return [];
+  if (run?.event === "pull_request_review" && run.pull_requests?.length) {
+    return run.pull_requests.map((pull) => pull.number);
+  }
+  return "all" as const;
+}
+
 async function main() {
   const repository = process.env.GITHUB_REPOSITORY!;
   // The token of the workflow reads; only the App's posts, and only reviews.
   const read = process.env.GITHUB_TOKEN!;
   const write = process.env.SIGNER_TOKEN!;
-  // Every open pull request, whatever run woke this one: a missed event is made up.
-  for (const pull of await all<PullRequest>(
-    read,
-    `repos/${repository}/pulls?state=open&base=dev`,
-  )) {
+  const { workflow_run: run } = JSON.parse(
+    readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"),
+  ) as {
+    workflow_run?: { event: string; pull_requests?: { number: number }[] };
+  };
+  const scope = scopeOf(run);
+  const pulls =
+    scope === "all"
+      ? await all<PullRequest>(read, `repos/${repository}/pulls?state=open&base=dev`)
+      : await Promise.all(
+          scope.map((number) => github<PullRequest>(read, `repos/${repository}/pulls/${number}`)),
+        );
+  for (const pull of pulls) {
     try {
       await sign(read, write, repository, pull);
     } catch (error) {
