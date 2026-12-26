@@ -438,7 +438,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
     const read = [...files]
       .filter(([path, text]) => isIndexSource(path) && typeof text === "string")
       .map(([path, text]) => ({ path, text: text as string }));
-    const { elements, problems } = indexProject(read);
+    const { elements, problems, permissionUses } = indexProject(read);
     return {
       branch,
       head: this.workspace(projectId).branches.get(branch)!,
@@ -453,6 +453,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
           oldVersionUses(elements).map(({ at: _at, ...use }) => [JSON.stringify(use), use]),
         ).values(),
       ],
+      permissionUses,
       truncated: false,
     };
   }

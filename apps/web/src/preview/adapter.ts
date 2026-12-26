@@ -129,6 +129,7 @@ export function routesOf(
         elements: SAMPLE_TABLES,
         problems: [],
         oldVersionColumns: [],
+        permissionUses: [],
         truncated: false,
       }),
     },

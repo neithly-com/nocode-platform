@@ -5,6 +5,7 @@ import { takesCaller } from "./caller-type";
 import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
+import { readPermissionUses, type PermissionUseKind } from "./permission-uses";
 import { CONTROLLER_FILE, hasUnreadRoute, readRouteFlows, readRoutes } from "./routes";
 import { said } from "./say";
 import { shapeOf } from "./schema-fields";
@@ -1022,6 +1023,7 @@ export function readFile(path: string, text: string): IndexedFile {
       routes: readRoutes(path, source),
       unreadRoute: hasUnreadRoute(source),
       flows: readRouteFlows(path, source, importsOf(source)),
+      ...usesOf(path, source, "route"),
     };
   }
   if (kind === undefined && EXTENSIONS_FILE.test(path)) {
@@ -1060,5 +1062,19 @@ export function readFile(path: string, text: string): IndexedFile {
     imports,
     problems,
     ...(kind === "function" ? { flows: functionFlows(source, imports) } : {}),
+    ...usesOf(path, source, kindOfUse(kind, elements)),
   };
+}
+
+/** The kind of place a file is, for the permissions it asks for: a workflow by what starts it. */
+function kindOfUse(kind: string, elements: IndexedElement[]): PermissionUseKind {
+  if (kind !== "workflow") return "code";
+  const trigger = elements.find((element) => element.kind === "workflow")?.trigger.type;
+  return trigger === "event" ? "event" : trigger === "cron" ? "schedule" : "workflow";
+}
+
+/** `permissionUses` of a file, left out when it asks for none. */
+function usesOf(path: string, source: Source, kind: PermissionUseKind) {
+  const permissionUses = readPermissionUses(path, source, kind);
+  return permissionUses.length > 0 ? { permissionUses } : {};
 }

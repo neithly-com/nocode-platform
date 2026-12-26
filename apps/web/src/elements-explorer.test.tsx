@@ -52,6 +52,7 @@ mockApi(
     elements: elements as never,
     problems: [],
     oldVersionColumns: [],
+    permissionUses: [],
     truncated: false,
   }),
 );

@@ -4997,6 +4997,50 @@ export const orderPlacedEvent = defineEvent(
     expect(event.fields).toEqual(["order_id", "lines"]);
   });
 
+  it("relays where the code asks for a named permission, for the « Used by » of the permissions screen (#1909)", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const before = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "main" })
+      .expect(200);
+    expect(before.body.permissionUses).toEqual([]);
+    await executor.commit(id, {
+      branch: "main",
+      parent: before.body.head,
+      message: "feat(api): cancel an order",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [
+        {
+          path: "apps/api/src/orders/orders.controller.ts",
+          content: `import { Controller, Post } from "@nestjs/common";
+import { Requires } from "@neithly/permissions";
+
+@Controller("orders")
+export class OrdersController {
+  @Post(":id/cancel")
+  @Requires("orders.cancel", { idParam: "id" })
+  cancel() {}
+}
+`,
+        },
+      ],
+    });
+
+    const index = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "main" })
+      .expect(200);
+    expect(index.body.permissionUses).toEqual([
+      {
+        name: "orders.cancel",
+        kind: "route",
+        path: "apps/api/src/orders/orders.controller.ts",
+        line: 7,
+      },
+    ]);
+  });
+
   it("relays the documentation of a field, as a text or as the code that gives it (G3)", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);

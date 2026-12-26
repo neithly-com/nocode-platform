@@ -1,3 +1,4 @@
+import type { PermissionUse } from "./permission-uses";
 import type { RouteAccess } from "./route-access";
 import type { IndexedRoute } from "./routes";
 /** Where something is in its file: offsets, and lines from 1. */
@@ -917,6 +918,8 @@ export interface IndexedFile {
   routes?: IndexedRoute[];
   /** A controller of the file writes a path as code: not all its routes are in `routes`. */
   unreadRoute?: boolean;
+  /** The named permissions the file asks for, where it asks (`permission-uses.ts`); none if it asks for none. */
+  permissionUses?: PermissionUse[];
   /** What the `src/extensions.ts` of an application exports for the nodes; none in another file. */
   nodeFunctions?: NodeFunction[];
   modules: IndexedModule[];
@@ -929,4 +932,6 @@ export interface IndexedFile {
 export interface ProjectIndex {
   elements: IndexedElement[];
   problems: Problem[];
+  /** Where the code asks for a named permission: its routes, workflows and other indexed files. */
+  permissionUses: PermissionUse[];
 }

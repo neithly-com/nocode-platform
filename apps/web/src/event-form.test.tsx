@@ -94,6 +94,7 @@ const index: ElementIndex = {
   branch: "main",
   head: HEAD,
   oldVersionColumns: [],
+  permissionUses: [],
   truncated: false,
   elements: [
     workflow(CHECKOUT, "checkout", { emits: ["order.paid"] }),
