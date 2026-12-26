@@ -1,4 +1,10 @@
-import { hiddenEffects, readFile } from "@repo/element-index";
+import {
+  hiddenEffects,
+  type IndexedTable,
+  readFile,
+  type TableChange,
+  tableChanges,
+} from "@repo/element-index";
 
 import { ApiError, type Api } from "#src/api";
 
@@ -283,3 +289,75 @@ export async function openedRoutesOf(api: Api, project: string, branch: string, 
   }
   return warnings;
 }
+
+/** What a change of a table does to the rows already there, in a sentence. */
+function sayChange(change: TableChange) {
+  const { table, column, value, loss, arrives } = change;
+  const at = column === undefined ? table : `${table}.${column}`;
+  // drizzle-kit asks first when something of the same kind comes as this one goes.
+  const renamed =
+    arrives && arrives.length > 0
+      ? ` If it is a rename to ${arrives.join(" or ")}, the tool asks before the commit; an answer that drops it loses the data.`
+      : "";
+  switch (change.kind) {
+    case "drop_table":
+      return `${table} is dropped: its rows are lost.${renamed}`;
+    case "drop_column":
+      return `${at} is dropped: its values are lost.${renamed}`;
+    case "drop_value":
+      return `The value "${value}" of ${at} is no longer allowed: the migration fails if a row holds it.`;
+    case "set_not_null":
+      return `${at} becomes required: the migration fails if a row has no value there.`;
+    case "not_null_without_default":
+      return `${at} is a new required column with no default: the migration fails if ${table} has rows. Give it a default, or make it optional.`;
+    case "type_change":
+      return `${at} changes type: its values are converted${loss ? ` and ${loss.to === "integer" ? "lose their decimals" : "may be cut"}` : ""}, and the migration fails on a value that does not convert.`;
+    case "add_unique":
+      return `${at} must now be unique: the migration fails if two rows share a value.`;
+    case "add_check":
+      return `${at === table ? `${table} gets` : `${at} gets`} a new check: the migration fails if a row breaks it.`;
+  }
+}
+
+/**
+ * The tables of the files that change, compared with their text on the branch: what the change
+ * would do to the rows already there, said before the commit writes its migration (#1481). The tool
+ * writes the migration in a second commit, so these are read from the code, as the console reads
+ * them in its commit window. `next` is the text each file will have, undefined for a file deleted.
+ */
+export async function tableChangesOf(
+  api: Api,
+  project: string,
+  branch: string,
+  files: readonly { path: string; next: string | undefined }[],
+) {
+  const tables = (path: string, text: string | null | undefined) =>
+    text
+      ? readFile(path, text).elements.filter(
+          (element): element is IndexedTable => element.kind === "table",
+        )
+      : [];
+  const before: IndexedTable[] = [];
+  const after: IndexedTable[] = [];
+  for (const { path, next } of files.filter((file) => file.path.endsWith(".table.ts"))) {
+    const was = await orMissing<FileRead>(api.get(`${repository(project)}/file`, { branch, path }));
+    before.push(...tables(path, was?.encoding === "utf-8" ? was.content : null));
+    after.push(...tables(path, next));
+  }
+  return tableChanges(before, after).map((change) => ({
+    kind: change.kind,
+    table: change.table,
+    ...(change.column === undefined ? {} : { column: change.column }),
+    message: sayChange(change),
+  }));
+}
+
+/** The answer's field: the changes of the tables that may fail on rows or lose data; none when none. */
+export const migrationNote = (changes: readonly { message: string }[]) =>
+  changes.length === 0
+    ? {}
+    : {
+        migrationWarnings: changes,
+        migrationNote:
+          "These changes of tables may fail on the rows already there, or lose data, when their migration is applied. Nothing stops this write or commit: give a new column a default or make it optional, or check the data, before merge_branches (which refuses them until acceptMigrationWarnings: true).",
+      };

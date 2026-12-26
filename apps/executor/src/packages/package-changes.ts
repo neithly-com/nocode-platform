@@ -8,6 +8,8 @@ export type PackagesInput = {
   branch: string;
   action: "add" | "update" | "remove";
   name: string;
+  /** The name the manifest gives it when it is an alias: `name` is then the registry's. */
+  alias?: string | undefined;
   version?: string | undefined;
   /**
    * Where the package goes: an application or a shared package of the monorepo, or `.` for its
@@ -24,6 +26,8 @@ export type PackagesInput = {
 export type PackagesChange = {
   action: PackagesInput["action"];
   name: string;
+  /** The alias of the manifest, kept by an update and the one a removal names. */
+  alias: string | undefined;
   version: string;
   target: string;
   dev: boolean;
@@ -38,6 +42,7 @@ export function packagesChange(input: PackagesInput): PackagesChange {
   return {
     action: input.action,
     name: packageName(input.name),
+    alias: input.alias === undefined ? undefined : packageName(input.alias),
     version: packageVersion(input.version),
     target,
     dev: input.dev ?? false,
@@ -60,10 +65,16 @@ export function pnpmArguments(change: PackagesChange, registry: string) {
     "--registry",
     registry,
   ];
-  if (change.action === "remove") return ["remove", change.name, ...where, ...common];
+  // An alias is changed under its own name, and keeps standing for the real package: pnpm writes
+  // `"alias": "npm:name@version"` for `alias@npm:name@version`.
+  if (change.action === "remove") {
+    return ["remove", change.alias ?? change.name, ...where, ...common];
+  }
   return [
     "add",
-    `${change.name}@${change.version}`,
+    change.alias === undefined
+      ? `${change.name}@${change.version}`
+      : `${change.alias}@npm:${change.name}@${change.version}`,
     // The version that was checked is the version written, never a range that moves.
     "--save-exact",
     ...(change.dev ? ["--save-dev"] : []),

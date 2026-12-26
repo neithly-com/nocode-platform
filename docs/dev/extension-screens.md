@@ -114,6 +114,11 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
   and the scale is the legend. Give each step an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
   `circle`, `minus`), drawn in its cells and its legend, so that the tint is not the only sign.
+- `layout: "table"` on a `list` draws its items as the rows of a table: the fields of an item side by
+  side, their `label` written once as the header of their column (and kept as the accessible name of
+  each field), the remove button at the end of the row. The default, `stack`, shows each item as a
+  line of labelled fields. `add.position: "top"` puts the add button above the list, at the right;
+  the default, `bottom`, puts it under the rows.
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows
   no columns. Every extension writes only in its own `data/`.
@@ -206,7 +211,13 @@ the signed files of its version (`hidden[].version`, from the lock) as drafts of
 a commit, and marks the extra signed-kind files deleted. The bytes come from the copy of the
 extension the tool holds (`EXTENSIONS_DIR`), and a file is written only if its hash is the one the
 registry signs: the registry decides what is official, the store only carries the files. Without a
-registry, a copy of that version or a matching file, it answers 404 and writes nothing.
+registry, a copy of that version or a matching file, it answers 404 and writes nothing. A registry
+past its `validUntil` still vouches for what is shown, but not for a restore: that waits for a fresh
+one. The highest `sequence` accepted is kept in `extension-registry-sequence`, beside the
+extensions directory (`/data` in the image), so that a restart does not let an older signed registry
+back; if the file cannot be written the tool says so in its log and keeps the number in memory. The
+registry, the lock and the files are read by their own keys, so a folder or version named
+`constructor` is unknown, not an error.
 
 ## Layout and project options
 
@@ -224,6 +235,9 @@ registry, a copy of that version or a matching file, it answers 404 and writes n
   that the database no longer has stays in the list, so that nothing is dropped unsaid.
 - A column made by `each` may carry `badges` (shown where the element holds `true` at `when`), and
   `startsGroup` draws a line before it, where roles end and profiles begin.
+  `bypass: { when, text, with? }` replaces its cells with a sentence where the element holds `true` at
+  `when` (a role that passes every rule); `with` names a field of the root of the same document that
+  must hold `true` too (`adminBypass`), so that switching the option off draws the cells again.
 
 - A `tree` with `views: true` offers a switch between the tree and a flat list of the same cards.
 
@@ -246,7 +260,10 @@ a Local environment, which the browser reads itself, the list is not applied.
 a role and some profiles could do on Dev. The lists come from documents, as `choices` do. The tool
 never runs anything of the extension: the app of Dev does, through a simulator the extension's
 module registers (`SimulationRegistry.register(extension, simulator)`), which counts with its own
-`can()`. The route is `POST /admin/v1/simulate/:extension` (revision 28, listed as `simulate` by an
+`can()`. An extension that cannot import the app's registry plugs into the hook point
+`api.simulation@1` instead (`defineHook({ at: "api.simulation@1", run(input, context) })`, `input` being
+`{ role, profiles, person?, signal }`): the app registers a simulator that calls the hook, and cuts its
+answer to the same closed schema. The route is `POST /admin/v1/simulate/:extension` (revision 28, listed as `simulate` by an
 app that has a simulator), open only where `ADMIN_SIMULATION=on` (Dev) or in development, behind the
 admin key. What comes back is cut by a closed schema: per table, a count (`exact`, `approximate`,
 `too-long`, `depends`), `visible` and `total` as numbers, and `yes`/`no`/`depends` per action.

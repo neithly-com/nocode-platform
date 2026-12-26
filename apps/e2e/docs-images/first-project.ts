@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { chromium, type Page } from "@playwright/test";
 
-import { OUT, report, signedIn, still } from "#docs-images/browser";
+import { OUT, report, signedIn, still, settle } from "#docs-images/browser";
 import { LANGUAGES, WEB, type Language } from "#docs-images/config";
 
 const WORDS = {
@@ -45,11 +45,6 @@ async function remove(page: Page, name: string): Promise<void> {
   for (const project of projects.filter((one) => one.name === name)) {
     await page.request.delete(`${WEB}/api/projects/${project.id}`, { headers: { origin: WEB } });
   }
-}
-
-async function settle(page: Page): Promise<void> {
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(2500);
 }
 
 /** A picture of the last window opened. */

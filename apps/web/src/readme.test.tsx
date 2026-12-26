@@ -143,6 +143,18 @@ describe("the readme of a package", () => {
     expect(document.getElementById("root")).toBeNull();
   });
 
+  it("never shows an image at its natural size while it loads: it holds no room, and has the size the readme asks for from the start", async () => {
+    const readme = await drawn(
+      '<img src="https://invalid.invalid/banner.png" alt="Banner" width="600" height="120">',
+    );
+    const image = readme.querySelector("img");
+    // Read at once, before the request has failed: still loading.
+    expect(image?.getAttribute("width")).toBe("600");
+    expect(image?.getAttribute("height")).toBe("120");
+    expect(image?.className).toContain("absolute");
+    expect(image?.className).toContain("opacity-0");
+  });
+
   it("leaves no gap for an image that does not load: its text instead, and nothing for an image with none", async () => {
     const readme = await drawn(
       '<img src="https://invalid.invalid/a.png" alt="Build status" width="200" height="60">\n\n<img src="https://invalid.invalid/b.png">',

@@ -33,4 +33,24 @@ describe("the documentation of a field, typed again before its write is read bac
     await screen.rerender(button("Le montant"));
     await expect.element(text).toHaveValue("Le montant\nTTC");
   });
+
+  it("keeps a new line typed alone when the reading of the write arrives", async () => {
+    const onDescribe = vi.fn(async () => undefined);
+    const button = (description?: string) => (
+      <DocumentationButton field={field(description)} disabled={false} onDescribe={onDescribe} />
+    );
+    const screen = await render(button());
+    await screen.getByRole("button").click();
+    const text = page.getByRole("dialog").getByRole("textbox");
+    await text.fill("Le montant");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(text).not.toHaveAttribute("readonly");
+
+    // The new line is all that was typed when the code is read again: it is written as nothing,
+    // but it is not lost, or the text typed next would join the line before it.
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+    await screen.rerender(button("Le montant"));
+    await userEvent.keyboard("TTC");
+    await expect.element(text).toHaveValue("Le montant\nTTC");
+  });
 });

@@ -55,12 +55,14 @@ export const firstAccountSchema = z.object({
     .max(100, { error: () => say("account.name") }),
   password: passwordSchema,
 });
+export type FirstAccount = z.output<typeof firstAccountSchema>;
 
 /** No rule on the password here: one made before a rule changed still signs in. */
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(PASSWORD_MAX),
 });
+export type SignIn = z.output<typeof signInSchema>;
 
 /** A person of the tool, as the admins see them. */
 /** No `hasPassword`: an admin has no use of it, and what they read holds nothing of the secret. */
@@ -301,6 +303,7 @@ export const passkeySchema = z.object({
 export const passkeysSchema = z.object({ passkeys: z.array(passkeySchema) });
 export type Passkey = z.infer<typeof passkeySchema>;
 export const passkeyParams = z.object({ passkeyId: z.uuid() });
+export type PasskeyParams = z.output<typeof passkeyParams>;
 
 /** An API key of the account, as its list shows it: never the key itself (ADR 0051). */
 export const apiKeySchema = z.object({
@@ -315,6 +318,7 @@ export const apiKeySchema = z.object({
 export const apiKeysSchema = z.object({ apiKeys: z.array(apiKeySchema) });
 export type ApiKey = z.infer<typeof apiKeySchema>;
 export const apiKeyParams = z.object({ apiKeyId: z.uuid() });
+export type ApiKeyParams = z.output<typeof apiKeyParams>;
 
 export const newApiKeySchema = z.object({
   name: z
@@ -325,6 +329,7 @@ export const newApiKeySchema = z.object({
   /** The key only reads, whatever the role of the account. */
   readOnly: z.boolean().default(false),
 });
+export type NewApiKey = z.output<typeof newApiKeySchema>;
 
 /** A key just made: the only time its text is given. */
 export const createdApiKeySchema = apiKeySchema.extend({ key: z.string() });
@@ -350,11 +355,13 @@ export const registerPasskeySchema = newPasskeySchema.extend({
   challengeId: z.string().min(1).max(100),
   response: webauthnResponseSchema,
 });
+export type RegisterPasskey = z.output<typeof registerPasskeySchema>;
 
 export const passkeySignInSchema = z.object({
   challengeId: z.string().min(1).max(100),
   response: webauthnResponseSchema,
 });
+export type PasskeySignIn = z.output<typeof passkeySignInSchema>;
 
 // GitHub (ADR 0039): whether the tool offers it, and the account linked to the one signed in.
 export const githubStatusSchema = z.object({ enabled: z.boolean() });
@@ -364,8 +371,10 @@ export const githubStartQuery = z.object({
   intent: z.enum(GITHUB_INTENTS),
   token: z.string().min(20).max(200).optional(),
 });
+export type GithubStartQuery = z.output<typeof githubStartQuery>;
 export const githubCallbackQuery = z.object({
   code: z.string().min(1).max(500).optional(),
   state: z.string().min(1).max(200).optional(),
   error: z.string().max(200).optional(),
 });
+export type GithubCallbackQuery = z.output<typeof githubCallbackQuery>;

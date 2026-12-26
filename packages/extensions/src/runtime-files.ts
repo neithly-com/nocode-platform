@@ -1,20 +1,27 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import type { RuntimeFile } from "./project-runtime";
+
+/** What the runtime makes the tables of the extensions with: only where the project has a database. */
+const WITH_DRIZZLE = "src/table/index.ts";
+
 /**
  * The files a project receives of the runtime of the extensions, `packages/extension-sdk` in `root`:
  * its sources without their tests, and a manifest.
  */
-export function runtimeFiles(root: string): { path: string; content: string }[] {
-  const files: { path: string; content: string }[] = [];
+export function runtimeFiles(root: string): RuntimeFile[] {
+  const files: RuntimeFile[] = [];
   const walk = (folder: string) => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
       const full = join(folder, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+        const path = relative(root, full).replaceAll("\\", "/");
         files.push({
-          path: relative(root, full).replaceAll("\\", "/"),
+          path,
           content: readFileSync(full, "utf8"),
+          ...(path === WITH_DRIZZLE ? { needs: "drizzle-orm" as const } : {}),
         });
       }
     }
@@ -39,6 +46,7 @@ export function runtimeFiles(root: string): { path: string; content: string }[] 
             "@nestjs/core": "catalog:",
             "@repo/tsconfig": "workspace:*",
             "@types/node": "catalog:",
+            rxjs: "catalog:",
           },
         },
         null,

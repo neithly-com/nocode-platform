@@ -13,18 +13,20 @@ import { useTranslation } from "react-i18next";
 
 import { useListMarketplace } from "#src/api/generated/api";
 import type { Marketplace, Project } from "#src/api/generated/api.schemas";
-import { colorOf } from "#src/components/extensions/extension-look";
+import { colorOf, ExtensionTags } from "#src/components/extensions/extension-look";
 import { isUnmaintained, type MarketplaceItem } from "#src/components/extensions/listing";
 import { MaintenanceChips } from "#src/components/extensions/maintenance";
 import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { Loading, RetryButton, StateBlock, useHandOff } from "#src/components/load-state";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { AdminsOnly } from "#src/components/writers-only";
+import { installKey, useInstalling } from "#src/lib/extensions/installing";
 import { fold } from "#src/lib/fold";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
@@ -238,9 +240,13 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
   const { t } = useTranslation("extensions");
   const color = colorOf({ type: typeOf(item) });
   const unmaintained = isUnmaintained(item);
-  const hasChips = unmaintained || item.signals.incompatible || item.signals.stale;
+  // What it is made in is told by the version the tool would install, else the newest.
+  const shownVersion =
+    item.versions.find((each) => each.version === item.offered) ??
+    item.versions.find((each) => each.version === item.latest);
   const update =
     item.installed !== null && item.offered !== null && item.offered !== item.installed;
+  const installing = useInstalling(installKey(item.repository, item.path));
   return (
     <li
       className={cn(
@@ -285,18 +291,28 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
             {item.description}
           </CutText>
         )}
-        {hasChips && (
-          <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
-            <MaintenanceChips item={item} />
-          </ul>
-        )}
+        <ExtensionTags
+          type={typeOf(item)}
+          language={shownVersion?.language ?? null}
+          family={
+            shownVersion?.family === "api" || shownVersion?.family === "web"
+              ? shownVersion.family
+              : null
+          }
+          tools={shownVersion?.tools ?? []}
+        >
+          <MaintenanceChips item={item} />
+        </ExtensionTags>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
-          <span className="flex-1 truncate">
-            {item.installed === null
-              ? item.categories.map((category) => `#${category}`).join(" ")
-              : update
-                ? t("market.updatable", { version: item.offered })
-                : t("market.installed")}
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
+            {installing && <Spinner className="size-3.5" />}
+            {installing
+              ? t("market.installingTag")
+              : item.installed === null
+                ? item.categories.map((category) => `#${category}`).join(" ")
+                : update
+                  ? t("market.updatable", { version: item.offered })
+                  : t("market.installed")}
           </span>
           <span className="font-mono text-foreground">{item.latest}</span>
         </div>

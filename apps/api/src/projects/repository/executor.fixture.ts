@@ -642,6 +642,14 @@ export class FakeExecutor implements Public<ExecutorClient> {
       commits: { total: commits.length, items: commits },
       files: { total: files.length, items: files },
       migrations,
+      // As the executor lists them: the files the source changed with both ends of a git mark.
+      marked: [...after.keys()]
+        .filter(
+          (path) => typeof after.get(path) === "string" && before.get(path) !== after.get(path),
+        )
+        .filter((path) => /^<<<<<<< /m.test(after.get(path) as string))
+        .filter((path) => /^>>>>>>> /m.test(after.get(path) as string))
+        .toSorted(),
       ...(unwritten && { unwritten }),
     };
   }
@@ -1288,6 +1296,13 @@ export class FakeExecutor implements Public<ExecutorClient> {
   /** The logos the tests have, by package name; a package not here has none. */
   readonly logos = new Map<string, string>();
 
+  /** The pictures of the collaborators the tests have, by `package/name`; one not here has none. */
+  readonly avatars = new Map<string, string>();
+
+  async packageAvatar(name: string, maintainer: string) {
+    return { avatar: this.avatars.get(`${name}/${maintainer}`) ?? null };
+  }
+
   async packageLogo(name: string) {
     return { logo: this.logos.get(name) ?? null };
   }
@@ -1311,6 +1326,14 @@ export class FakeExecutor implements Public<ExecutorClient> {
 
   async searchPackages(text: string) {
     return this.packagesOfRegistry.hits.filter((hit) => hit.name.includes(text));
+  }
+
+  /** What `packageDownloads` answers the tests, by package name. */
+  readonly downloadsOfRegistry: Record<string, { from: string; to: string; downloads: number }[]> =
+    {};
+
+  async packageDownloads(name: string) {
+    return { weeks: this.downloadsOfRegistry[name] ?? null };
   }
 
   async packageDetails(name: string) {
@@ -1513,14 +1536,22 @@ export class FakeExecutor implements Public<ExecutorClient> {
   }
 
   /** A merge of whole texts: one side's change, or the two in conflict markers. */
-  async mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+  async mergeTexts(
+    projectId: string,
+    input: {
+      ours: string;
+      ancestor: string;
+      theirs: string;
+      labels?: { ours: string; theirs: string } | undefined;
+    },
+  ) {
     this.record("mergeTexts", projectId);
     if (input.theirs === input.ancestor || input.theirs === input.ours) {
       return { content: input.ours, conflicts: 0 };
     }
     if (input.ours === input.ancestor) return { content: input.theirs, conflicts: 0 };
     return {
-      content: `${CONFLICT_MARKER}\n${input.ours}=======\n${input.theirs}>>>>>>> Saved by someone else\n`,
+      content: `<<<<<<< ${input.labels?.ours ?? "Your draft"}\n${input.ours}=======\n${input.theirs}>>>>>>> ${input.labels?.theirs ?? "Saved by someone else"}\n`,
       conflicts: 1,
     };
   }

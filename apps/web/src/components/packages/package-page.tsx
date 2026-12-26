@@ -12,7 +12,9 @@ import {
   useReadPackage,
 } from "#src/api/generated/api";
 import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
+import { Collaborators } from "#src/components/packages/collaborators";
 import { PackageDependencies } from "#src/components/packages/dependencies-tab";
+import { DownloadsChart } from "#src/components/packages/downloads-chart";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
 import { PackageLogo } from "#src/components/packages/package-logo";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
@@ -21,6 +23,7 @@ import type { InstalledTarget } from "#src/components/packages/use-installed";
 import { PackageVersionDetail } from "#src/components/packages/version-detail";
 import { githubRepository, Readme } from "#src/components/readme";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { BusyBar, Spinner, useLasted } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { PageTabs } from "#src/components/ui/page-tabs";
@@ -90,7 +93,7 @@ export function PackagePage({
   const chosen = target ?? where[0]?.target ?? targets.find((entry) => entry !== ".") ?? ".";
   const here = where.find((entry) => entry.target === chosen);
   // An alias (`"@typescript/native": "npm:typescript@^7"`) is imported, and changed, by the name of
-  // the manifest, not the one of the registry. Changing one is not offered yet (see the issue).
+  // the manifest, not the one of the registry.
   const aliased = here?.registryName !== undefined;
   const usedName = here?.name ?? choice.name;
   const [dev, setDev] = useState(false);
@@ -108,7 +111,11 @@ export function PackagePage({
   });
   const importers = usage.data ? importersOf(usage.data.files, usedName, chosen) : [];
   const running = change.isPending;
-  const sameVersion = here !== undefined && versionOf(here.range) === data?.version;
+  // An alias stands on the version the lockfile resolved: its range is `catalog:` or `npm:...`.
+  const standsOn = here === undefined ? undefined : aliased ? here.version : versionOf(here.range);
+  const sameVersion = standsOn !== undefined && standsOn === data?.version;
+  const slow = useLasted(running);
+  const action = change.variables?.data.action;
   const discard = useDiscardDraft();
   // The drafts the change wrote: the list of the editor and the packages panel read them again.
   const refreshed = () => {
@@ -123,6 +130,8 @@ export function PackagePage({
           branch,
           action,
           name,
+          // The alias the manifest gives it: the change is made under that name (#1788).
+          ...(name === choice.name && here?.registryName !== undefined ? { alias: here.name } : {}),
           target: chosen,
           ...(version ? { version } : {}),
           ...(action === "add" ? { dev } : {}),
@@ -173,12 +182,17 @@ export function PackagePage({
                 <InfoColumn
                   facts={[
                     [t("page.info.version"), data.version],
+                    [t("page.info.license"), data.license ?? t("page.unknown")],
+                    [
+                      t("page.info.created"),
+                      data.createdAt ? day(data.createdAt, timeZone) : t("page.unknown"),
+                    ],
                     [
                       t("page.info.published"),
-                      data.publishedAt ? day(data.publishedAt, timeZone) : t("page.unknown"),
+                      (data.lastPublishedAt ?? data.publishedAt)
+                        ? day((data.lastPublishedAt ?? data.publishedAt)!, timeZone)
+                        : t("page.unknown"),
                     ],
-                    [t("page.info.license"), data.license ?? t("page.unknown")],
-                    [t("page.info.maintainers"), data.maintainers],
                   ]}
                   links={[
                     ...(safeLink(data.homepage)
@@ -188,7 +202,14 @@ export function PackagePage({
                       ? [{ kind: "repository" as const, href: safeLink(data.repository)! }]
                       : []),
                   ]}
-                />
+                >
+                  <DownloadsChart projectId={projectId} name={data.name} />
+                  <Collaborators
+                    projectId={projectId}
+                    name={data.name}
+                    maintainers={data.maintainers}
+                  />
+                </InfoColumn>
               }
             >
               <header className="flex flex-col gap-1">
@@ -200,6 +221,12 @@ export function PackagePage({
                       {data.version}
                     </span>
                   </span>
+                  {running && (
+                    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-status-waiting/10 px-2 align-middle text-xs leading-5 font-medium text-status-waiting">
+                      <Spinner className="size-3" />
+                      {t("page.install.tag")}
+                    </span>
+                  )}
                 </h2>
                 {data.description && <p className="text-sm">{data.description}</p>}
                 {data.deprecated && (
@@ -262,12 +289,12 @@ export function PackagePage({
                               projectId={projectId}
                               name={choice.name}
                               version={entry.version}
-                              installed={here === undefined ? undefined : versionOf(here.range)}
+                              installed={standsOn}
                               repository={data.repository}
                             />
                           ),
                         }))}
-                        installed={here === undefined ? undefined : versionOf(here.range)}
+                        installed={standsOn}
                         canSwitch={!blocked}
                         busy={running}
                         onSwitch={(version) => ask(here ? "update" : "add", version)}
@@ -409,7 +436,7 @@ export function PackagePage({
                     {t("page.install.allowScripts")}
                   </label>
                 )}
-                {aliased ? null : here ? (
+                {here ? (
                   <>
                     <Button
                       // An admin who ticks « allow scripts » may apply it to the version in place: the
@@ -417,22 +444,33 @@ export function PackagePage({
                       disabled={running || (sameVersion && !(admin && allow))}
                       onClick={() => ask("update", data.version)}
                     >
-                      {sameVersion && !(admin && allow)
-                        ? t("page.install.sameVersion")
-                        : t("page.install.update", { where: chosen })}
+                      {running && action === "update" && <Spinner />}
+                      {running && action === "update"
+                        ? t("page.install.updating", { where: chosen })
+                        : sameVersion && !(admin && allow)
+                          ? t("page.install.sameVersion")
+                          : t("page.install.update", { where: chosen })}
                     </Button>
                     <Button variant="outline" disabled={running} onClick={() => ask("remove")}>
-                      {t("page.install.remove")}
+                      {running && action === "remove" && <Spinner />}
+                      {running && action === "remove"
+                        ? t("page.install.removing")
+                        : t("page.install.remove")}
                     </Button>
                   </>
                 ) : (
                   <Button disabled={running} onClick={() => ask("add", data.version)}>
-                    {t("page.install.add", { where: chosen })}
+                    {running && <Spinner />}
+                    {running
+                      ? t("page.install.adding", { where: chosen })
+                      : t("page.install.add", { where: chosen })}
                   </Button>
                 )}
                 <p role="status" className="text-sm text-muted-foreground">
                   {running
-                    ? t("page.install.running")
+                    ? slow
+                      ? t("page.install.slow")
+                      : t("page.install.running")
                     : change.isError
                       ? `${t("page.install.failed")} ${repositoryRefusal(change.error)}`
                       : change.isSuccess
@@ -443,6 +481,15 @@ export function PackagePage({
                             : t("page.install.doneNotInstalled")
                         : ""}
                 </p>
+                {change.isError && change.variables && (
+                  <Button
+                    variant="outline"
+                    onClick={() => change.mutate(change.variables, { onSettled: refreshed })}
+                  >
+                    {t("page.install.retry")}
+                  </Button>
+                )}
+                {running && <BusyBar className="basis-full" />}
                 {change.isSuccess && change.data.drafts[0] && (
                   <Button
                     variant="ghost"

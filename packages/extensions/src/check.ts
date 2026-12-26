@@ -1,18 +1,17 @@
 import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
-import { type Extension, extensionSchema, slugOf } from "./extension";
+import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { missingHookPoints } from "./hook-points";
+import { type ImageInfo, imageProblems, readImage } from "./images";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { screenProblems } from "./screens";
+import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
 
 /**
  * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
  * files alone, without building a project. Its manifest, what presents it, and for a module its
  * plans, against those its `extension.ts` builds and the permissions it asks.
  */
-
-/** The size of an image of the extension, as read from its file; none when it is not one. */
-export type ImageSize = { width: number; height: number } | undefined;
 
 export interface CheckInput {
   /** `extension.json`, parsed; undefined when it is not JSON. */
@@ -22,18 +21,15 @@ export interface CheckInput {
   /** The text files of the extension, by their path in it. */
   files: Readonly<Record<string, string>>;
   /** Its images, by their path: what its icon and its banner name. */
-  images: Readonly<Record<string, ImageSize>>;
+  images: Readonly<Record<string, ImageInfo>>;
 }
 
-const ICON = { width: 256, height: 256 };
-const BANNER = { width: 1280, height: 320 };
+export { type ImageInfo, readImage };
 
 /** The width and height of a PNG, from its first bytes; none for another file. */
-export function pngSize(bytes: Uint8Array): ImageSize {
-  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (bytes.length < 24 || signature.some((byte, index) => bytes[index] !== byte)) return undefined;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return { width: view.getUint32(16), height: view.getUint32(20) };
+export function pngSize(bytes: Uint8Array): ImageInfo {
+  const info = readImage(bytes);
+  return info?.format === "png" ? { width: info.width!, height: info.height! } : undefined;
 }
 
 /** The same JSON, its keys in one order: a plan written by hand compares with one built. */
@@ -104,23 +100,13 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
   if (!present.license) problems.push("extension.json: no license");
   const readme = present.docs?.readme ?? "README.md";
   if (files[readme] === undefined) problems.push(`${readme}: no README`);
-  const sized = (
-    path: string | undefined,
-    want: { width: number; height: number },
-    what: string,
-  ) => {
-    if (path === undefined) return;
-    const size = images[path];
-    if (size === undefined) problems.push(`${path}: the ${what} is not a PNG of the extension`);
-    else if (size.width !== want.width || size.height !== want.height) {
-      problems.push(
-        `${path}: the ${what} is ${size.width} × ${size.height}, and should be ${want.width} × ${want.height}`,
-      );
-    }
-  };
   if (present.icon === undefined) problems.push("extension.json: no icon");
-  sized(present.icon, ICON, "icon");
-  sized(present.banner, BANNER, "banner");
+  if (present.icon !== undefined) {
+    problems.push(...imageProblems(present.icon, "icon", images[present.icon]));
+  }
+  if (present.banner !== undefined) {
+    problems.push(...imageProblems(present.banner, "banner", images[present.banner]));
+  }
 
   // Screens and texts (ADR 0090): a file that is wrong is named, with what to write instead.
   problems.push(...screenProblems(files));
@@ -132,6 +118,17 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
   }
   if (definition.id !== extension.id) {
     problems.push(`extension.ts: its id ${definition.id} is not ${extension.id} of extension.json`);
+  }
+
+  // An older tool has none of these functions to give a project: it must not offer the extension.
+  const engine = toolEngine((extension as { engines?: Parameters<typeof toolEngine>[0] }).engines);
+  const short = Object.entries(files).find(
+    ([path, text]) => path.endsWith(".ts") && isShortWriting(text),
+  );
+  if (short && (engine === undefined || engineVersion(engine) < SHORT_WRITING_SINCE)) {
+    problems.push(
+      `extension.json: engines["neithly-studio"] has to be >=${SHORT_WRITING_SINCE} or later, the first version with the short functions ${short[0]} uses`,
+    );
   }
 
   const built = buildPlans(definition, files);

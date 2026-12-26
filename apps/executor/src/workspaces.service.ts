@@ -1197,7 +1197,20 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * lockfile that does not have what the manifests ask.
    */
   private async install(projectId: string, folder: string, live?: Live, options: string[] = []) {
-    const shared = await this.installShared(projectId, folder, live, options);
+    // An install that may resolve still links from the shared store when the lockfile is already
+    // what the manifests ask (the editor sends the one the preview wrote): the store is filled with
+    // `--frozen-lockfile`, which refuses a lockfile that is out of date, and the install then falls
+    // back to the project's own store below, as it did. Without this, every check over drafts that
+    // touch a manifest gave the project a store of its own (~100 MB) that only the daily cleaning
+    // removed.
+    const resolves =
+      options.includes("--no-frozen-lockfile") && !options.includes("--lockfile-only");
+    const shared = await this.installShared(
+      projectId,
+      folder,
+      live,
+      resolves ? options.filter((option) => option !== "--no-frozen-lockfile") : options,
+    );
     if (shared) return shared;
     return this.pnpm(
       projectId,
@@ -3141,9 +3154,31 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         database: config.databasePassword,
         valkey: config.valkeyPassword,
       });
+      await this.installDevPackages(projectId, config);
       await this.startDevApps(projectId, config);
     } catch (error) {
       this.logger.warn(`The Dev of ${projectId} cannot start again: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * The packages of the folder Dev runs from, installed again when they are gone: a volume
+   * restored from a backup has the code and the build of Dev but never its `node_modules`, which
+   * a backup leaves out (`updater/tar-filter.ts`). Without them each application stopped at its
+   * first import and started again for ever (#1928). It stops here instead, with what to do.
+   */
+  private async installDevPackages(projectId: string, config: DevConfig) {
+    if (config.slot === null) return;
+    const folder = join(this.home(projectId), "dev", config.slot);
+    // The folder itself gone too (a volume of another tool): a deploy makes it, not this.
+    if (!existsSync(folder) || existsSync(join(folder, "node_modules"))) return;
+    this.logger.log(`The packages of the Dev of ${projectId} are gone: installing them again`);
+    const installed = await this.install(projectId, folder);
+    if (installed.exitCode !== 0) {
+      throw new Error(
+        "its packages are gone (a restored backup does not hold them) and could not be installed " +
+          `again, so it does not start: deploy Dev again once they can. ${tail(installed.output, 1024)}`,
+      );
     }
   }
 
@@ -3538,7 +3573,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
-  mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+  mergeTexts(
+    projectId: string,
+    input: {
+      ours: string;
+      ancestor: string;
+      theirs: string;
+      labels?: { ours: string; theirs: string } | undefined;
+    },
+  ) {
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       return repository.mergeTexts(input);

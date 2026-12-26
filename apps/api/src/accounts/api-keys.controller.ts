@@ -1,42 +1,32 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Req,
-  SerializeOptions,
-} from "@nestjs/common";
-import {
-  ApiCreatedResponse,
-  ApiForbiddenResponse,
-  ApiNoContentResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-} from "@nestjs/swagger";
+import { Body, Controller, Inject, Param, Req } from "@nestjs/common";
 import {
   type Account,
   apiKeyParams,
+  type ApiKeyParams,
   apiKeysSchema,
   createdApiKeySchema,
+  type NewApiKey,
   newApiKeySchema,
 } from "@repo/schemas";
-import type { z } from "zod";
 
 import { ApiKeysService } from "#src/accounts/api-keys.service";
-import { ForReaders, type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
+import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
+import { Route } from "#src/routes/route";
 
-/** The account of the browser session: a key never makes or lists keys, which would let a leak spread. */
+/**
+ * The account of the browser session: a key never makes or lists keys, which would let a leak
+ * spread. Asked in the handler, not by a parameter decorator, so that an invalid body is still a
+ * 400 before the 403 of a key.
+ */
 function ownerOf(request: SignedInRequest): Account {
   const account = signedInAccount(request);
-  if (request.viaKey)
+  if (request.viaKey) {
     throw refuse.forbidden("api_key_cannot_manage_keys", "An API key cannot manage API keys");
+  }
   return account;
 }
+const FROM_A_KEY = { 403: "The request came with an API key" };
 
 /**
  * The API keys of the person signed in (ADR 0051), whatever their role: they are their own, and
@@ -46,36 +36,35 @@ function ownerOf(request: SignedInRequest): Account {
 export class ApiKeysController {
   constructor(@Inject(ApiKeysService) private readonly keys: ApiKeysService) {}
 
-  @Get()
-  @ForReaders()
-  @SerializeOptions({ schema: apiKeysSchema })
-  @ApiOkResponse({ standardSchema: apiKeysSchema.meta({ id: "ApiKeys" }) })
-  @ApiForbiddenResponse({ description: "The request came with an API key" })
+  @Route.get(undefined, {
+    access: "reader",
+    returns: { schema: apiKeysSchema, id: "ApiKeys" },
+    errors: FROM_A_KEY,
+  })
   async listApiKeys(@Req() request: SignedInRequest) {
     return { apiKeys: await this.keys.list(ownerOf(request)) };
   }
 
   /** Its text is in the answer, and nowhere else: it is shown once. */
-  @Post()
-  @ForReaders()
-  @SerializeOptions({ schema: createdApiKeySchema })
-  @ApiCreatedResponse({ standardSchema: createdApiKeySchema.meta({ id: "CreatedApiKey" }) })
-  @ApiForbiddenResponse({ description: "The request came with an API key" })
+  @Route.post(undefined, {
+    access: "reader",
+    returns: { schema: createdApiKeySchema, id: "CreatedApiKey" },
+    errors: FROM_A_KEY,
+  })
   async createApiKey(
-    @Body({ schema: newApiKeySchema }) body: z.output<typeof newApiKeySchema>,
+    @Body({ schema: newApiKeySchema }) body: NewApiKey,
     @Req() request: SignedInRequest,
   ) {
     return this.keys.create(ownerOf(request), body);
   }
 
-  @Delete(":apiKeyId")
-  @ForReaders()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "The key is revoked: it opens nothing any more" })
-  @ApiNotFoundResponse({ description: "The account has no such key" })
-  @ApiForbiddenResponse({ description: "The request came with an API key" })
+  @Route.delete(":apiKeyId", {
+    access: "reader",
+    returns: { none: "The key is revoked: it opens nothing any more" },
+    errors: { 404: "The account has no such key", ...FROM_A_KEY },
+  })
   async revokeApiKey(
-    @Param({ schema: apiKeyParams }) { apiKeyId }: z.output<typeof apiKeyParams>,
+    @Param({ schema: apiKeyParams }) { apiKeyId }: ApiKeyParams,
     @Req() request: SignedInRequest,
   ) {
     if (!(await this.keys.revoke(ownerOf(request), apiKeyId))) {

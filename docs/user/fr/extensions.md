@@ -15,7 +15,7 @@ L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions off
 **Découvrir** liste le registre public `neithly-com/neithly-studio-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
 
 1. Ouvrez une extension pour lire ce qu'elle demande (tables, routes, variables, adresses).
-2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit.
+2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit. Le bouton montre alors un rond et **Installation de 1.1.0…**, la page et la carte de l'extension disent « Installation… » où que vous les ouvriez, et le travail continue si vous quittez la page. En cas d'échec, le bouton dit **Réessayer**.
 
 La page met ce qu'elle dit à gauche et, à droite, ce que l'outil sait : version et date, type, auteur, licence, l'outil requis, des liens (site, dépôt, signalements, notes de version) et le nombre de versions sorties chaque mois. Dans une fenêtre étroite, cette colonne passe sous le texte. Elle ne liste jamais les projets qui utilisent l'extension : l'onglet **Applications** le fait, seulement pour ceux que vous atteignez.
 
@@ -102,6 +102,8 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 | Changer ses **Routes**                | Chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et limite de débit, en brouillons de la branche. Un champ vide garde ce que dit le module                                                                                                                                                                                                                       |
 | **Retirer du** projet                 | Des brouillons de la branche enlèvent son paquet, avec les extensions qui en ont besoin si vous le demandez. Les tables restent avec leurs lignes, sauf si vous cochez la case et tapez le nom                                                                                                                                                                                                     |
 
+- Les réglages d'un module sont les mêmes dans tout le projet. Quand vous l'ajoutez à une deuxième application avec un autre choix, la fenêtre dit ce qui change dans la première.
+- Une mise à jour monte la version d'un paquet npm que seul le module utilise. Un paquet que votre code utilise aussi garde votre version. Si le module a besoin d'une autre version majeure, l'ajout ou la mise à jour est refusé : changez d'abord la version dans votre projet.
 - Un chemin qu'un autre module a déjà est refusé.
 - Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
 - Les changements de routes sont dans `neithly-studio.extensions.json`. Une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
@@ -136,6 +138,16 @@ Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extensi
 ```
 
 Seul `status` est obligatoire. `replacedBy` est le `<propriétaire>/<nom>` d'une autre extension. Si vous ne répondez pas, les mainteneurs du registre peuvent écrire le même bloc dans votre entrée de `neithly-studio-registry`, par une pull request publique ; le leur l'emporte, et il se lève en le retirant.
+
+### Déplacer une extension vers un autre compte
+
+L'identifiant d'une extension (`propriétaire/nom`) ne change plus une fois publié, même quand son dépôt passe à un autre compte, d'une personne ou d'une organisation, ou quand le compte est renommé. Le registre garde le lien entre l'identifiant et le dépôt, et l'outil suit ce lien, pas le nom du compte. Prévenez les mainteneurs avant de renommer votre compte ou de transférer le dépôt, pour que le lien change d'abord : tant qu'il ne change pas, il désigne encore l'ancien dépôt. Pour déplacer la vôtre :
+
+1. Déplacez ou transférez le dépôt sur GitHub, et laissez `id` dans `extension.json` tel quel.
+2. Ouvrez une issue dans `neithly-studio-registry` avec l'identifiant et le nouveau dépôt. Les mainteneurs la relisent et changent `repository` dans `registry/<propriétaire>/<nom>.json` : eux seuls le peuvent.
+3. Publiez une version dans le nouveau dépôt. Les instances se mettent à jour depuis celui-ci ; une extension installée depuis l'ancien dépôt passe au nouveau à sa prochaine mise à jour.
+
+Une extension qui n'est pas dans le registre s'importe depuis un dépôt de son propriétaire, comme avant.
 
 ## Écrans des extensions officielles
 

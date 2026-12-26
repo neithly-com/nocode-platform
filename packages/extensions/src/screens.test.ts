@@ -577,7 +577,7 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
             each: {
               ...source,
               badges: [{ when: "system", text: "System" }],
-              bypass: { when: "system", text: "Bypasses" },
+              bypass: { when: "system", text: "Bypasses", with: "adminBypass" },
             },
             cells: [
               { type: "field", document: "p.json", path: "x", label: "X", control: "toggle" },
@@ -688,6 +688,38 @@ describe("a heat map and a search on a table", () => {
       { code: "en", missing: [] },
       { code: "fr", missing: ["hello"] },
     ]);
+  });
+});
+
+describe("a list drawn as a table, its add button above", () => {
+  const list = (more: Record<string, unknown>) => ({
+    type: "list",
+    document: "p.json",
+    path: "permissions",
+    item: [
+      { type: "field", document: "p.json", path: "name", label: { key: "name" }, control: "text" },
+    ],
+    add: { label: { key: "add" }, default: {}, ...(more.add as object) },
+    ...Object.fromEntries(Object.entries(more).filter(([key]) => key !== "add")),
+  });
+  const read = (component: unknown) =>
+    readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [component] }) });
+
+  it("reads the layout and the place of the add button, stack and bottom by default", () => {
+    const plain = read(list({})).screens[0]?.body[0] as {
+      layout: string;
+      add: { position: string };
+    };
+    expect([plain.layout, plain.add.position]).toEqual(["stack", "bottom"]);
+    const drawn = read(list({ layout: "table", add: { position: "top" } }));
+    expect(drawn.problems).toEqual([]);
+    const body = drawn.screens[0]?.body[0] as { layout: string; add: { position: string } };
+    expect([body.layout, body.add.position]).toEqual(["table", "top"]);
+  });
+
+  it("refuses a layout or a place the console does not draw", () => {
+    expect(read(list({ layout: "grid" })).problems.length).toBeGreaterThan(0);
+    expect(read(list({ add: { position: "left" } })).problems.length).toBeGreaterThan(0);
   });
 });
 

@@ -5,14 +5,8 @@ import { useTranslation, Trans } from "react-i18next";
 import { useReadDev, useReadEnvironmentPlan } from "#src/api/generated/api";
 import { DevDeployment } from "#src/components/dev-deployment";
 import { OutageCard, useOutage } from "#src/components/environment-outage";
-import { usePlace } from "#src/components/environment-state";
-import {
-  LoadError,
-  Loading,
-  MissingEnvironment,
-  StaleNotice,
-  missingPlace,
-} from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
+import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { LocalLink, useLocalKey } from "#src/components/local-link";
 import { describesNoWorkflow } from "#src/components/no-workflow-state";
 import {
@@ -25,7 +19,7 @@ import { RecentFailures } from "#src/components/overview/recent-failures";
 import { RunCharts, STATS_REVISION } from "#src/components/overview/run-charts";
 import { Tiles } from "#src/components/overview/tiles";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
+import { HeaderAction, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
@@ -37,7 +31,7 @@ import {
   staleHealth,
   unverified,
 } from "#src/lib/environment";
-import { environmentSettingsLink, type EnvironmentPlace, runsLink } from "#src/lib/links";
+import { environmentSettingsLink, runsLink } from "#src/lib/links";
 import { lastLocalHealth } from "#src/lib/local/relay";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
@@ -52,16 +46,13 @@ function EnvironmentPage() {
   const { t } = useTranslation(["dashboard", "common"]);
   const canWrite = useCanWrite();
   const params = Route.useParams();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.dashboard") }]);
+  const { project, environment, place, ids, crumbs } = page;
   const { health, outage } = useOutage(place, environment);
   const dev = useReadDev(place?.projectId ?? "", place?.environmentId ?? "", {
     query: { enabled: outage !== undefined && environment?.deployedByTool === true, retry: false },
   });
   // Its ids once the list of the projects names them: the address gives the identifiers.
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
   // Local (ADR 0020): read by this browser, once it has the key.
   const key = useLocalKey(ids.projectId, ids.environmentId);
   // Unread because the code declares no workflow: nothing is down, the page says so as the other
@@ -73,21 +64,9 @@ function EnvironmentPage() {
       enabled: place !== undefined && health.data?.environment.state === "unread",
     },
   });
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.dashboard") },
-  );
 
   if (!project || !environment || !place) {
-    const title = missing ? missingPlace(project) : t("common:words.environment");
-    return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} />
-      </>
-    );
+    return <EnvironmentUnread page={page} name={t("common:words.environment")} />;
   }
 
   const local = environment.readByBrowser;

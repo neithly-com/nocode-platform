@@ -248,6 +248,12 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   ADR 0063): a review whose text starts with `Approved by reviewer`, or an approval of GitHub. Any
   commit pushed after it, a merge of `dev` included, needs a second pass of the reviewer agent.
   Never write that verdict without the review, nor set the status by hand.
+- A pull request does not merge while a review thread is open (the rule of dev, "resolve conversations
+  before merging"): each inline comment of the reviewer is dealt with, then resolved, before the
+  auto-merge is switched on. Fix what is right, or answer why not; then resolve the thread
+  (`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/comments/{comment_id}/resolve`, the ids from
+  `GET .../pulls/{n}/ccr/review_threads`). A pull request left with an open thread leaves the merge
+  queue with `BRANCH_PROTECTIONS` and holds the ones behind it.
 - Merge `dev` into a pull request only to settle a conflict: the merge queue tests each one with the
   latest `dev` anyway, and a merge costs a run of the CI and a review. The queue leaves out the e2e:
   they run on `staging`, after each promotion. It merges with a merge commit, whatever `--rebase` asks.
@@ -342,7 +348,11 @@ When you upgrade one of these libraries, update or remove its entry.
   relational queries take object filters (`db.query.<table>.findMany({ where: { id } })`).
   `drizzle()` takes `{ connection, relations }`.
 - NestJS 12: validate with `@Body({ schema })` (Standard Schema, zod) and the global
-  `StandardSchemaValidationPipe`; shape responses with `@SerializeOptions({ schema })`. Method
+  `StandardSchemaValidationPipe`. A route is written with `@Route.get|post|put|patch|delete(path,
+  { access, returns, errors })` (`apps/api/src/routes/route.ts`), which sets its method, its
+  rights, the checked answer and its OpenAPI; `@Owner()` gives the account signed in; types come
+  from `@repo/schemas` (`NewApiKey`), not `z.output<...>`. A route moved to this style keeps the
+  OpenAPI document byte for byte: build, run `node dist/openapi.js` before and after, `diff`. Method
   names are the OpenAPI `operationId`s, so they are unique across controllers and name the
   generated hooks (`checkHealth` → `useCheckHealth`). After an API change, the web app picks
   it up through `turbo run generate`.

@@ -33,6 +33,12 @@ describe("what a backup leaves out", () => {
     expect(isCache("data/.shared-store/packages/v11/files/00")).toBe(true);
     expect(isCache("data/p1/.store-view/v11/links")).toBe(true);
     expect(isCache("data/p1/.pnpm-store/v10")).toBe(true);
+    expect(isCache("data/workspaces/p1/.cache/node/x")).toBe(true);
+    expect(isCache("data/workspaces/p1/.local/share/pnpm/store/v10")).toBe(true);
+    expect(isCache("data/workspaces/.shared-store/v11")).toBe(true);
+    // A `.cache` that is not in the home of a project stays in the backup.
+    expect(isCache("data/toolchains/python/.cache/x")).toBe(false);
+    expect(isCache("data/workspaces/p1/work/.local/keep.txt")).toBe(false);
     expect(isCache("data/p1/src/node_modules_notes.md")).toBe(false);
     expect(isCache("data/p1/work/package.json")).toBe(false);
   });

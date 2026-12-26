@@ -8,7 +8,7 @@ Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une 
 
 ![L'organigramme d'un workflow avec une condition et une attente](../images/fr/visual-editor-flowchart.webp)
 
-Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisissez une étape ou une route par son nom au-dessus du schéma. Une partie ouvre sa ligne dans la [vue Code](code-view.md).
+Les fonctions ont les mêmes vues, en lecture seule : choisissez une étape par son nom dans la colonne de gauche. Une partie ouvre sa ligne dans la [vue Code](code-view.md). Les contrôleurs s'y modifient aussi : voir [Routes](routes.md).
 
 ## Modifier un nœud
 
@@ -59,6 +59,7 @@ La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
 Le tiroir commence par la **Table**.
 
 - **Où** : _et_ ou _ou_ se choisit une fois par niveau, dans **Reliées par**. Les groupes s'imbriquent sur trois niveaux.
+- **Insérer une ligne** : un bloc rouge liste les colonnes obligatoires que la ligne ne donne pas encore, car la base refuse la ligne sans elles. L'étape porte une marque rouge qui les nomme toutes. **Ajouter ces valeurs** met chacune dans le formulaire, en lisant le champ d'entrée du même nom s'il y en a un ; une colonne sans tel champ est écrite `undefined`, et le code ne compile pas tant que vous n'avez pas choisi sa valeur.
 - **Agréger une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.
 - **Ajouter une colonne calculée** : **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
 
