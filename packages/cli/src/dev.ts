@@ -87,7 +87,7 @@ async function load(folder: string): Promise<Loaded> {
 
 /**
  * The extensions this one requires, found among the folders `--with` gives, and the folders beside
- * the extension: the registry is not read by the command (#2035). Those they require come too.
+ * the extension: the registry is not read by the command (#2060). Those they require come too.
  */
 async function required(main: Loaded, given: readonly string[]): Promise<Loaded[]> {
   const candidates = new Map<string, string>();
@@ -252,7 +252,7 @@ export async function installInto(
     }
     if (plan.operations.some((operation) => operation.op === "table")) {
       problems.push(
-        `${loaded.extension.id} has tables, and the test project has no database yet (#2036)`,
+        `${loaded.extension.id} has tables, and the test project has no database yet (#2061)`,
       );
     }
     inputs.push({

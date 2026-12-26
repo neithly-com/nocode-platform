@@ -24,7 +24,7 @@ that kind only after publishing, or by cloning the tool.
   neither a clone nor the generator installed. The generator gives its starter unformatted
   (`@repo/generator/starter-raw`): the formatter is a native library, left out of the command.
 - **What the extension requires is installed first.** Found in the folders beside it, or given with
-  `--with <folder>`; those they require come too. The registry is not read (#2035).
+  `--with <folder>`; those they require come too. The registry is not read (#2060).
 - **The settings a plan is for** are chosen with `--set name=value` (booleans and choices), else their
   defaults.
 - **The project is hidden and ignored.** `.neithly-studio` starts with a dot, so `build`, `check` and the
@@ -56,8 +56,8 @@ flowchart LR
 - **A project in the temporary folder of the machine**: its packages would be installed again each
   time, and the author could not open it to see what was written.
 - **Reading the registry for what is required**: needs the signed registry, the network and a
-  choice of version; later (#2035).
-- **A database in the test project**: an extension with tables is refused for now (#2036).
+  choice of version; later (#2060).
+- **A database in the test project**: an extension with tables is refused for now (#2061).
 
 ## Consequences
 

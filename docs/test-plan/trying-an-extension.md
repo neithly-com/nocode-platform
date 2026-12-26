@@ -7,5 +7,5 @@
 | I     | `--set` names a boolean or a choice of the extension, with a value it accepts.                                       | covered: `cli/dev.test.ts` |
 | I     | A mistake in `extension.ts` is told with its file and its line.                                                      | covered: `cli/dev.test.ts` |
 | D     | An extension it requires that is not beside it nor given with `--with` is refused with the way to give it.           | covered: `cli/dev.test.ts` |
-| B     | An extension with tables is refused until the test project has a database (#2036).                                   | covered: `cli/dev.test.ts` |
+| B     | An extension with tables is refused until the test project has a database (#2061).                                   | covered: `cli/dev.test.ts` |
 | S     | The preview, `check` and `build` never read the test project: its packages would be taken for the extension's files. | covered: `cli/dev.test.ts` |
