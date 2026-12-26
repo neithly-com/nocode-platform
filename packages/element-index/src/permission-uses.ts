@@ -69,8 +69,11 @@ export function readPermissionUses(
     const asking = ASKING.has(calledName(call, source) ?? "");
     for (const argument of argumentsOf(call)) {
       if (asking) {
-        // `can(user, "orders.cancel")` gives the user first: the name is the first string it holds.
-        for (const name of namesOf(argument, source)) add(name, call);
+        // `can(user, "orders.cancel", id)` gives the user first and a row after the name: only the
+        // first argument that holds names is read, all the names of it (`{ any: [...] }`).
+        const names = namesOf(argument, source);
+        for (const name of names) add(name, call);
+        if (names.length > 0) break;
         continue;
       }
       if (argument.name !== "ObjectExpression") continue;

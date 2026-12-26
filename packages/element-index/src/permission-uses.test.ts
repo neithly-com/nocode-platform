@@ -68,6 +68,12 @@ describe("permission uses", () => {
     ]);
   });
 
+  it("reads only the name of a call, not a row it also gets as a string", () => {
+    const text = `export const ok = can(user, "orders.cancel", "ord_42");`;
+    const { permissionUses } = readFile("apps/api/src/orders/orders.function.ts", text);
+    expect(permissionUses?.map((use) => use.name)).toEqual(["orders.cancel"]);
+  });
+
   it("does not read a name it cannot know: a constant, or a template with ${}", () => {
     const text = `
       const NAME = "orders.cancel";
