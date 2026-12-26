@@ -105,6 +105,8 @@ Mettez le nom de votre copie, aux deux endroits. Elle est listée avant que rien
 Sans Compose, `backups` est le dossier que vous avez donné à l'updater, comme
 `/srv/neithly-studio-backups`.
 
+Une copie laisse de côté les paquets des projets. Au démarrage, l'outil réinstalle ceux d'où tourne Dev, ce qui prend un moment et demande le réseau : jusque-là, les applications de Dev sont arrêtées. S'il n'y arrive pas, Dev reste arrêté et les journaux de l'outil le disent : redéployez Dev une fois le réseau revenu.
+
 Une copie va avec la version qui l'a faite. Après une mise à jour ratée, la version précédente tourne
 déjà. Après une mise à jour réussie, revenez d'abord à la version précédente : avec Compose, mettez son
 étiquette, comme `v2026.12.20`, dans `image:` de l'outil, puis lancez
@@ -174,7 +176,7 @@ projet sans remote), les certificats et les secrets. Outil arrêté, et sans ce 
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='node_modules' --exclude='.pnpm-store' --exclude='.store-view' --exclude='.shared-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
 docker start neithly-studio
 ```
 

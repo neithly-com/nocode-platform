@@ -164,6 +164,34 @@ function blockProblems(workflow: IndexedWorkflow, elements: readonly IndexedElem
   });
 }
 
+/**
+ * A transaction of a route that calls a method of a service which calls over HTTP in its own code
+ * (`httpMethods`): the same warning as for a call written in the route. A call the index cannot
+ * follow (a method that calls another, a class it does not read) says nothing.
+ */
+function serviceProblems(read: readonly IndexedFile[]): Problem[] {
+  const http = new Map(
+    read.flatMap((file) => file.httpMethods ?? []).map((each) => [each.place, each.methods]),
+  );
+  return read.flatMap((file) =>
+    (file.serviceCalls ?? []).flatMap((call): Problem[] =>
+      http.get(placeOf(file.path, call.reference))?.includes(call.method)
+        ? [
+            {
+              severity: "warning",
+              code: "http-in-transaction",
+              ...said("problem.httpInBlock", {
+                step: `${call.step}: ${call.reference.local}.${call.method}`,
+              }),
+              path: file.path,
+              at: call.at,
+            },
+          ]
+        : [],
+    ),
+  );
+}
+
 /** The files of elements that clash, as a sentence lists them. */
 const filesOf = (group: readonly { path: string }[]) =>
   group.map((each) => nameOfFile(each.path)).join(", ");
@@ -314,6 +342,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   );
 
   problems.push(...workflows.flatMap((workflow) => blockProblems(workflow, elements)));
+  problems.push(...serviceProblems(read));
   problems.push(...callerless(workflows));
   problems.push(...columnsGoneForOldVersions(elements));
   const routes = read.flatMap((file) => file.routes ?? []);

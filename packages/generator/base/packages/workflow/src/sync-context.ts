@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { type CallProblem, isRefusal, KEPT_PROBLEMS, problemOf } from "./call-problems";
 import { CallsInFlight } from "./calls-in-flight";
@@ -21,7 +22,13 @@ import type {
 import { currentStep, type EngineContext, inPlace } from "./current";
 import { toMilliseconds } from "./duration";
 import type { EngineLogger } from "./engine";
-import { isFinal, leftRunning, notInTransaction, swallowedStatement } from "./errors";
+import {
+  isFinal,
+  leftRunning,
+  notInTransaction,
+  swallowedStatement,
+  WorkflowError,
+} from "./errors";
 import type { CommitKey } from "./idempotency";
 import { MAX_STEPS_OF_RUN, StepLimitReached } from "./limits";
 import type { Registry, WorkflowDefinition } from "./registry";
@@ -41,6 +48,8 @@ export interface SyncDeps {
 /** What one call of a workflow shares between its contexts. */
 interface Call {
   deps: SyncDeps;
+  /** Where the workflow writes: the store of the engine, or the transaction lent to the call. */
+  store: Store;
   id: string;
   seen: Set<string>;
   undos: PendingUndo[];
@@ -101,7 +110,7 @@ class SynchronousContext implements EngineContext {
 
   constructor(call: Call, prefix: string) {
     this.call = call;
-    this.store = call.deps.store;
+    this.store = call.store;
     this.prefix = prefix;
   }
 
@@ -510,13 +519,17 @@ export async function runSync<Output>(
   input: unknown,
   onRun?: () => void,
   commitKey?: CommitKey,
+  lent?: { tx: WorkflowDb; exact: boolean },
 ): Promise<Output> {
+  if (lent?.exact) {
+    refuseUndeclared(workflow, input);
+  }
   const parsed = workflow.input.parse(input);
   const turn = turnOf(workflow, parsed);
   // From here the call is counted by its end: a refusal before is for `countStopped`.
   const call = (held?: HeldTurn) => {
     onRun?.();
-    return runCall(deps, workflow, parsed, held, commitKey);
+    return runCall(deps, workflow, parsed, held, commitKey, lent?.tx);
   };
   return turn === undefined ? call() : deps.requestTurns.run(turn, call);
 }
@@ -527,10 +540,12 @@ async function runCall<Output>(
   parsed: unknown,
   turn?: HeldTurn,
   commitKey?: CommitKey,
+  tx?: WorkflowDb,
 ): Promise<Output> {
   const limit = Promise.withResolvers<never>();
   const call: Call = {
     deps,
+    store: tx ? deps.store.within(tx) : deps.store,
     id: randomUUID(),
     seen: new Set(),
     undos: [],
@@ -563,6 +578,26 @@ async function runCall<Output>(
     await countEnd(deps, workflow.slug, problem);
     await keepProblem(deps, workflow.slug, problem);
     throw thrown;
+  }
+}
+
+/**
+ * A workflow an extension calls takes the fields it declares and no other: a schema strips what it
+ * does not know, which would hide that a caller sent a `role` the workflow never asked for.
+ * Refused before anything runs. Only an object schema declares fields; any other is left to itself.
+ */
+function refuseUndeclared(workflow: WorkflowDefinition, input: unknown) {
+  const schema = workflow.input;
+  if (!(schema instanceof z.ZodObject) || typeof input !== "object" || input === null) {
+    return;
+  }
+  const declared = new Set(Object.keys(schema.shape));
+  const extra = Object.keys(input).filter((key) => !declared.has(key));
+  if (extra.length > 0) {
+    throw new WorkflowError(
+      422,
+      `The workflow ${workflow.slug} does not take: ${extra.join(", ")}. It takes: ${[...declared].join(", ")}.`,
+    );
   }
 }
 

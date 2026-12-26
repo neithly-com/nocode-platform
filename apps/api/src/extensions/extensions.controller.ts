@@ -264,7 +264,9 @@ export class ExtensionsController {
   @SerializeOptions({ schema: extensionPreviewSchema })
   @ApiOkResponse({ standardSchema: extensionPreviewSchema.meta({ id: "ExtensionPreview" }) })
   @ApiNotFoundResponse({ description: "No such extension in the instance" })
-  @ApiConflictResponse({ description: "No valid plan for these settings" })
+  @ApiConflictResponse({
+    description: "No valid plan for these settings, or the branch is protected (branch_protected)",
+  })
   previewProjectExtension(
     @Param({ schema: projectExtensionParams })
     { projectId, extensionId }: z.output<typeof projectExtensionParams>,
@@ -279,7 +281,10 @@ export class ExtensionsController {
   @SerializeOptions({ schema: addedExtensionSchema })
   @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
   @ApiNotFoundResponse({ description: "No such extension in the instance" })
-  @ApiConflictResponse({ description: "It cannot be added as asked: the problems say why" })
+  @ApiConflictResponse({
+    description:
+      "It cannot be added as asked: the problems say why, or the branch is protected (branch_protected)",
+  })
   addProjectExtension(
     @Param({ schema: projectExtensionParams })
     { projectId, extensionId }: z.output<typeof projectExtensionParams>,
@@ -310,7 +315,10 @@ export class ExtensionsController {
   @HttpCode(201)
   @SerializeOptions({ schema: addedExtensionSchema })
   @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
-  @ApiConflictResponse({ description: "It cannot be removed as asked: the problems say why" })
+  @ApiConflictResponse({
+    description:
+      "It cannot be removed as asked: the problems say why, or the branch is protected (branch_protected)",
+  })
   removeProjectExtension(
     @Param({ schema: projectExtensionParams })
     { projectId, extensionId }: z.output<typeof projectExtensionParams>,
@@ -328,7 +336,10 @@ export class ExtensionsController {
   @HttpCode(201)
   @SerializeOptions({ schema: addedExtensionSchema })
   @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
-  @ApiConflictResponse({ description: "A route it does not have, or two routes on one path" })
+  @ApiConflictResponse({
+    description:
+      "A route it does not have, two routes on one path, or a protected branch (branch_protected)",
+  })
   setProjectExtensionOverrides(
     @Param({ schema: projectExtensionParams })
     { projectId, extensionId }: z.output<typeof projectExtensionParams>,

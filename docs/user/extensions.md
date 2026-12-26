@@ -58,10 +58,10 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 ![The window that adds a module to a project](images/en/extensions-add-module.webp)
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. Pick the branch, the applications and the settings. You can rename its tables and columns here: only the names in the database change, and an update keeps yours.
+2. The window goes by steps, each there only when it has something to ask. **Where to add it**: pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Settings**, when the module has some. **Tables**, when the module brings some: rename its tables and columns here; only the names in the database change, and an update keeps yours. **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
 3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change. If a file it writes was saved in the meantime, from another tab for instance, nothing is written: start again.
 
-Before writing, the dialog shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
+Before writing, the last step shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
 
 | It plugs into                | What it can do                                        |
 | ---------------------------- | ----------------------------------------------------- |
@@ -102,6 +102,8 @@ An extension can say what it needs, what it does not go with, and what it adapts
 | Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says                                                                                                                                                                                                                      |
 | **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name                                                                                                                                                                                                          |
 
+- The settings of a module are the same in the whole project. When you add it to a second application with another choice, the box says what changes in the first one.
+- An update raises an npm package that only the module uses. A package your code uses too keeps your version. If the module needs another major version, adding or updating it is refused: change the version in your project first.
 - A path another module has is refused.
 - A rate limit counts each caller apart: behind a proxy of the same private network, the caller is the one the proxy names in `X-Forwarded-For`.
 - Route changes live in `neithly-studio.extensions.json`. An update keeps them, except for a route the new version no longer has.
@@ -136,6 +138,16 @@ To say that your extension is no longer maintained, add this to its `extension.j
 ```
 
 Only `status` is required. `replacedBy` is the `<owner>/<name>` of another extension. If you do not answer, the registry's maintainers can write the same block in your entry of `neithly-studio-registry`, by a public pull request; theirs wins, and it is lifted by removing it.
+
+### Move an extension to another account
+
+The id of an extension (`owner/name`) never changes once it is published, even when its repository moves to another account, a person's or an organization's, or when the account is renamed. The registry holds the link from the id to the repository, and the tool follows that link, not the name of the account. Tell the maintainers before you rename your account or transfer the repository, so that the link changes first: until it does, it still names the old repository. To move yours:
+
+1. Move or transfer the repository on GitHub, and keep `id` in `extension.json` as it is.
+2. Open an issue in `neithly-studio-registry` saying the id and the new repository. The maintainers review it and change `repository` in `registry/<owner>/<name>.json`; only they can.
+3. Tag a release in the new repository. Instances update from there; one installed from the old repository switches to the new one at its next update.
+
+An extension that is not in the registry is imported from a repository of its owner, as before.
 
 ## Screens of official extensions
 
