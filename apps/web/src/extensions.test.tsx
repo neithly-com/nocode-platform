@@ -1513,8 +1513,8 @@ describe("adding a module to a project", () => {
               original: "basic_auth_users",
               name: named ?? "basic_auth_users",
               columns: [
-                { key: "id", name: "id" },
-                { key: "email", name: "email" },
+                { key: "id", name: "id", type: "uuid" },
+                { key: "email", name: "email", type: "text" },
               ],
             },
           ],
@@ -1538,10 +1538,12 @@ describe("adding a module to a project", () => {
 
     // The tables have a step of their own, between where it goes and what it brings.
     await goOn(dialog);
-    const name = dialog.getByRole("textbox", { name: "Nom dans la base" });
+    const name = dialog.getByRole("textbox", { name: "Nom de la table" });
     await expect.element(name).toHaveValue("basic_auth_users");
     await name.fill("members");
-    await dialog.getByText("2 colonnes").click();
+    // Each column says its key and its type in words, beside the name it can take.
+    await expect.element(dialog.getByText("uuid", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("texte", { exact: true })).toBeVisible();
     await dialog.getByRole("textbox", { name: "email" }).fill("mail");
     await expect
       .poll(() => asked.at(-1)?.tables)
@@ -1553,6 +1555,52 @@ describe("adding a module to a project", () => {
     expect(added[0]?.tables).toEqual({
       basic_auth_users: { name: "members", columns: { email: "mail" } },
     });
+  });
+
+  it("folds the tables of an extension that brings several, the first open", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...preview,
+          tables: ["basic_auth_users", "basic_auth_sessions"],
+          renamable: [
+            {
+              original: "basic_auth_users",
+              name: "basic_auth_users",
+              columns: [{ key: "id", name: "id", type: "uuid" }],
+            },
+            {
+              original: "basic_auth_sessions",
+              name: "basic_auth_sessions",
+              columns: [
+                { key: "token", name: "token", type: "text" },
+                { key: "expiresAt", name: "expires_at", type: "timestamp" },
+              ],
+            },
+          ],
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await goOn(dialog);
+    await expect.element(dialog.getByText("1 colonne")).toBeVisible();
+    await expect.element(dialog.getByText("2 colonnes")).toBeVisible();
+    // Only the first table shows its form; the other opens on its chevron.
+    await expect.element(dialog.getByRole("textbox", { name: "Nom de la table" })).toBeVisible();
+    await expect.element(dialog.getByRole("textbox", { name: "token" })).not.toBeInTheDocument();
+    await dialog.getByText("2 colonnes").click();
+    await expect.element(dialog.getByRole("textbox", { name: "token" })).toBeVisible();
   });
 
   it("keeps the names on the screen when one is refused, so that it can be corrected", async () => {
@@ -1581,7 +1629,7 @@ describe("adding a module to a project", () => {
             {
               original: "basic_auth_users",
               name: named ?? "basic_auth_users",
-              columns: [{ key: "id", name: "id" }],
+              columns: [{ key: "id", name: "id", type: "uuid" }],
             },
           ],
         });
@@ -1596,7 +1644,7 @@ describe("adding a module to a project", () => {
     await userEvent.keyboard("{Escape}");
 
     await goOn(dialog);
-    const name = dialog.getByRole("textbox", { name: "Nom dans la base" });
+    const name = dialog.getByRole("textbox", { name: "Nom de la table" });
     await name.fill("Members");
     await expect
       .element(dialog.getByRole("alert"))

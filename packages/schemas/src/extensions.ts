@@ -382,7 +382,10 @@ export const extensionPreviewSchema = z.object({
     z.object({
       original: z.string(),
       name: z.string(),
-      columns: z.array(z.object({ key: z.string(), name: z.string() })),
+      columns: z.array(
+        // `type` is the Drizzle function of the column (`uuid`, `text`): the console says it in words.
+        z.object({ key: z.string(), name: z.string(), type: z.string() }),
+      ),
     }),
   ),
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
