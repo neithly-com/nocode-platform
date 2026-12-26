@@ -158,7 +158,8 @@
     "event": "Nouvel événement",
     "table": "Nouvelle table",
     "file": "Nouveau fichier",
-    "menu": "Créer un élément"
+    "menu": "Créer un élément",
+    "route": "Nouvelle route"
   },
   "test": {
     "noEnvironment": "Ce projet n'a pas d'environnement à tester.",
@@ -735,7 +736,8 @@
     "delete": "Supprimer…",
     "undoing": "Annulation…",
     "undo": "Annuler",
-    "closeNotice": "Fermer l'avis"
+    "closeNotice": "Fermer l'avis",
+    "newRoute": "Nouvelle route…"
   },
   "save": {
     "retryIn": "nouvel essai dans {{seconds}} s",
@@ -1054,7 +1056,11 @@
         "public": "Publique",
         "key": "Clé de l'API",
         "user": "Utilisateur connecté"
-      }
+      },
+      "controller": "Contrôleur",
+      "controllerIn": "{{file}} · {{folder}}",
+      "noController": "Ce dossier n'a pas encore de contrôleur.",
+      "noModule": "Ce dossier n'est dans aucun module : une route doit être listée dans l'un d'eux."
     },
     "read": {
       "open": "Lire des lignes",

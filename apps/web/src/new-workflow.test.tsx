@@ -1526,3 +1526,30 @@ export class CheckoutWorkflow implements WorkflowRun<Input> {
     expect(batches).toHaveLength(0);
   });
 });
+
+// « Nouvelle route » from the same menus (#2039): the window of a route in a controller, which it
+// asks first; the route is written in the one chosen, as a draft.
+describe("a new route from a folder", () => {
+  it("writes the route in the controller of the folder, asked first", async () => {
+    // A file of the orders folder open: the folder the window goes to.
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    // The module of the folder lists one controller: chosen at once.
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("orders.controller.ts");
+    await dialog.getByRole("button", { name: "Vide" }).click();
+    await dialog.getByLabelText("Chemin").fill("ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === CONTROLLER), SOON)
+      .toBeDefined();
+    const written = batches.flat().find((draft) => draft.path === CONTROLLER)!;
+    expect(written.content).toContain('@Get("ping")');
+    // What was there stays.
+    expect(written.content).toContain('@Post("/checkout")');
+    expect(written.baseSha).toBe(SHA);
+  });
+});

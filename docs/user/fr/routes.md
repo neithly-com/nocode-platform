@@ -4,7 +4,7 @@ Les routes d'un contrôleur se dessinent et se modifient dans l'éditeur. Choisi
 
 ## Nouvelle route
 
-**Nouvelle route…**, sous la liste, demande d'abord ce qui répond :
+**Nouvelle route…** est dans le menu **+** de l'explorateur, dans le menu du clic droit d'un dossier, et sous la liste des routes d'un contrôleur. Depuis un dossier, la fenêtre demande d'abord le **Contrôleur** où va la route : celui que le module du dossier liste, ou à choisir quand il en liste plusieurs. Elle demande ensuite ce qui répond :
 
 | Choisir                 | Quand                                                                                                    |
 | ----------------------- | -------------------------------------------------------------------------------------------------------- |

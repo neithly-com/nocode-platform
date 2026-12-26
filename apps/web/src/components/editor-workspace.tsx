@@ -54,6 +54,7 @@ import {
 import { NewEventDialog } from "#src/components/new-event-dialog";
 import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
+import { NewRouteInFolderDialog } from "#src/components/new-route-in-folder";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
 import { InstalledBlock } from "#src/components/packages/installed-block";
@@ -200,7 +201,7 @@ export function EditorWorkspace({
   const [retiring, setRetiring] = useState<{ path: string; open: boolean }>();
   // The dialog of a new element open, if one is.
   const [creating, setCreating] = useState<
-    "workflow" | "function" | "event" | "table" | "module"
+    "workflow" | "route" | "function" | "event" | "table" | "module"
   >();
   // The folder of the row last gone to in the tree: where a new element goes, before that of
   // the file open.
@@ -678,7 +679,7 @@ export function EditorWorkspace({
                     <Plus aria-hidden />
                   </Menu.Trigger>
                   <MenuPopup align="end" sideOffset={4} className="min-w-48">
-                    {(["workflow", "function", "event", "table"] as const).map((kind) => (
+                    {(["workflow", "route", "function", "event", "table"] as const).map((kind) => (
                       <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
                         {t(`create.${kind}`)}
                       </Menu.Item>
@@ -724,6 +725,10 @@ export function EditorWorkspace({
               onNewWorkflow={(folder) => {
                 setPlace(folder);
                 setCreating("workflow");
+              }}
+              onNewRoute={(folder) => {
+                setPlace(folder);
+                setCreating("route");
               }}
               onNewFunction={(folder) => {
                 setPlace(folder);
@@ -923,6 +928,20 @@ export function EditorWorkspace({
           typeStatus={languageServer.client ? languageServer.status : undefined}
           onRetryTypeChecks={(again) => languageServer.reconnect(again)}
           moduleDue={moduleDue}
+        />
+      )}
+      {drafts.data && (
+        <NewRouteInFolderDialog
+          project={project}
+          branch={branch}
+          folder={place ?? (path ? folderOf(path) : firstApi ? `apps/${firstApi.slug}/src` : "")}
+          drafts={drafts.data}
+          open={creating === "route"}
+          onOpenChange={(open) => setCreating(open ? "route" : undefined)}
+          onCreated={(file) => {
+            setCreating(undefined);
+            onOpen(file);
+          }}
         />
       )}
       {drafts.data &&

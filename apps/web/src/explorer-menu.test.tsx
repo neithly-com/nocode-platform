@@ -391,6 +391,7 @@ describe("the menu of the explorer", () => {
       )
       .toEqual([
         "Nouveau workflow…",
+        "Nouvelle route…",
         "Nouvelle fonction…",
         "Nouvel événement…",
         "Nouvelle table…",
@@ -726,7 +727,12 @@ describe("the menu of the explorer", () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, "src", ["packages", "db"]);
     await expect.element(menu.getByRole("menuitem", { name: "Nouvelle table…" })).toBeVisible();
-    for (const name of ["Nouveau workflow…", "Nouvelle fonction…", "Nouvel événement…"]) {
+    for (const name of [
+      "Nouveau workflow…",
+      "Nouvelle route…",
+      "Nouvelle fonction…",
+      "Nouvel événement…",
+    ]) {
       await expect.element(menu.getByRole("menuitem", { name })).not.toBeInTheDocument();
     }
   });

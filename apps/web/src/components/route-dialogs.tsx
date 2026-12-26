@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import type { ControllerEdit, Edit, IndexedTable, RouteColumn } from "@repo/element-index";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
@@ -126,6 +126,7 @@ export function NewRouteDialog({
   onEdit,
   onNewWorkflow,
   users,
+  controller,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -135,6 +136,8 @@ export function NewRouteDialog({
   users?: RouteUsers;
   /** Opens the creation of a workflow, for the route that needs one. */
   onNewWorkflow?: (() => void) | undefined;
+  /** Asked first, where the route goes in one of several controllers (opened from a folder). */
+  controller?: ReactNode;
 }) {
   const { t } = useTranslation("editor");
   const ids = {
@@ -206,7 +209,7 @@ export function NewRouteDialog({
         onOpenChange(next);
       }}
       placement="top"
-      className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
+      className="flex w-[min(calc(100vw-2rem),40rem)] max-w-none flex-col gap-4 p-5"
     >
       <Dialog.Title className="flex items-center gap-2 text-base font-semibold">
         <Globe aria-hidden className="size-4 text-muted-foreground" />
@@ -258,6 +261,7 @@ export function NewRouteDialog({
           })
         }
       >
+        {controller}
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">{t("flows.new.does")}</span>
           <ChoiceChips
@@ -272,30 +276,27 @@ export function NewRouteDialog({
             }}
           />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          {needsTable && (
-            <Field>
-              <RequiredLabel htmlFor={ids.table}>{t("flows.new.table")}</RequiredLabel>
-              <Combobox
-                id={ids.table}
-                options={tableOptions(tables)}
-                value={table}
-                onValueChange={(next) => {
-                  setTable(next);
-                }}
-              />
-            </Field>
-          )}
-          <Field className={needsTable ? undefined : "col-span-2"}>
-            <FieldLabel htmlFor={ids.summary}>{t("flows.doc.summary")}</FieldLabel>
-            <Input
-              id={ids.summary}
-              value={summary}
-              onChange={(event) => setSummary(event.target.value)}
+        {needsTable && (
+          <Field>
+            <RequiredLabel htmlFor={ids.table}>{t("flows.new.table")}</RequiredLabel>
+            <Combobox
+              id={ids.table}
+              options={tableOptions(tables)}
+              value={table}
+              onValueChange={(next) => {
+                setTable(next);
+              }}
             />
           </Field>
-        </div>
-        <div className="grid grid-cols-[8rem_1fr] gap-4">
+        )}
+        <div
+          className={cn(
+            "grid gap-4",
+            does === "crud"
+              ? "grid-cols-[8rem_minmax(0,1fr)]"
+              : "grid-cols-[8rem_minmax(0,1fr)_10rem]",
+          )}
+        >
           {does === "empty" ? (
             <Field>
               <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
@@ -329,8 +330,6 @@ export function NewRouteDialog({
               className="font-mono"
             />
           </Field>
-        </div>
-        <div className={cn("grid gap-4", does === "crud" ? "grid-cols-1" : "grid-cols-[8rem_1fr]")}>
           {does !== "crud" && (
             <Field>
               <FieldLabel htmlFor={ids.status}>{t("flows.new.answer")}</FieldLabel>
@@ -346,6 +345,16 @@ export function NewRouteDialog({
               </Select>
             </Field>
           )}
+        </div>
+        <div className="grid grid-cols-2 items-start gap-4">
+          <Field>
+            <FieldLabel htmlFor={ids.summary}>{t("flows.doc.summary")}</FieldLabel>
+            <Input
+              id={ids.summary}
+              value={summary}
+              onChange={(event) => setSummary(event.target.value)}
+            />
+          </Field>
           <div className={cn(chosen === "user" && ACCESS_AND_ROLES)}>
             <Field>
               <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
