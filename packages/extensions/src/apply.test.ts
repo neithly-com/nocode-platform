@@ -262,8 +262,8 @@ describe("installing a module", () => {
         original: "basic_auth_users",
         name: "members",
         columns: [
-          { key: "id", name: "id" },
-          { key: "email", name: "mail" },
+          { key: "id", name: "id", type: "uuid" },
+          { key: "email", name: "mail", type: "text" },
         ],
       },
     ]);
@@ -1194,8 +1194,8 @@ describe("removing a module", () => {
       expect.objectContaining({
         name: "members",
         columns: [
-          { key: "id", name: "id" },
-          { key: "email", name: "mail" },
+          { key: "id", name: "id", type: "uuid" },
+          { key: "email", name: "mail", type: "text" },
         ],
       }),
     ]);
@@ -1227,8 +1227,8 @@ describe("removing a module", () => {
       renames: { basic_auth_users: { columns: { id: "key" } } },
     });
     expect(result.tables[0]?.columns).toEqual([
-      { key: "id", name: "key" },
-      { key: "email", name: "mail" },
+      { key: "id", name: "key", type: "uuid" },
+      { key: "email", name: "mail", type: "text" },
     ]);
   });
 

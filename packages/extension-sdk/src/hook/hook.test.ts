@@ -8,6 +8,7 @@ const context = {
   env: {},
   settings: { maintenance: true },
   services: { db: "db" },
+  emit: async () => {},
   use: () => undefined,
 } satisfies ExtensionContext;
 

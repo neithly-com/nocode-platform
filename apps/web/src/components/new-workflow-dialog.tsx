@@ -5,6 +5,7 @@ import {
   defaultStatusOf,
   decoratorPathOf,
   ENGINE_REGISTRY_PATH,
+  eventsOfApp,
   guardPathOf,
   NEW_ROUTE_METHODS,
   NEW_ROUTE_STATUSES,
@@ -181,23 +182,7 @@ export function NewWorkflowDialog({
   const inApp = (path: string) => app !== undefined && path.startsWith(`${app}/`);
   const workflows = elements.flatMap((element) => (element.kind === "workflow" ? [element] : []));
   // The events of its application: the engine of an application knows only its own.
-  const events = elements
-    .flatMap((element) =>
-      element.kind === "event" &&
-      element.name !== undefined &&
-      element.declaredAs !== undefined &&
-      inApp(element.path)
-        ? [
-            {
-              name: element.name,
-              variable: element.declaredAs,
-              path: element.path,
-              fields: element.fields,
-            },
-          ]
-        : [],
-    )
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const events = eventsOfApp(elements, place);
   const event = events.find((known) => known.name === eventName) ?? events[0];
 
   const controller =

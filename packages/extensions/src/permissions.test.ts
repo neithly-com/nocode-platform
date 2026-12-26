@@ -46,4 +46,17 @@ describe("what a plan does beyond the permissions of its manifest (E7)", () => {
       expect.stringContaining('engines["neithly-studio"] has to be >='),
     ]);
   });
+
+  it("names an event the manifest leaves out, and the first version of the tool that takes one", () => {
+    const sends = plan({ op: "event", file: "src/said-hello.event.ts", label: "Said hello" });
+    expect(permissionProblems(sends, read(), "plans/default.json")).toEqual([
+      "extension.json: permissions.events does not name said-hello, which plans/default.json has",
+      expect.stringMatching(/>=2026\.12\.27 or later, the first version with workflow\.events@1$/),
+    ]);
+    const said = read({
+      permissions: { events: ["said-hello"] },
+      engines: { "neithly-studio": ">=2026.12.27" },
+    });
+    expect(permissionProblems(sends, said, "plans/default.json")).toEqual([]);
+  });
 });
