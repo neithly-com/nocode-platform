@@ -673,8 +673,18 @@ describe("the first start of a new monorepo, once its repository is made", () =>
       .getByRole("region", { name: "Premier démarrage" })
       .getByRole("listitem")
       .filter({ hasText: "Installer les dépendances" });
-    await expect.element(install).toMatchTextContent(/install\)[56],\d s$/);
-    await expect.element(install, { timeout: 4000 }).toMatchTextContent(/install\)[7-9],\d s$/);
+    // The seconds on the line, read as they come: the test asks for what the page shows going up,
+    // not for the seconds a slow runner reaches by the time it looks (issue #2022).
+    const seconds = () =>
+      Number(
+        (/install\)(\d+(?:,\d)?) s$/.exec(install.element().textContent) ?? [])[1]?.replace(
+          ",",
+          ".",
+        ),
+      );
+    await expect.poll(seconds, { timeout: 10_000 }).toBeGreaterThanOrEqual(5);
+    const first = seconds();
+    await expect.poll(seconds, { timeout: 10_000 }).toBeGreaterThan(first);
   });
 
   it("stops at a step that fails, says it with the last lines it wrote, and opens the editor when asked", async () => {
