@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Review } from "#scripts/review-gate";
-import { bodyFor, SIGNER, signatureFor } from "#scripts/sign-review";
+import { bodyFor, scopeOf, SIGNER, signatureFor } from "#scripts/sign-review";
 
 const HEAD = "c0ffee";
 const ADMINS = new Set(["owner"]);
@@ -71,5 +71,18 @@ describe("bodyFor", () => {
     expect(bodyFor("APPROVE", url)).toBe(`Approved by reviewer: signed for the review ${url}.`);
     expect(bodyFor("REQUEST_CHANGES", url)).toMatch(/^Blocked by reviewer: /);
     expect(bodyFor("REQUEST_CHANGES", undefined)).toMatch(/^Blocked by reviewer: .*taken back/);
+  });
+});
+
+describe("scopeOf", () => {
+  it("looks at no pull request after a run of the queue", () => {
+    expect(scopeOf({ event: "merge_group" })).toEqual([]);
+  });
+
+  it("looks at the pull request of a review, and at all of them when it cannot tell which", () => {
+    expect(scopeOf({ event: "pull_request_review", pull_requests: [{ number: 7 }] })).toEqual([7]);
+    expect(scopeOf({ event: "pull_request_review", pull_requests: [] })).toBe("all");
+    expect(scopeOf({ event: "push" })).toBe("all");
+    expect(scopeOf(undefined)).toBe("all");
   });
 });
