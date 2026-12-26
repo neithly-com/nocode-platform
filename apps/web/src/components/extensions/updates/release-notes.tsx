@@ -6,7 +6,6 @@ import { githubRepository, Readme } from "#src/components/readme";
 import { Button } from "#src/components/ui/button";
 import { Summary } from "#src/components/ui/disclosure";
 import { InlineCode } from "#src/components/ui/inline-code";
-import { usePreference } from "#src/lib/preferences";
 import { day } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
@@ -42,7 +41,6 @@ function Release({
   isNewest: boolean;
 }) {
   const { t } = useTranslation("extensions");
-  const timeZone = usePreference((preferences) => preferences.timeZone);
   const [open, setOpen] = useState(isNewest);
   return (
     <details
@@ -53,8 +51,9 @@ function Release({
       <Summary className="cursor-pointer px-3 py-2.5">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           <span className="font-medium">{version}</span>
+          {/* A day the author wrote, the same wherever it is read. */}
           {date !== null && (
-            <span className="text-xs text-muted-foreground">{day(date, timeZone)}</span>
+            <span className="text-xs text-muted-foreground">{day(date, "utc")}</span>
           )}
           {/* Closed, it still says it is the one that speaks of a name that goes. */}
           {!open && names.length > 0 && (

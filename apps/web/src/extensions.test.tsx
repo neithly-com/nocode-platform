@@ -1621,7 +1621,7 @@ describe("adding a module to a project", () => {
           version: "0.9.5",
           date: "2026-12-02",
           text: `- Column \`expires\` of \`sessions\` renamed to \`expires_at\`.\n${long}`,
-          names: ["expires"],
+          names: ["basic_auth_sessions.expires"],
         },
         { version: "0.9.2", date: null, text: "- Sign-in is faster.", names: [] },
       ],
@@ -1675,7 +1675,9 @@ describe("adding a module to a project", () => {
       expect(dialog.getByText(/renamed to/).elements()).toHaveLength(0);
       // Closed, the version that speaks of a name says so; the others say nothing.
       const older = dialog.getByText("0.9.5", { exact: true });
-      await expect.element(dialog.getByText(/parle de/)).toMatchTextContent(/parle de expires/);
+      await expect
+        .element(dialog.getByText(/parle de/))
+        .toMatchTextContent(/parle de basic_auth_sessions.expires/);
       expect(dialog.getByText(/parle de/).elements()).toHaveLength(1);
 
       await older.click();

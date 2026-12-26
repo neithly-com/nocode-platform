@@ -472,7 +472,7 @@ export const extensionPreviewSchema = z.object({
           name: z.string(),
         }),
       ),
-      /** The changelog of the versions gone through, the newest first; `names` are those of `gone` it says. */
+      /** The changelog of the versions gone through, the newest first; `names` are those of `gone` it says, a column as `table.column`. */
       notes: z.array(
         z.object({
           version: z.string(),

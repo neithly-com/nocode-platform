@@ -38,6 +38,7 @@ import {
   resolveInstall,
 } from "@repo/extensions/dependencies";
 import { type Extension, extensionSchema } from "@repo/extensions/extension";
+import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
@@ -336,7 +337,7 @@ export class ProjectExtensionsService {
           version,
           date,
           text: text.length > MAX_NOTE ? `${text.slice(0, MAX_NOTE)}…` : text,
-          names: names.filter((each) => mentions(text, each, slug)).map(({ name }) => name),
+          names: names.filter((each) => mentions(text, each, slug)).map(goneLabel),
         })),
         silent: silentVersions(versions.get(key) ?? [], notes, from, to),
       };

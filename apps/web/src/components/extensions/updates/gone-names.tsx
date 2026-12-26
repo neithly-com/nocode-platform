@@ -1,3 +1,4 @@
+import { goneLabel } from "@repo/extensions/gone-names";
 import { KeyRound, SlidersHorizontal, Table2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -8,10 +9,8 @@ import { InlineCode } from "#src/components/ui/inline-code";
 import { textLink } from "#src/components/ui/text-link";
 
 type Update = ExtensionPreview["updates"][number];
-type Gone = Update["gone"][number];
 
 const ICONS = { table: Table2, column: Table2, variable: KeyRound, setting: SlidersHorizontal };
-const nameOf = ({ table, name }: Gone) => (table === null ? name : `${table}.${name}`);
 
 /**
  * The step of an update that loses names of the project (#1970), in two blocks: what the tool finds
@@ -59,12 +58,12 @@ function Found({ update: { to, gone } }: { update: Update }) {
             {gone.map((each) => {
               const Icon = ICONS[each.kind];
               return (
-                <tr key={`${each.kind} ${nameOf(each)}`} className="border-t align-top">
+                <tr key={`${each.kind} ${goneLabel(each)}`} className="border-t align-top">
                   <td className="px-3 py-2">
                     <span className="flex items-start gap-2">
                       <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-status-waiting" />
                       <span className="wrap-anywhere">
-                        {t(`updates.kind.${each.kind}`)} <InlineCode>{nameOf(each)}</InlineCode>
+                        {t(`updates.kind.${each.kind}`)} <InlineCode>{goneLabel(each)}</InlineCode>
                       </span>
                     </span>
                   </td>
@@ -84,7 +83,7 @@ function Found({ update: { to, gone } }: { update: Update }) {
 function Silent({ update: { gone, notes, silent, repository } }: { update: Update }) {
   const { t, i18n } = useTranslation("extensions");
   const explained = new Set(notes.flatMap(({ names }) => names));
-  if (silent.length === 0 || gone.every(({ name }) => explained.has(name))) return null;
+  if (silent.length === 0 || gone.every((each) => explained.has(goneLabel(each)))) return null;
   return (
     <Consequence tone="warning">
       <>
