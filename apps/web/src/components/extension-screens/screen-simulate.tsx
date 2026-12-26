@@ -16,6 +16,7 @@ import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { isInstalled, readAt } from "#src/lib/extension-screens";
 import { cn } from "#src/lib/utils";
 
@@ -54,12 +55,17 @@ function useChoices(where: Where, source: Source | undefined) {
  */
 function ScopeMark({ scope, label }: { scope: Scope; label: string }) {
   return (
-    <span role="img" aria-label={label} title={label} className="inline-flex items-center">
-      <span
-        aria-hidden
-        className={cn("size-2 bg-status-waiting", MARKS[scope === "group" ? "triangle" : "square"])}
-      />
-    </span>
+    <Tooltip content={label}>
+      <span role="img" aria-label={label} className="inline-flex items-center">
+        <span
+          aria-hidden
+          className={cn(
+            "size-2 bg-status-waiting",
+            MARKS[scope === "group" ? "triangle" : "square"],
+          )}
+        />
+      </span>
+    </Tooltip>
   );
 }
 
