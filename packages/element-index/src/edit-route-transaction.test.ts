@@ -358,3 +358,52 @@ ${inside}
     expect(codes(text)).not.toContain("http-in-transaction");
   });
 });
+
+describe("a part that is the value of a return (#1920)", () => {
+  const text = `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { clientsTable, type Db } from "@repo/db";
+import { Workflows } from "#src/workflows/workflows.module";
+import { CreateClientWorkflow } from "#src/clients/workflows/create-client.workflow";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(
+    private readonly db: Db,
+    @Inject(Workflows) private readonly workflows: Workflows,
+  ) {}
+
+  @Post()
+  async add(@Body() body: { name: string }) {
+    await this.db.delete(clientsTable);
+    return await this.workflows.run(CreateClientWorkflow, body);
+  }
+}
+`;
+  const launchAt = () =>
+    readFile(PATH, text).flows?.[0]?.outline.find((node) => node.kind === "launch")?.at
+      .from as number;
+
+  it("is put in a variable, which the route returns, when it is moved", () => {
+    const result = editWorkflow(PATH, text, {
+      kind: "move",
+      at: launchAt(),
+      place: { first: "run" },
+    });
+    expect("changes" in result).toBe(true);
+    const written = applyChanges(text, (result as { changes: never[] }).changes);
+    expect(written).toMatch(
+      /const result = await this\.workflows\.run\(CreateClientWorkflow, body\);\s+await this\.db\.delete\(clientsTable\);\s+return result;/,
+    );
+  });
+
+  it("keeps a part of a return that no gesture asks for as it is", () => {
+    const result = editWorkflow(PATH, text, {
+      kind: "attempts",
+      attempts: 1,
+      at: launchAt(),
+    } as never);
+    expect(result).toBeDefined();
+    if ("changes" in result)
+      expect(applyChanges(text, result.changes)).not.toContain("const result");
+  });
+});
