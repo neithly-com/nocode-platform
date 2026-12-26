@@ -10,7 +10,7 @@ const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`
 const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
 const SHORT_NAME = new RegExp(
-  `\\bimport\\s*\\{[^}]*\\b(?:route|node|field|reply|error)\\b[^}]*\\}\\s*${FROM_SDK}["']`,
+  `\\bimport\\s*\\{[^}]*\\b(?:route|node|field|reply|error|signIn|roles|hook|check)\\b[^}]*\\}\\s*${FROM_SDK}["']`,
 );
 
 /** Whether a file needs the short functions: an older tool has none to give it. */
@@ -45,3 +45,10 @@ export function asInstalled(path: string, text: string, slug: string) {
   const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
   return path.endsWith(".table.ts") ? withTablePrefix(imported, slug) : imported;
 }
+
+/** What the plan names a sign-in by: its text in lower case, the words joined by dashes (the SDK says the same). */
+export const providerName = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-|-$/g, "");

@@ -1,6 +1,6 @@
 # Extension SDK
 
-What an extension is written with: `@neithly-com/sdk`, under the MIT license (`@repo/extension-sdk` is the same, by the name it has in a project). `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
+What an extension is written with: `@neithly-com/sdk`, under the MIT license (`@neithly-com/sdk` is the same, by the name it has in a project). `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
 
 ## Contributions
 
@@ -52,6 +52,10 @@ The same extension, in functions that say their name first and give the editor t
 | ------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
 | `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@neithly-com/sdk`       | `defineRoute`                                                                       |
 | `node(name, options, handler)`                    | `@neithly-com/sdk`       | `defineNode`                                                                        |
+| `signIn(name, handler)`                           | `@neithly-com/sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
+| `hook.beforeRequest`, `.personCreated`            | `@neithly-com/sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
+| `hook.nestModule(module)`                         | `@neithly-com/sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
+| `check(name, handler)`                            | `@neithly-com/sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
 | `field(name, schema)`                             | `@neithly-com/sdk`       | A field of a node, and its name                                                     |
 | `table(name, columns)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                       |
 | `secret(column)`                                  | `@neithly-com/sdk/table` | `privateColumn`                                                                     |
@@ -88,6 +92,21 @@ export default route.get(
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 
 ## Providers, services and the person who calls
+
+`signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
+
+```ts
+import { signIn } from "@neithly-com/sdk";
+
+export default signIn("Email and password", async ({ request, settings, db }) => {
+  // The user as { id, roles? }, or null when the request is not for this sign-in.
+  return request.headers.authorization === settings.token ? { id: "u1" } : null;
+});
+```
+
+`roles(name, handler)`, in the same form, answers which role a person has (Permissions core only); `ref` and `set`, as options, answer the other two things the application asks it.
+
+`hook.beforeRequest` and `hook.personCreated` take an option before the handler, `{ order: "first" | "last" }`, and `hook.nestModule(module, { order })` after the module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` reads the project and says each fault with `problem`.
 
 - `kind: "roles"` answers which role a person has (`roleOf`, and `setRole` to give one). The Permissions extension is the one that does.
 - `kind: "service"` lends an object to the other extensions, under the key of its folder (`neithly-com--profiles`). An extension reads one with `context.use("neithly-com--profiles")`, and only if it declared that extension in `requires` or `integrates`.

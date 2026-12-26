@@ -8,13 +8,13 @@ Dans **Extensions**, ouvrez **Découvrir**, choisissez-en une et **Installer**. 
 
 ## 2. Ajouter un module à un projet
 
-Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** votre projet. La fenêtre montre ce qu'elle va écrire.
+Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** votre projet. Choisissez la branche et les applications : la fenêtre montre ce qu'elle va écrire, et les autres extensions qu'elle [demande ou exclut](../extensions.md#extensions-qui-se-demandent-ou-sexcluent).
 
 ![La fenêtre qui ajoute un module à un projet](../../images/fr/extensions-add-module.webp)
 
-## 3. Fusionner
+## 3. Commiter
 
-L'outil écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la.
+L'outil ajoute des brouillons à la branche et ne commite rien. Relisez-les dans l'éditeur, puis commitez.
 
 Une extension marquée **Non listée** n'a été vérifiée par personne : sa carte a un contour en pointillé et l'étiquette en haut, qui dit pourquoi quand on la survole.
 

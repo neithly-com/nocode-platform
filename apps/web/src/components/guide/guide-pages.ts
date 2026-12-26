@@ -20,6 +20,7 @@ export const GUIDE_PARTS = [
           "editor",
           "visual-editor",
           "functions",
+          "routes",
           "tables",
           "code-view",
           "commit",
@@ -77,6 +78,7 @@ export const GUIDE_PARTS = [
       {
         name: "guideExtend",
         pages: [
+          "guides/add-a-package",
           "guides/share-code-in-a-package",
           "guides/add-an-extension",
           "guides/create-an-extension",
