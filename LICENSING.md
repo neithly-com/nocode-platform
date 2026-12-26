@@ -38,6 +38,14 @@ They are yours. The files that the tool writes in your projects, and those it co
 sell them or hand them to your customers, under the licence you like, without naming anyone. The
 licence of the tool does not reach your projects.
 
+## The extensions you write
+
+`@neithly/sdk`, the package an extension is written with
+([`packages/extension-sdk`](packages/extension-sdk)), is under the
+[MIT License](packages/extension-sdk/LICENSE), and so are the files that `neithly-studio extension init`
+writes in your folder. Your extension is yours, under the licence you like. The rest of the tool,
+the `neithly-studio` command included, keeps the licence above.
+
 ## Third parties
 
 The libraries, fonts and programs the tool uses keep their own licences. The web console lists those
