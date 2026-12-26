@@ -1561,16 +1561,21 @@ describe("adding a module to a project", () => {
     await screen.getByRole("option", { name: /API principale/ }).click();
     await userEvent.keyboard("{Escape}");
 
+    await goOn(dialog);
     await expect
       .element(dialog.getByRole("alert"))
       .toHaveTextContent(
         `Le projet a déjà une table basic_auth_users, dans ${path} : donnez un autre nom à celle de l'extension.`,
       );
+    // The last step says it as well, and adds nothing until the table has another name.
+    await goOn(dialog, 1);
     await expect
       .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
       .toBeDisabled();
+    await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("textbox", { name: "Nom dans la base" }).fill("members");
     await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await goOn(dialog, 1);
     await expect
       .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
       .toBeEnabled();
