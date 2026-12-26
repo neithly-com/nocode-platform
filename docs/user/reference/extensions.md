@@ -88,6 +88,70 @@ export default route.get(
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 - `access` is `public`, `key` or `user`, never a role: you cannot know the roles of a project. Whoever installs the extension can ask for one, route by route.
 
+## Services of the project
+
+An extension asks the project to send an e-mail or to keep a file, without knowing who does it. Whoever installs it chooses, once for every extension: another extension, or their own code.
+
+> An extension that asks for a service, or answers one, needs `"engines": { "neithly-studio": ">=2026.12.28" }`, and names it in `permissions.asks` or `permissions.answers`.
+
+| Service  | What it does                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| `email`  | `send({ to, subject, text, html? })`                                                            |
+| `files`  | `save(path, content)`, `read(path)`, `link(path, { expires })` for `7d` at most, `remove(path)` |
+| `notify` | `send({ to, text })`, by SMS or push: `to` is the id of a person                                |
+| `ai`     | `ask(question, { context, output })`: a text, or the fields of `output`                         |
+
+```ts
+// src/receipt.route.ts
+import { email, files, route } from "@neithly-com/sdk";
+import { z } from "zod";
+
+import { pdfOf } from "./pdf";
+
+export default route.post(
+  "/orders/:id/receipt",
+  { access: "key", body: { to: z.email() } },
+  async ({ params, body }) => {
+    await files.save(`receipts/${params.id}.pdf`, await pdfOf(params.id));
+    const link = await files.link(`receipts/${params.id}.pdf`, { expires: "7d" });
+    await email.send({ to: body.to, subject: "Your receipt", text: link });
+    return { sent: true };
+  },
+);
+```
+
+- When nobody answers, the extension installs with a warning, and each call throws a 503 whose code is `service_missing`. `email.available` tells it beforehand, for an extension that can do without.
+- When who answers fails, their error reaches your code. A call that returns has succeeded.
+- An extension sees its own files only: two of them may save `logo.png`. In the project, `files` becomes `filesOf("acme--stripe")`: the tool writes it, you never do.
+- `files.read` throws a 404, `file_missing`, for a file that is not there. A path has no `..`.
+- The sender of an e-mail, and the model `ai` asks, are the choice of the project.
+
+A `*.answer.ts` file answers a service, with all its functions:
+
+```ts
+// src/smtp.answer.ts
+import { email } from "@neithly-com/sdk";
+
+import { transport } from "./transport";
+
+export default email.answer({
+  async send({ to, subject, text, html }, { settings }) {
+    await transport(settings).sendMail({ from: settings.from, to, subject, text, html });
+  },
+});
+```
+
+| `answer` of | Functions, and what each is given                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `email`     | `send({ to, subject, text, html })`                                                                                               |
+| `files`     | `save({ path, content })`, `read({ path })` gives bytes or `null`, `link({ path, seconds })` gives an address, `remove({ path })` |
+| `notify`    | `send({ to, text })`                                                                                                              |
+| `ai`        | `ask({ question, context, output })`: `output` is a JSON Schema the reply has to match, or nothing for a text                     |
+
+- Each function is given `settings`, `db` and `emit` after its input.
+- Throw when it could not be done: never return as if it had.
+- In a project, the same writing goes in `src/email.answer.ts` of the application, which imports from `@repo/extension-sdk`.
+
 ## Providers, services and the person who calls
 
 - `kind: "roles"` answers which role a person has (`roleOf`, and `setRole` to give one). The Permissions extension is the one that does.
@@ -117,5 +181,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |
 | `callHook(hook, request, context)`         | A hook at `api.request@1`           |
+
+`callRoute` and the others take `answers` in their context, such as `[email.answer({ send })]`: nobody answers in a test without it.
 
 The README of the package, `packages/extension-sdk/README.md`, has the examples.
