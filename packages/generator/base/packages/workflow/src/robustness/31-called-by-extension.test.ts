@@ -90,7 +90,7 @@ describe("a workflow of the project called by an extension", () => {
       slug: "new-person",
       trigger: { type: "http" },
       input: z.object({ email: z.string() }),
-      run: async (ctx) => {
+      run: async () => {
         await transaction("try-row", async () => {
           await step("w", async () => recordEffect(db, "inside"));
           throw new Error("nope");
