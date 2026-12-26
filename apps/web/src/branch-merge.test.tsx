@@ -607,6 +607,39 @@ describe("merging the branch worked on from its menu", () => {
     await expect.poll(() => sent.length).toBe(1);
   });
 
+  // An update of an extension that met a change of the person leaves conflict marks on its branch:
+  // merged, they broke the code of the target (#1462).
+  it("refuses to merge a branch that still holds conflict marks, and leads to the file", async () => {
+    reset("fast_forward");
+    compared = {
+      ...comparison("fast_forward"),
+      marked: ["packages/basic-auth/src/login.ts", "packages/basic-auth/src/register.ts"],
+    };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    const list = dialog.getByRole("list", {
+      name: "Fichiers qui contiennent encore des marqueurs de conflit",
+    });
+    await expect.element(list.getByText("packages/basic-auth/src/login.ts")).toBeVisible();
+    await expect.element(list.getByText("packages/basic-auth/src/register.ts")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Fusionner", exact: true }))
+      .toBeDisabled();
+    await expect.element(dialog.getByRole("link", { name: "Régler les conflits" })).toBeVisible();
+    expect(sent).toHaveLength(0);
+  });
+
+  it("says nothing of conflict marks when the comparison finds none", async () => {
+    reset("fast_forward");
+    compared = { ...comparison("fast_forward"), marked: [] };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    expect(dialog.getByText("marqueurs de conflit").elements()).toHaveLength(0);
+    expect(dialog.getByRole("link", { name: "Régler les conflits" }).elements()).toHaveLength(0);
+  });
+
   it("lists the files in conflict and merges nothing", async () => {
     reset("conflicts", ["src/orders.ts"]);
     const screen = await renderApp("/projects/boutique/editor");

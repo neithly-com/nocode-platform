@@ -50,6 +50,8 @@ const TEMPLATES = {
   sameFunction: "{{file}} and {{other}} would both be called {{name}}",
   routeTaken:
     "{{key}} and {{other}} would both answer {{route}}: give that route of {{other}} another path first",
+  sameRoute: "{{key}} and {{other}} would both answer {{route}}",
+  noRoute: "{{key}} has no route {{route}}",
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",

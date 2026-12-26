@@ -244,6 +244,48 @@ function ListView({ component, where }: { component: ListComponent; where: Where
   if (!available) return null;
   const read = document.data ? readAt(document.data.value, component.path) : undefined;
   const rows = Array.isArray(read) ? read.slice(0, component.maxItems) : [];
+  const table = component.layout === "table";
+  const fieldsOf = (index: number) =>
+    component.item.map((field) => (
+      <DocumentField
+        key={field.path}
+        where={where}
+        bare={table}
+        component={{
+          ...field,
+          document: component.document,
+          path: `${component.path}.${index}.${field.path}`,
+        }}
+      />
+    ));
+  const removeOf = (index: number) =>
+    component.removable && (
+      <IconButton
+        label={t("list.remove")}
+        className="text-status-failed"
+        disabled={!canWrite}
+        onClick={() =>
+          void save(
+            component.path,
+            rows.filter((_, other) => other !== index),
+          )
+        }
+      >
+        <Trash2 aria-hidden />
+      </IconButton>
+    );
+  const add = component.add && (
+    <Button
+      className="w-fit"
+      variant="outline"
+      size="sm"
+      disabled={!canWrite || rows.length >= component.maxItems}
+      onClick={() => void save(component.path, [...rows, generated(component.add?.default)])}
+    >
+      {sayIn(i18n.language, component.add.label, where.messages)}
+    </Button>
+  );
+  const above = component.add?.position === "top";
   return (
     <div className="flex flex-col gap-2">
       {document.isError && (
@@ -251,53 +293,53 @@ function ListView({ component, where }: { component: ListComponent; where: Where
           {t("field.loadFailed")}
         </span>
       )}
-      <ul className="flex flex-col divide-y rounded-md border">
-        {rows.map((_row, index) => (
-          // The index is the identity of a row of a document that has none of its own.
-          // eslint-disable-next-line react/no-array-index-key
-          <li key={index} className="flex items-center justify-between gap-4 px-3 py-2">
-            <div className="flex flex-1 flex-wrap items-center gap-4">
-              {component.item.map((field) => (
-                <DocumentField
-                  key={field.path}
-                  where={where}
-                  component={{
-                    ...field,
-                    document: component.document,
-                    path: `${component.path}.${index}.${field.path}`,
-                  }}
-                />
+      {above && add && <div className="flex justify-end">{add}</div>}
+      {table ? (
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b text-left text-muted-foreground">
+                {component.item.map((field) => (
+                  <th key={field.path} className="px-3 py-2 font-normal">
+                    {sayIn(i18n.language, field.label, where.messages)}
+                  </th>
+                ))}
+                {component.removable && (
+                  <th className="w-10 px-3 py-2">
+                    <span className="sr-only">{t("list.remove")}</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((_row, index) => (
+                // The index is the identity of a row of a document that has none of its own.
+                // eslint-disable-next-line react/no-array-index-key
+                <tr key={index} className="border-b last:border-b-0">
+                  {fieldsOf(index).map((field) => (
+                    <td key={field.key} className="px-3 py-2">
+                      {field}
+                    </td>
+                  ))}
+                  {component.removable && <td className="px-3 py-2">{removeOf(index)}</td>}
+                </tr>
               ))}
-            </div>
-            {component.removable && (
-              <IconButton
-                label={t("list.remove")}
-                className="text-status-failed"
-                disabled={!canWrite}
-                onClick={() =>
-                  void save(
-                    component.path,
-                    rows.filter((_, other) => other !== index),
-                  )
-                }
-              >
-                <Trash2 aria-hidden />
-              </IconButton>
-            )}
-          </li>
-        ))}
-      </ul>
-      {component.add && (
-        <Button
-          className="w-fit"
-          variant="outline"
-          size="sm"
-          disabled={!canWrite || rows.length >= component.maxItems}
-          onClick={() => void save(component.path, [...rows, generated(component.add?.default)])}
-        >
-          {sayIn(i18n.language, component.add.label, where.messages)}
-        </Button>
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="flex flex-col divide-y rounded-md border">
+          {rows.map((_row, index) => (
+            // The index is the identity of a row of a document that has none of its own.
+            // eslint-disable-next-line react/no-array-index-key
+            <li key={index} className="flex items-center justify-between gap-4 px-3 py-2">
+              <div className="flex flex-1 flex-wrap items-center gap-4">{fieldsOf(index)}</div>
+              {removeOf(index)}
+            </li>
+          ))}
+        </ul>
       )}
+      {!above && add}
     </div>
   );
 }

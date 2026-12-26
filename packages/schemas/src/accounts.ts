@@ -55,12 +55,14 @@ export const firstAccountSchema = z.object({
     .max(100, { error: () => say("account.name") }),
   password: passwordSchema,
 });
+export type FirstAccount = z.output<typeof firstAccountSchema>;
 
 /** No rule on the password here: one made before a rule changed still signs in. */
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(PASSWORD_MAX),
 });
+export type SignIn = z.output<typeof signInSchema>;
 
 /** A person of the tool, as the admins see them. */
 /** No `hasPassword`: an admin has no use of it, and what they read holds nothing of the secret. */

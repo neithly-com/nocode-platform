@@ -456,6 +456,8 @@
     "stepStillCalls": "{{path}}, step {{step}}, still calls {{call}}: it fails without the extension.",
     "stillCalls": "{{path}} still calls {{call}}: it fails without the extension.",
     "callsCut": "Some calls may not be listed: the search of the project was cut short.",
-    "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role."
+    "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",
+    "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",
+    "noRoute": "{{key}} has no route {{route}}."
   }
 }

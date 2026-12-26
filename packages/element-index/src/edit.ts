@@ -664,6 +664,7 @@ export function editWorkflow(
   }
   try {
     const writer = new Writer(path, text);
+    writer.elements = elements;
     make(writer, edit);
     writePasses(writer);
     const made = guarded(text, writer.changes, writer.source);

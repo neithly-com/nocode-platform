@@ -13,6 +13,8 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "brokenPlan", extension: "Named permissions" },
     { code: "missingPackage", package: "drizzle-orm", extension: "Basic Auth" },
     { code: "noDatabase" },
+    { code: "sameRoute", key: "POST /auth/login", other: "GET /auth/me", route: "GET /a" },
+    { code: "noRoute", key: "neithly-com--basic-auth", route: "GET /auth/gone" },
     { code: "spellingDropped", kept: "admin", dropped: "Admin" },
     { code: "noApplication" },
     { code: "notModule", id: "alice/go" },

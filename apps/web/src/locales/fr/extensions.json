@@ -473,6 +473,8 @@
     "stepStillCalls": "{{path}}, étape {{step}}, appelle encore {{call}} : cet appel échouera sans l'extension.",
     "stillCalls": "{{path}} appelle encore {{call}} : cet appel échouera sans l'extension.",
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
-    "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle."
+    "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
+    "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
+    "noRoute": "{{key}} n'a pas de route {{route}}."
   }
 }

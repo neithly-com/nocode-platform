@@ -234,6 +234,21 @@ const mergeTextsSchema = z.object({
   ours: z.string().max(MAX_TEXT),
   ancestor: z.string().max(MAX_TEXT),
   theirs: z.string().max(MAX_TEXT),
+  /** What names the two sides in the conflict marks; a line, short. */
+  labels: z
+    .object({
+      ours: z
+        .string()
+        .min(1)
+        .max(100)
+        .regex(/^[^\r\n]+$/),
+      theirs: z
+        .string()
+        .min(1)
+        .max(100)
+        .regex(/^[^\r\n]+$/),
+    })
+    .optional(),
 });
 
 const commitId = z.string().regex(/^[0-9a-f]{40}$/);
@@ -416,6 +431,7 @@ const previewPackagesSchema = z.object({
   drafts: z.array(draftChange).max(500),
   action: z.enum(["add", "update", "remove"]),
   name: z.string().min(1).max(214),
+  alias: z.string().min(1).max(214).optional(),
   version: z.string().max(64).optional(),
   target: z.string().min(1).max(200),
   dev: z.boolean().optional(),

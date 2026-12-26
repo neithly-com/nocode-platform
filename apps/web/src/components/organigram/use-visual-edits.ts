@@ -316,6 +316,13 @@ interface Adding {
   opener?: HTMLElement | undefined;
 }
 
+/**
+ * What a preview or a check knows of the branch: its tables, for their secret columns (#1622). Not
+ * its events, which would make the edit declare them in the decorator, as only a written edit does.
+ */
+const tablesOnly = (elements: readonly KnownElement[] | undefined) =>
+  (elements ?? NO_ELEMENTS).filter((element) => element.kind === "table");
+
 /** No elements known: the events of a step are not declared in its decorator. */
 const NO_ELEMENTS: readonly KnownElement[] = [];
 
@@ -673,7 +680,7 @@ export function useVisualEdits({
   /** What an edit would do in the text of the latest reading, nothing written: why not, else. */
   const check = (asked: Edit): "same" | "moves" | { refused: string } => {
     if (text === undefined) return { refused: i18n.t("parts:edits.notRead") };
-    const result = editWorkflow(path, text, asked);
+    const result = editWorkflow(path, text, asked, tablesOnly(latest.current.elements));
     if ("refused" in result) return result;
     return result.changes.length === 0 ? "same" : "moves";
   };
@@ -687,7 +694,12 @@ export function useVisualEdits({
       if (adding.anchor && !anchor) return { refused: i18n.t("parts:edits.gone") };
       const place = adding.place(anchor);
       const named = freeNamed(path, text, place, part);
-      const result = editWorkflow(path, text, { kind: "insert", place, part: named });
+      const result = editWorkflow(
+        path,
+        text,
+        { kind: "insert", place, part: named },
+        tablesOnly(latest.current.elements),
+      );
       if ("refused" in result) return result;
       const after = applyChanges(text, result.changes);
       const node = insertedPart(path, text, after, throughChanges(result.changes));

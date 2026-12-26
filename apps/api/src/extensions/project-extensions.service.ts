@@ -91,7 +91,13 @@ export class ExtensionNotRemoved extends ConflictException {
 /** Why routes of a module cannot be overridden so. */
 export class RoutesNotChanged extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "routes_not_changed", message, problems });
+    super({
+      statusCode: 409,
+      problem: "routes_not_changed",
+      message,
+      problems,
+      said: saidOf(problems),
+    });
   }
 }
 

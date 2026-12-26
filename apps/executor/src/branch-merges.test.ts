@@ -281,6 +281,27 @@ describe("the comparison of two branches", { timeout: 20_000 }, () => {
     expect(body).not.toHaveProperty("rewrittenMigrations");
   });
 
+  // An update of an extension that met a change of the person leaves the marks git puts around
+  // what both changed, on its branch (#1462).
+  it("lists the files the source changed that still hold conflict marks, and no other", async () => {
+    const id = await project({
+      "a.ts": "a\n",
+      "notes.md": "<<<<<<< not a mark of git\n",
+      "old.ts": "<<<<<<< Today\nx\n=======\ny\n>>>>>>> Update\n",
+    });
+    await branch(id, "ext", "main");
+    await change(id, "ext", undefined, {
+      "a.ts": "<<<<<<< Today\nmine\n=======\ntheirs\n>>>>>>> Update of Basic Auth 1.2.0\n",
+      "notes.md": "<<<<<<< still not\n",
+      "b.ts": "b\n",
+    });
+    const { body } = await compare(id, "ext", "main").expect(200);
+    // `old.ts` was marked before the branch: not its change; `notes.md` has only one end.
+    expect(body.marked).toEqual(["a.ts"]);
+    await change(id, "ext", undefined, { "a.ts": "settled\n" });
+    expect((await compare(id, "ext", "main").expect(200)).body.marked).toEqual([]);
+  });
+
   it("names the files in conflict, and two branches with no commit in common", async () => {
     const id = await project({ "a.ts": "one\ntwo\nthree\n", "b.ts": "b\n" });
     await branch(id, "dev", "main");

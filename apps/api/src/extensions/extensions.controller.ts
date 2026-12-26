@@ -13,7 +13,9 @@ import {
   Put,
   Query,
   Req,
+  Res,
   SerializeOptions,
+  StreamableFile,
   UseFilters,
 } from "@nestjs/common";
 import {
@@ -22,6 +24,8 @@ import {
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiProduces,
+  ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
 import { APP_KINDS } from "@repo/extensions";
@@ -100,6 +104,9 @@ const marketplaceParams = z.object({
     .regex(/^[a-z0-9-]+--[a-z0-9-]+$/),
 });
 const extensionParams = z.object({ extensionId: z.string().min(1).max(40) });
+const extensionImageParams = extensionParams.extend({
+  kind: z.enum(["icon", "banner"]),
+});
 const projectParams = z.object({ projectId: z.uuid() });
 const projectExtensionParams = projectParams.extend({ extensionId: z.string().min(1).max(40) });
 const branchQuery = z.object({ branch: branchNameSchema });
@@ -171,6 +178,33 @@ export class ExtensionsController {
   @ApiOkResponse({ standardSchema: extensionsSchema.meta({ id: "Extensions" }) })
   async listExtensions(@Req() request: SignedInRequest) {
     return this.extensions.list(await this.access.reachOf(request.account));
+  }
+
+  /**
+   * The icon or the banner of an installed extension. Its author is not trusted: the type comes
+   * from the bytes, the browser may not sniff another, and the answer carries a policy that
+   * forbids any script or load, so a SVG opened on its own address does nothing.
+   */
+  @Get("extensions/:extensionId/images/:kind")
+  @ApiProduces("image/png", "image/jpeg", "image/webp", "image/svg+xml")
+  @ApiResponse({ status: 200, description: "The image" })
+  @ApiNotFoundResponse({
+    description: "No such extension, no such image, or one not shown",
+  })
+  async readExtensionImage(
+    @Param({ schema: extensionImageParams })
+    { extensionId, kind }: z.output<typeof extensionImageParams>,
+    @Res({ passthrough: true })
+    answer: { setHeader(name: string, value: string): unknown },
+  ) {
+    const image = await this.extensions.image(extensionId, kind);
+    answer.setHeader("Cache-Control", "private, max-age=3600");
+    answer.setHeader("X-Content-Type-Options", "nosniff");
+    answer.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    return new StreamableFile(image.data, {
+      type: image.type,
+      length: image.data.length,
+    });
   }
 
   /** What a public GitHub repository offers at a tag or a branch, before it is imported. */

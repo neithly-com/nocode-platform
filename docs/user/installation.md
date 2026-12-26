@@ -50,11 +50,10 @@ volumes:
 Without Compose, or without the updater, the tool alone is one command:
 
 ```bash
-docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
-  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data \
-  -e ALLOWED_HOSTS=tool.example.com \
-  ghcr.io/neithly-com/neithly-studio:latest
+docker run -d --name neithly-studio --restart unless-stopped --log-driver local -p 127.0.0.1:8080:80 -v neithly-studio-data:/data -e ALLOWED_HOSTS=tool.example.com ghcr.io/neithly-com/neithly-studio:latest
 ```
+
+The command is on one line, so that it also runs in PowerShell and the Windows command prompt.
 
 The tool answers over http on port 8080 of the server: send your reverse proxy (Caddy, Traefik…) to it, and the proxy takes care of HTTPS. `ALLOWED_HOSTS` is your domain; on your own machine, leave it out and open <http://localhost:8080>.
 

@@ -12,9 +12,12 @@ import {
   type DraftRead,
   type FileRead,
   hiddenEffectsOf,
+  migrationNote,
   orMissing,
   problemsOf,
+  readShown,
   repository,
+  tableChangesOf,
 } from "#src/files";
 import { unloadedModules } from "#src/modules";
 import { respond } from "#src/respond";
@@ -210,7 +213,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
 
   write(
     "write_file",
-    'Writes a file on a branch, as a draft (create it, or replace its whole text). TypeScript is formatted by the project\'s formatter first; a file the formatter cannot parse is refused with the formatter\'s exact message and nothing is saved. The editor\'s own checks then read it: the answer lists their problems (errors and warnings, with the place), which you must fix by writing the file again. `problems` does not include type errors nor unresolved imports: pass `check: true` (on the last file of a change) to run the checks of the branch with its drafts and get their output, which takes up to 45 s. Nothing is committed: call commit_changes. Example: {projectId, branch: "feature/x", path: "apps/api/src/orders/orders.table.ts", content: "…"}.',
+    'Writes a file on a branch, as a draft (create it, or replace its whole text). TypeScript is formatted by the project\'s formatter first; a file the formatter cannot parse is refused with the formatter\'s exact message and nothing is saved. The editor\'s own checks then read it: the answer lists their problems (errors and warnings, with the place), which you must fix by writing the file again. `problems` does not include type errors nor unresolved imports: pass `check: true` (on the last file of a change) to run the checks of the branch with its drafts and get their output, which takes up to 45 s. Writing a table also lists in `migrationWarnings` what its change may do to the rows already there (a required column with no default, a column dropped, a type changed, a unique constraint added): it stops nothing, so fix them before the commit. Nothing is committed: call commit_changes. Example: {projectId, branch: "feature/x", path: "apps/api/src/orders/orders.table.ts", content: "…"}.',
     {
       projectId,
       branch,
@@ -278,6 +281,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         path: at,
         formatted: body !== content,
         problems: [...problemsOf(at, body), ...(Array.isArray(hidden) ? hidden : [])],
+        ...migrationNote(await tableChangesOf(api, project, name, [{ path: at, next: body }])),
         ...(Array.isArray(hidden) ? {} : { importsNotChecked: hidden.error }),
         ...(check
           ? { checks: await checkDrafts(api, project, name, { deadline }).catch(unchecked) }
@@ -340,7 +344,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "commit_changes",
-    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where, and the commit goes through only if the call is made again with `acceptSecrets: true`, when they are not secrets; otherwise discard the draft and use a variable of the environment. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
+    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where, and the commit goes through only if the call is made again with `acceptSecrets: true`, when they are not secrets; otherwise discard the draft and use a variable of the environment. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. The same `migrationWarnings` as write_file come back for the tables it commits (they stop nothing). Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
     {
       projectId,
       branch,
@@ -390,6 +394,21 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         ...editor.warnings,
         ...(await openedRoutesOf(api, project, name, files)),
       ];
+      const tableFiles = files.filter((file) => file.endsWith(".table.ts"));
+      const dataChanges =
+        tableFiles.length === 0
+          ? []
+          : await tableChangesOf(
+              api,
+              project,
+              name,
+              await Promise.all(
+                tableFiles.map(async (path) => ({
+                  path,
+                  next: (await readShown(api, project, name, path))?.text,
+                })),
+              ),
+            );
       const made = (await api.send("POST", `${repository(project)}/commits`, {
         branch: name,
         message,
@@ -397,7 +416,11 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         paths: files,
         ...(acceptSecrets && { acceptSecrets }),
       })) as object;
-      const commit = problems.length > 0 ? { ...made, problems } : made;
+      const commit = {
+        ...made,
+        ...(problems.length > 0 ? { problems } : {}),
+        ...migrationNote(dataChanges),
+      };
       if (!checks || checks.status === "passed" || !checks.running)
         return checks ? { ...commit, checks } : commit;
       // The job of the drafts cannot end well now: its drafts are committed, and it would fail on
@@ -436,7 +459,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "merge_branches",
-    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. The errors of the editor in the files it brings (as write_file lists them, e.g. an effect outside a step) stop it too; warnings come back in `problems`. Example: {projectId, source: "mcp/orders", target: "main"}.',
+    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when a file `source` changed still holds conflict marks (an extension update that met a change): the answer lists the files, settle them first. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. The errors of the editor in the files it brings (as write_file lists them, e.g. an effect outside a step) stop it too; warnings come back in `problems`. Example: {projectId, source: "mcp/orders", target: "main"}.',
     {
       projectId,
       source: branch,
@@ -468,7 +491,14 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         target: { head: string | null };
         migrations?: { path: string; warnings: unknown[] }[];
         files: { items: { path: string; status: string }[] };
+        marked?: string[];
       };
+      // The server refuses it too, for every way to merge; said here with the files, before the checks.
+      if (comparison.marked !== undefined && comparison.marked.length > 0) {
+        throw new ApiError(
+          `Not merged: ${source} still holds conflict marks (<<<<<<< … >>>>>>>) in ${comparison.marked.join(", ")}, as an extension update leaves them where it met a change. Settle them with write_file, commit, then merge again.`,
+        );
+      }
       // The console asks before it merges such a migration; here the call says it again. A
       // deploy of the target fails on them otherwise, and it keeps the version before.
       const warned = (comparison.migrations ?? []).filter((one) => one.warnings.length > 0);
