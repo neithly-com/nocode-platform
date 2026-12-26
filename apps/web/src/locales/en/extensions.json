@@ -110,6 +110,7 @@
       "built_in": "The tool already has this application type.",
       "id_taken": "An extension of this id comes from another repository.",
       "kind_taken": "An application type of this name comes from another extension.",
+      "registry_unavailable": "The registry of extensions could not be reached. Try again in a moment.",
       "tool_too_old": "This extension needs a newer version of the tool: update the tool first."
     },
     "compatible": "Install {{version}} instead, which this version of the tool accepts",

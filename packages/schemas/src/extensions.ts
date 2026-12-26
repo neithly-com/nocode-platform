@@ -65,6 +65,7 @@ export const EXTENSION_REFUSALS = [
   "built_in",
   "id_taken",
   "kind_taken",
+  "registry_unavailable",
   "tool_too_old",
 ] as const;
 

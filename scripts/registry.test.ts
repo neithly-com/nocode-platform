@@ -48,6 +48,52 @@ describe("the registry script", () => {
     ).toEqual(["locales/en.json", "rights.screen.json"]);
   });
 
+  it("notes the repository of a listed extension and the number GitHub gives it, and keeps them on renewal", async () => {
+    const { folder, keyFile } = setup();
+    await makeKey(keyFile);
+    const first = await signRegistry({
+      keyFile,
+      add: [`acme--rights@1.0.0=${folder}`],
+      repository: ["acme--rights=acme/rights:1503860221"],
+      revoke: [],
+      days: 90,
+      now: NOW,
+    });
+    const body = JSON.parse(first.payload).extensions["acme--rights"];
+    expect(body).toMatchObject({ repository: "acme/rights", repositoryId: 1503860221 });
+    const renewed = await signRegistry({
+      keyFile,
+      previous: first,
+      add: [],
+      revoke: [],
+      days: 90,
+      now: NOW,
+    });
+    expect(JSON.parse(renewed.payload).extensions["acme--rights"]).toMatchObject({
+      repositoryId: 1503860221,
+    });
+    await expect(
+      signRegistry({
+        keyFile,
+        add: [],
+        repository: ["acme--rights=acme/rights"],
+        revoke: [],
+        days: 90,
+        now: NOW,
+      }),
+    ).rejects.toThrow(/--repository wants/);
+    await expect(
+      signRegistry({
+        keyFile,
+        add: [],
+        repository: ["acme--none=acme/none:5"],
+        revoke: [],
+        days: 90,
+        now: NOW,
+      }),
+    ).rejects.toThrow(/no such extension/);
+  });
+
   it("goes on from the previous registry: its extensions stay and its sequence goes up", async () => {
     const { folder, keyFile } = setup();
     await makeKey(keyFile);

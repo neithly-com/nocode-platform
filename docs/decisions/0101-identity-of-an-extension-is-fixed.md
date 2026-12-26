@@ -41,6 +41,13 @@ flowchart LR
   end
 ```
 
+## Revision, 26 December 2026
+
+The index of the registry notes the number GitHub gives the repository of each extension, and the tool
+compares it with the one it reads at an import or an update. The signed list of official extensions can
+carry the repository and its number beside each extension (`sign --repository`). An id the tool has not
+seen is added only when the registry answers; one it holds keeps being updated.
+
 ## Rejected
 
 - Letting the manifest say where the extension has moved: the author of the old repository would

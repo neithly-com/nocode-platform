@@ -277,12 +277,22 @@ describe("the marketplace", () => {
     expect(await service.listingOf("Neithly-com/Basic-Auth")).toEqual({
       state: "listed",
       repository: "neithly-com/extensions",
+      repositoryId: null,
       path: "modules/basic-auth",
     });
     expect(await service.listingOf("alice/other")).toEqual({ state: "unlisted" });
     state.down = true;
     expect(await marketplace(get).listingOf("neithly-com/basic-auth")).toEqual({
       state: "unknown",
+    });
+  });
+
+  it("reads the number the registry notes for a repository", async () => {
+    const { get, state } = registry();
+    state.index = { index: 1, extensions: [{ ...basicAuth, repositoryId: 1503860221 }] };
+    expect(await marketplace(get).listingOf("neithly-com/basic-auth")).toMatchObject({
+      state: "listed",
+      repositoryId: 1503860221,
     });
   });
 
