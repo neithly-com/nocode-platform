@@ -350,6 +350,21 @@ export class Registry {
     const clean = packageName(name);
     const kept = this.addresses.get(clean);
     if (kept && Date.now() - kept.at < 3_600_000) return kept.byName;
+    // Ten pictures of a page ask at once: they share one read of the document.
+    const running = this.reading.get(clean);
+    if (running) return running;
+    const read = this.readAddresses(clean);
+    this.reading.set(clean, read);
+    try {
+      return await read;
+    } finally {
+      this.reading.delete(clean);
+    }
+  }
+
+  private readonly reading = new Map<string, Promise<Map<string, string>>>();
+
+  private async readAddresses(clean: string) {
     const scanned = await this.scanned(clean, "latest");
     const byName = new Map(
       maintainersOf((scanned.fields as Packument).maintainers).flatMap(({ name: who, email }) =>

@@ -81,6 +81,12 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     expect(asked).toHaveLength(1);
   });
 
+  it("reads the document once for pictures asked at the same time", async () => {
+    const { client, asked } = registry(() => json(PACKUMENT));
+    await Promise.all(Array.from({ length: 10 }, () => client.maintainerAddresses("necord")));
+    expect(asked).toHaveLength(1);
+  });
+
   it("reads the readme from the archive of the version when the document has none, only from its own host (#1897)", async () => {
     const withoutReadme = {
       ...PACKUMENT,
