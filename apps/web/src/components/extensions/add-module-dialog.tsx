@@ -572,7 +572,11 @@ function Choices({
                   {t("add.baseWrong")}
                 </p>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("add.baseHint")}</p>
+                <p className="text-sm text-muted-foreground">
+                  {shown?.globalPrefix != null
+                    ? t("add.baseHintPrefix", { prefix: shown.globalPrefix })
+                    : t("add.baseHint")}
+                </p>
               )}
               {!baseWrong && shown !== undefined && shown.takenRoutes.length > 0 && (
                 <Consequence

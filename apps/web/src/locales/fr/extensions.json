@@ -248,9 +248,10 @@
       "title_one": "Une route du projet répond déjà à cette adresse",
       "title_other": "Des routes du projet répondent déjà à ces adresses",
       "line": "{{route}} est déjà servie par le projet, dans {{file}} : celle de l'extension ne serait jamais appelée. Changez l'adresse de base, par exemple /stripe.",
-      "tag": "Prise",
+      "tag": "Déjà prise",
       "note": "Déjà servie par {{file}}"
-    }
+    },
+    "baseHintPrefix": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe {{prefix}} du projet. L'adresse d'une seule route reste modifiable ensuite."
   },
   "remove": {
     "open": "Retirer de {{project}}",

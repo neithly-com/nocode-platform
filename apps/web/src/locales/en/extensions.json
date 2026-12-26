@@ -237,7 +237,8 @@
       "line": "{{route}} is already served by the project, in {{file}}: the one of the extension would never be called. Change the base address, for example /stripe.",
       "tag": "Taken",
       "note": "Already served by {{file}}"
-    }
+    },
+    "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards."
   },
   "remove": {
     "open": "Remove from {{project}}",

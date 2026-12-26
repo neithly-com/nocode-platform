@@ -1250,6 +1250,7 @@ describe("adding a module to a project", () => {
     await expect.element(field).toBeVisible();
     // The prefix of the project is said before the field, as the mockup draws it.
     await expect.element(dialog.getByText("/api", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/après le préfixe \/api du projet/)).toBeVisible();
 
     // Typed half way, it is said under the field and not sent: the preview keeps what it read.
     await field.fill("b");
@@ -1267,7 +1268,7 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByRole("listitem").filter({ hasText: /^POST\/api\/billing\/webhook$/ }))
       .toBeVisible();
-    await expect.element(dialog.getByText("Prise")).toBeVisible();
+    await expect.element(dialog.getByText("Déjà prise", { exact: true })).toBeVisible();
     await expect
       .element(dialog.getByText("Déjà servie par src/billing/billing.controller.ts"))
       .toBeVisible();
