@@ -135,5 +135,6 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `callRoute(route, request, context)`         | Une route, avec ses contrôles, sans serveur |
 | `authenticate(provider, headers, context)`   | Un fournisseur : qui appelle                |
 | `callHook(hook, request, context)`           | Une prise sur `api.request@1`               |
+| `testExtension(extension, options)`          | Les routes d'une extension entière          |
 
 Le README du paquet, `packages/extension-sdk/README.md`, contient les exemples.

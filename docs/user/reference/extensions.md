@@ -135,5 +135,6 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |
 | `callHook(hook, request, context)`         | A hook at `api.request@1`           |
+| `testExtension(extension, options)`        | The routes of a whole extension     |
 
 The README of the package, `packages/extension-sdk/README.md`, has the examples.
