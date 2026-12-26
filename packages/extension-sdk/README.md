@@ -87,7 +87,9 @@ export const passwords = table("passwords", { person: people.link().primaryKey()
   linked. Reading a row while a required column is linked to nothing throws `NotLinked`. `people.columns.email` and `people.table` are for a query of your own.
 - An id is a text, whatever its type is in the project, and a value may be `null`: a table that had rows has
   some with nothing in a new column. `name` may be several columns: it is only read.
-- `link()` makes a column that points at the row, and goes with it.
+- `link()` makes a column that points at the row, and goes with it. With `{ onDelete: "set null" }` the row
+  of your table stays and points at nothing. Nothing else: an extension never stops the project from
+  deleting a row of its own.
 - Give the transaction in place of `db`, and all of it is in the transaction.
 
 An extension brings a type of its own with `tableType("Groups", { unique: true, columns: { … } })`, for one

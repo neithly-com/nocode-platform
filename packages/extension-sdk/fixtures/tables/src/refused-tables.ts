@@ -35,6 +35,8 @@ export const refused = [
   async () => (await people.find(db, { id: "1" }))?.email.length,
   // @ts-expect-error -- a type for several tables has no single one
   () => owned.find(db, { id: "1" }),
+  // @ts-expect-error -- it would stop the project from deleting a person
+  () => people.link({ onDelete: "restrict" }),
   // @ts-expect-error -- a name the type keeps
   () => users.with({ name: column("Name", text()) }),
   // @ts-expect-error -- one table or several has to be said

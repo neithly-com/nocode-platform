@@ -135,7 +135,8 @@ export const groups = tableType("Groups", {
 
 `people.link()` gives a column of the SQL type of the matched identifier (`integer` for a
 `serial`, `bigint` for a `bigserial`), with a foreign key `ON DELETE CASCADE`. Deleting a person's row
-deletes what the extensions hold about them. A role can no longer be given to someone who has no row:
+deletes what the extensions hold about them. An author may ask for `SET NULL` instead, and for nothing else:
+`RESTRICT` would let an extension stop the project from deleting its own rows. A role can no longer be given to someone who has no row:
 create the row first.
 
 ### Signing in
@@ -185,10 +186,10 @@ Settled on 26 December 2026.
 
 | Before the release                                                                                        | After                                         |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Type Users, matching, label in the list of tables, add window                                             | A type shared with another extension          |
-| `link()` with its foreign key; tables of the four permission extensions                                   | "Blocked" read from a date or a reversed flag |
-| Workflow « New person », access link, Basic Auth 2, GitHub Auth 2                                         | Import of existing password hashes            |
-| Types of an extension, for Scope: shipping its own table of groups first would mean moving its rows later | Several tables of people                      |
+| Type Users, matching, label in the list of tables, add window; a type shared through `public.ts`          | "Blocked" read from a date or a reversed flag |
+| `link()` with its foreign key; tables of the four permission extensions                                   | Import of existing password hashes            |
+| Workflow « New person », access link, Basic Auth 2, GitHub Auth 2                                         | Several tables of people                      |
+| Types of an extension, for Scope: shipping its own table of groups first would mean moving its rows later |                                               |
 
 The format carries the types of extensions from the start, so adding Groups later moves no data.
 
