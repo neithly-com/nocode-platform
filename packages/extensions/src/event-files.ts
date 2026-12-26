@@ -129,7 +129,10 @@ export function eventLabel(text: string): string | undefined {
  * what a release changes of it is all in that file, and that the file can be kept alone.
  */
 export function eventFileProblem(file: string, text: string): string | undefined {
-  const own = [...text.matchAll(/\b(?:from|import)\s*\(?\s*["'](\.[^"']*)["']/g)][0]?.[1];
+  // By a path, or by the name of a package of the project: that of the extension is one.
+  const own = [...text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']*)["']/g)]
+    .map(([, from]) => from!)
+    .find((from) => /^(?:[.#]|@repo\/(?!extension-sdk(?:\/|$)))/.test(from));
   return own === undefined
     ? undefined
     : `${file}: it imports ${own}, and an event says its whole content in its own file`;
@@ -147,6 +150,13 @@ function fieldsOf(content: readonly string[]) {
     fields.set(key.replace(/^"(.*)"$/, "$1"), value);
   }
   return fields;
+}
+
+/** What `z.object({ … })` is given, when that is the whole content. */
+function shapeOf(content: readonly string[]) {
+  if (content.slice(0, 4).join("") !== "z.object(") return undefined;
+  const call = partsIn(content, 3);
+  return call?.parts.length === 1 && call.end === content.length - 1 ? call.parts[0] : undefined;
 }
 
 const LEAVES_OUT = new Set(["optional", "nullish", "default"]);
@@ -179,8 +189,12 @@ export function brokenEvent(before: string, after: string): string | undefined {
   for (const [name, source] of now.imports) {
     if ((was.imports.get(name) ?? source) !== source) return "content";
   }
-  const fields = fieldsOf(was.content);
-  const next = fieldsOf(now.content);
+  // Written as a schema in both, the fields of that schema are compared.
+  const shape = shapeOf(was.content);
+  const nextShape = shapeOf(now.content);
+  const whole = shape !== undefined && nextShape !== undefined;
+  const fields = fieldsOf(whole ? shape : was.content);
+  const next = fieldsOf(whole ? nextShape : now.content);
   if (!fields || !next) {
     return was.content.join(" ") === now.content.join(" ") ? undefined : "content";
   }

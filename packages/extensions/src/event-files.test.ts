@@ -31,6 +31,16 @@ describe("an event read from its file", () => {
       eventFileProblem("src/a.event.ts", `import { money } from "../money";\n${BEFORE}`),
     ).toMatch(/^src\/a\.event\.ts: it imports \.\.\/money/);
     expect(eventFileProblem("src/a.event.ts", `export { default } from "./b";`)).toBeDefined();
+    // Nor by the name of its package, which the project resolves too.
+    expect(
+      eventFileProblem(
+        "src/a.event.ts",
+        `import { m } from "@repo/acme--stripe/src/m";\n${BEFORE}`,
+      ),
+    ).toBeDefined();
+    expect(
+      eventFileProblem("src/a.event.ts", BEFORE.replace("@neithly/sdk", "@repo/extension-sdk")),
+    ).toBeUndefined();
   });
 });
 
@@ -119,6 +129,16 @@ describe("a release that changes an event", () => {
     ],
   ])("breaks with %s, and says which field", (_, content, broken) => {
     expect(brokenEvent(BEFORE, file(content))).toBe(broken);
+  });
+
+  it("compares the fields of a content written as a schema", () => {
+    const schema = (fields: string, more = "") =>
+      file(`z.object({ id: z.string()${fields} })${more}`);
+    expect(brokenEvent(schema(""), schema(", note: z.string().optional()"))).toBeUndefined();
+    expect(brokenEvent(schema(""), schema(", note: z.string()"))).toBe("note");
+    expect(brokenEvent(schema(", note: z.string()"), schema(""))).toBe("note");
+    // A rule on the whole is not followed.
+    expect(brokenEvent(schema(""), schema("", ".strict()"))).toBe("content");
   });
 
   it("breaks when what its content is made with changes", () => {
