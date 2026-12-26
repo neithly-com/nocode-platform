@@ -11,6 +11,9 @@
   "imports": {
     "#src/*": "./src/*.ts"
   },
+  "exports": {
+    "./postgres-binaries": "./src/postgres-binaries.ts"
+  },
   "scripts": {
     "build": "node build.ts",
     "lint": "oxlint",

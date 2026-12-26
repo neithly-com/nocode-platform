@@ -18,12 +18,15 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
+
+import { postgresBin as fetchedBin } from "@repo/cli/postgres-binaries";
+
+export { binariesPackage, binariesVersion } from "@repo/cli/postgres-binaries";
 
 const root = join(import.meta.dirname, "..");
 const infra = join(root, ".infra");
@@ -35,20 +38,6 @@ export function postgresVersion(dockerfile: string) {
   const version = /^FROM postgres:(\d+(?:\.\d+)?)/m.exec(dockerfile)?.[1];
   if (!version) throw new Error("docker/postgres/Dockerfile names no version of postgres.");
   return version;
-}
-
-/** The npm package of embedded-postgres with the binaries of this machine, if there is one. */
-export function binariesPackage(platform: string, arch: string) {
-  const os = { linux: "linux", darwin: "darwin", win32: "windows" }[platform];
-  const cpu = { x64: "x64", arm64: "arm64" }[arch];
-  return os && cpu ? `@embedded-postgres/${os}-${cpu}` : undefined;
-}
-
-/** The version of embedded-postgres that ships a version of Postgres: 18.6 → 18.6.0-beta.N. */
-export function binariesVersion(versions: readonly string[], postgres: string) {
-  const [major, minor = "0"] = postgres.split(".");
-  const prefix = `${major}.${minor}.0-`;
-  return versions.filter((version) => version.startsWith(prefix)).at(-1);
 }
 
 /** The settings of docker/.env (or its example): passwords and the name of the database. */
@@ -86,35 +75,8 @@ function postgresBin(version: string) {
     const said = execFileSync(onPath, ["--version"], { encoding: "utf8" });
     if (said.includes(` ${version}`)) return join(onPath, "..");
   }
-  const name = binariesPackage(process.platform, process.arch);
-  if (!name) throw new Error(`No Postgres ${version} for ${process.platform}-${process.arch}.`);
-  const target = join(infra, `postgres-${version}`);
-  if (existsSync(join(target, "bin"))) return join(target, "bin");
-
-  const versions = JSON.parse(
-    execFileSync("npm", ["view", name, "versions", "--json"], { encoding: "utf8" }),
-  ) as string[];
-  const exact = binariesVersion(versions, version);
-  if (!exact) throw new Error(`${name} ships no Postgres ${version}.`);
-  const download = join(infra, "download");
-  mkdirSync(download, { recursive: true });
-  console.log(`Fetching Postgres ${version} (${name}@${exact})…`);
-  const file = execFileSync("npm", ["pack", `${name}@${exact}`, "--pack-destination", download], {
-    encoding: "utf8",
-  })
-    .trim()
-    .split(/\r?\n/)
-    .at(-1)!;
-  execFileSync("tar", ["-xzf", join(download, file), "-C", download]);
-  // The package keeps its links in a list, which its install script makes again: pnpm and npm
-  // pack run no install script.
-  const native = join(download, "package", "native");
-  const links = join(native, "pg-symlinks.json");
-  if (existsSync(links)) {
-    execFileSync(process.execPath, [join(download, "package", "scripts", "hydrate-symlinks.js")]);
-  }
-  renameSync(native, target);
-  return join(target, "bin");
+  // What the command of the authors fetches too: one way to get the binaries (ADR 0106).
+  return fetchedBin(infra, console.log, version);
 }
 
 /**
