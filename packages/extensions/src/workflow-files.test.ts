@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { readWorkflow } from "./workflow-files";
+import { expectLinear } from "./testing";
+import { MAX_WORKFLOW_KB, readWorkflow } from "./workflow-files";
 
 const FILE = "src/billing/thank-customer.workflow.ts";
 const read = (options: string, handler = "() => 1", name = `"Thank the customer"`) =>
@@ -87,4 +88,38 @@ describe("the steps of a workflow", () => {
   ])("%s is refused", (body, problem) => {
     expect(problems(body)).toEqual([expect.stringContaining(problem)]);
   });
+});
+
+describe("the file of a workflow that is too large, or that nothing closes", () => {
+  it("is refused past its size", () => {
+    const file = `export default workflow("Thank", { every: "hour" }, () => 1);\n`;
+    const large = file + " ".repeat(MAX_WORKFLOW_KB * 1024 - file.length);
+    expect(readWorkflow("src/a.workflow.ts", large).problems).toEqual([]);
+    expect(readWorkflow("src/a.workflow.ts", `${large} `)).toEqual({
+      problems: [
+        "src/a.workflow.ts: it is larger than 100 KB, the most the file of a workflow may be",
+      ],
+    });
+  });
+
+  // A step may hold another, and so on: reading each again from the start would square the time.
+  it.each([
+    ["steps left open", `step("a",() => `, ""],
+    ["steps in steps", `step("a",()=>`, ")"],
+    ["steps beside steps", `step("a",1,{key:`, "})"],
+    ["steps whose types are left open", "step<", ""],
+  ])(
+    "is read in a time that follows its size: %s",
+    (_, open, close) => {
+      expectLinear(
+        MAX_WORKFLOW_KB * 1000,
+        (size) => {
+          const count = Math.floor(size / (open.length + close.length));
+          return open.repeat(count) + close.repeat(count);
+        },
+        (body) => read("{ on: paid }", `({ step }) => { ${body} }`),
+      );
+    },
+    30_000,
+  );
 });

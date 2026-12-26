@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { LOCK_FILE, planInstall, planRemove, readLock } from "./apply";
+import { type InstallInput, LOCK_FILE, planInstall, planRemove, readLock } from "./apply";
 import { buildPlans } from "./build";
 import { extensionSchema } from "./extension";
 import { withWorkflowsPoint } from "./fixtures";
@@ -24,7 +24,11 @@ const PROJECT: Record<string, string> = {
 };
 const LIST = "apps/api/src/extensions.ts";
 
-function install(files: Record<string, string>, project = PROJECT) {
+function install(
+  files: Record<string, string>,
+  project = PROJECT,
+  input: Partial<InstallInput> = {},
+) {
   const result = planInstall({
     extension: extensionSchema.parse({
       manifest: 2,
@@ -41,6 +45,7 @@ function install(files: Record<string, string>, project = PROJECT) {
     extensionFile: (path) => files[path],
     projectFile: (path) => project[path],
     sdkFiles: [{ path: "src/index.ts", content: "export {};\n" }],
+    ...input,
   });
   return { ...result, after: applied(project, result.changes) };
 }
@@ -101,6 +106,16 @@ describe("once an application takes workflows", () => {
     ]);
     const { after } = install({ "src/clean.workflow.ts": CLEAN });
     expect(readLock(after[LOCK_FILE]).version).toBe(6);
+  });
+
+  it("is refused when its file is too large to be read", () => {
+    const large = { "src/clean.workflow.ts": CLEAN + " ".repeat(110_000) };
+    const { problems } = install({ "src/clean.workflow.ts": CLEAN }, PROJECT, {
+      extensionFile: (path) => large[path as keyof typeof large],
+    });
+    expect(problems).toContain(
+      "src/clean.workflow.ts: it is larger than 100 KB, the most the file of a workflow may be",
+    );
   });
 
   it("is refused by an application without the engine", () => {

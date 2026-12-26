@@ -30,6 +30,7 @@ import { readLocales, sayIn, type Words } from "./screens";
 import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
+import { workflowSizeProblem } from "./workflow-files";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -534,6 +535,10 @@ export function planInstall(input: InstallInput): InstallResult {
             ),
           );
         }
+      }
+      if (path.endsWith(".workflow.ts")) {
+        const problem = workflowSizeProblem(path, theirs);
+        if (problem !== undefined) problems.push(problem);
       }
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {

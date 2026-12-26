@@ -4,7 +4,7 @@
  * event that started it again each time it resumes, so an event only ever gains optional fields.
  */
 
-import { fieldsOf, importsOf, partsIn, tokensOf } from "./source-tokens";
+import { fieldsOf, importsOf, partsIn, tokensOf, sizeProblem } from "./source-tokens";
 
 /** The point of an application that takes the events of an extension. */
 export const EVENTS_POINT = "workflow.events@1";
@@ -73,9 +73,8 @@ export function eventLabel(text: string): string | undefined {
  * what a release changes of it is all in that file, and that the file can be kept alone.
  */
 export function eventFileProblem(file: string, text: string): string | undefined {
-  if (new TextEncoder().encode(text).length > MAX_EVENT_KB * 1024) {
-    return `${file}: it is larger than ${MAX_EVENT_KB} KB, the most the file of an event may be`;
-  }
+  const size = sizeProblem(file, text, MAX_EVENT_KB, "an event");
+  if (size !== undefined) return size;
   // By a path, or by the name of a package of the project: that of the extension is one.
   const own = [...text.matchAll(/\b(?:from|import)\s*(?:\(\s*)?["']([^"']*)["']/g)]
     .map(([, from]) => from!)

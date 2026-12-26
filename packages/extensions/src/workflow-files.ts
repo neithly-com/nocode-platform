@@ -4,13 +4,20 @@
  */
 import { cronOfEvery, stepKey } from "@repo/extension-sdk/reading";
 
-import { fieldsOf, importsOf, partsIn, tokensOf } from "./source-tokens";
+import { bracketsOf, fieldsOf, importsOf, partsIn, tokensOf, sizeProblem } from "./source-tokens";
 
 /**
  * The point of an application that takes the workflows of an extension. No kind declares it yet: an
  * update would lose the runs under way, whose code it replaces, until it keeps the old one (#1940).
  */
 export const WORKFLOWS_POINT = "workflow.definitions@1";
+
+/** A workflow holds the text of its steps too: it may be larger than an event. */
+export const MAX_WORKFLOW_KB = 100;
+
+/** Whether the file of a workflow is too large to be read. */
+export const workflowSizeProblem = (file: string, source: string) =>
+  sizeProblem(file, source, MAX_WORKFLOW_KB, "a workflow");
 
 /** The name of a workflow, that of its file: `thank-customer`. */
 export const workflowName = (file: string) =>
@@ -79,10 +86,13 @@ function startOf(
     : `${file}: ${said.join("")} is not a time zone: "Europe/Paris"`;
 }
 
+/** The most tokens the types of a step, or what is beside it, are followed for. */
+const MAX_ASIDE = 1000;
+
 /** The index of the `(` of a call named at `at`, past its types: `step<Receipt>(…)`. */
 function callAt(tokens: readonly string[], at: number) {
   let depth = 0;
-  for (let index = at + 1; index < tokens.length; index += 1) {
+  for (let index = at + 1; index < tokens.length && index < at + MAX_ASIDE; index += 1) {
     const token = tokens[index]!;
     if (token === "(" && depth === 0) return index;
     if (token === "<") depth += 1;
@@ -90,6 +100,30 @@ function callAt(tokens: readonly string[], at: number) {
     else if (depth === 0) return undefined;
   }
   return undefined;
+}
+
+/** A call of `step(…)`: where it is, its name when it is a string, and the key the engine knows it by. */
+type StepCall = { at: number; end: number; name?: string; key?: string };
+
+/** The steps written in the code of a workflow, in their order; one within another comes after it. */
+export function stepCalls(handler: readonly string[]): StepCall[] {
+  const brackets = bracketsOf(handler);
+  return handler.flatMap((token, at): StepCall[] => {
+    if (token !== "step" || handler[at - 1] === ".") return [];
+    const open = callAt(handler, at);
+    const call = open === undefined ? undefined : brackets.get(open);
+    if (open === undefined || !call) return [];
+    const { end, commas } = call;
+    // Its name is its first token alone: the work beside it is not copied, a step may be in it.
+    const name = (commas[0] ?? end) === open + 2 ? text([handler[open + 1]!]) : undefined;
+    if (name === undefined) return [{ at, end }];
+    const beside = commas[1] === undefined ? [] : [commas[1] + 1, commas[2] ?? end];
+    const [from = 0, to = 0] = beside;
+    if (to - from > MAX_ASIDE) return [{ at, end, name }];
+    const said = fieldsOf(handler.slice(from, to))?.get("key");
+    const key = said === undefined ? stepKey(name) : text(said);
+    return [{ at, end, name, ...(key && key === stepKey(key) ? { key } : {}) }];
+  });
 }
 
 /**
@@ -100,19 +134,12 @@ function callAt(tokens: readonly string[], at: number) {
 function stepProblems(file: string, handler: readonly string[]) {
   const problems: string[] = [];
   const names = new Map<string, string>();
-  for (const [index, token] of handler.entries()) {
-    if (token !== "step" || handler[index - 1] === ".") continue;
-    const open = callAt(handler, index);
-    const call = open === undefined ? undefined : partsIn(handler, open);
-    if (!call) continue;
-    const name = text(call.parts[0]);
+  for (const { name, key } of stepCalls(handler)) {
     if (name === undefined) {
       problems.push(`${file}: the name of a step is written as a string, "Send the receipt"`);
       continue;
     }
-    const said = fieldsOf(call.parts[2] ?? [])?.get("key");
-    const key = said === undefined ? stepKey(name) : text(said);
-    if (key === undefined || key === "" || key !== stepKey(key)) {
+    if (key === undefined) {
       problems.push(
         `${file}: the step "${name}" needs a key in lowercase words joined by dashes: { key: "send-the-receipt" }`,
       );
@@ -134,6 +161,8 @@ export function readWorkflow(
   file: string,
   source: string,
 ): { label?: string; start?: WorkflowStart; problems: string[] } {
+  const size = workflowSizeProblem(file, source);
+  if (size !== undefined) return { problems: [size] };
   const { names, rest } = importsOf(tokensOf(source));
   const at = rest.findIndex(
     (token, index) =>

@@ -47,6 +47,30 @@ export function partsIn(tokens: readonly string[], open: number) {
   return undefined;
 }
 
+/** Where the bracket at `open` closes, and the commas that cut what is in it. */
+export type Bracket = { end: number; commas: number[] };
+
+/** Every bracket that closes, by the index it opens at: one pass, however deep they nest. */
+export function bracketsOf(tokens: readonly string[]) {
+  const found = new Map<number, Bracket>();
+  const open: { at: number; commas: number[] }[] = [];
+  for (const [index, token] of tokens.entries()) {
+    if (/^[([{]$/.test(token)) open.push({ at: index, commas: [] });
+    else if (token === ",") open.at(-1)?.commas.push(index);
+    else if (/^[)\]}]$/.test(token)) {
+      const last = open.pop();
+      if (last) found.set(last.at, { end: index, commas: last.commas });
+    }
+  }
+  return found;
+}
+
+/** What is wrong with the size of a file, `what` it is the file of: past `maxKb`, it is not read. */
+export const sizeProblem = (file: string, text: string, maxKb: number, what: string) =>
+  new TextEncoder().encode(text).length > maxKb * 1024
+    ? `${file}: it is larger than ${maxKb} KB, the most the file of ${what} may be`
+    : undefined;
+
 /** The names a file imports, each with where it comes from: `z` is `zod#z`. */
 export function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
