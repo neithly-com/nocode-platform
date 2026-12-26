@@ -307,7 +307,11 @@ describe("the other messages said in parts", () => {
       .element(list.getByText("La route GET /orders/new peut ne jamais recevoir de requête."))
       .toBeVisible();
     // Only the two mendable ones have a button.
-    expect(list.getByRole("button", { name: /^Mettre / }).elements()).toHaveLength(2);
+    // Waited for, not read at once: the buttons are drawn a moment after the text under which they
+    // stand, and under the load of the CI one of them was not there yet (merge queue of #1875).
+    await expect
+      .poll(() => list.getByRole("button", { name: /^Mettre / }).elements().length, SOON)
+      .toBe(2);
   });
 });
 

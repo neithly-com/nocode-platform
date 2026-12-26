@@ -1280,7 +1280,13 @@ export class Repository {
    * Merges two texts typed over the same one, as `git merge-file` does (ADR 0034): the changes of
    * both, and conflict markers where both changed the same lines.
    */
-  async mergeTexts(input: { ours: string; ancestor: string; theirs: string }) {
+  async mergeTexts(input: {
+    ours: string;
+    ancestor: string;
+    theirs: string;
+    /** Names for the two sides in the marks; by default those the console reads. */
+    labels?: { ours: string; theirs: string } | undefined;
+  }) {
     const [ours, ancestor, theirs] = await Promise.all([
       this.writeText(input.ours),
       this.writeText(input.ancestor),
@@ -1292,12 +1298,13 @@ export class Repository {
         "-p",
         "--object-id",
         "-L",
-        // The label the console reads as a conflict still to settle (`CONFLICT_MARKER`).
-        "Your draft",
+        // The label the console reads as a conflict still to settle (`CONFLICT_MARKER`); an update
+        // of an extension names its two sides, and the console reads any mark (`draftConflicts`).
+        input.labels?.ours ?? "Your draft",
         "-L",
         "Base",
         "-L",
-        "Saved by someone else",
+        input.labels?.theirs ?? "Saved by someone else",
         ours,
         ancestor,
         theirs,
@@ -1565,6 +1572,7 @@ export class Repository {
       base,
       state,
       conflicts,
+      marked: await this.markedBetween(base ?? targetHead ?? (await this.emptyTree()), sourceHead),
       commits: await this.commitsBetween(sourceHead, targetHead, limits.commits),
       files: await this.filesBetween(
         base ?? targetHead ?? (await this.emptyTree()),
@@ -2355,6 +2363,41 @@ export class Repository {
       });
     }
     return { total, items };
+  }
+
+  /**
+   * The files the source changed or added that still hold the marks git puts where two changes
+   * touch the same lines (an update of an extension that met a hand edit): both ends of a mark must
+   * be there, so a line of a document that only looks like one does not count. Merged into the
+   * target they would break its code (#1462). Binary files are skipped.
+   */
+  private async markedBetween(from: string, to: string) {
+    const changed = await this.git([
+      "diff-tree",
+      "-r",
+      "-z",
+      "--name-only",
+      "--diff-filter=AMRC",
+      "--no-commit-id",
+      from,
+      to,
+      "--",
+    ]);
+    const paths = new Set(changed.stdout.toString().split("\0").filter(Boolean));
+    if (paths.size === 0) return [];
+    // Exit 1 is "nothing found".
+    const found = await this.git(
+      ["grep", "-I", "-l", "-z", "--all-match", "-e", "^<<<<<<< ", "-e", "^>>>>>>> ", to, "--"],
+      { accept: (code) => code === 1 },
+    );
+    const prefix = `${to}:`;
+    return found.stdout
+      .toString()
+      .split("\0")
+      .filter((entry) => entry.startsWith(prefix))
+      .map((entry) => entry.slice(prefix.length))
+      .filter((path) => paths.has(path))
+      .sort();
   }
 
   /** The files `to` changed from `from`, renames found: the first `limit`, and how many. */

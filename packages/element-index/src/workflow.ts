@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { appAddressOf, shownAddress } from "./app-address";
-import { dbOperationOf, dbQueryOf, dbSyntaxOf, plainReturn } from "./database";
+import { dbOperationOf, dbQueryOf, dbSyntaxOf, plainReturn, transactionOf } from "./database";
 import { markMissingRows } from "./missing-rows";
 import {
   argumentsOf,
@@ -575,10 +575,36 @@ class OutlineReader {
     ];
   }
 
+  /**
+   * `await this.db.transaction(async (tx) => { … })` in a route: a transaction block holding the
+   * parts of its function, the queries of which go through `tx` (#1666).
+   */
+  private inlineTransaction(node: SyntaxNode, place: Place): OutlineNode[] | undefined {
+    const found = transactionOf(node, this.source, this.klass);
+    if (!found) return undefined;
+    // Placed at its call, as the transaction of a workflow is: the writers look for it there.
+    const keyed = this.keyed(place, "transaction", this.source.at(found.call));
+    return [
+      {
+        ...keyed,
+        kind: "transaction",
+        body: this.block(found.fn.body, {
+          prefix: keyed.fullKey,
+          counts: new Map(),
+          group: keyed.fullKey,
+          transaction: true,
+        }),
+      },
+    ];
+  }
+
   private statement(node: SyntaxNode, place: Place): OutlineNode[] {
     const at = this.source.at(node);
     if (this.inline) {
-      const shown = this.inlineQuery(node, place) ?? this.inlineLaunch(node);
+      const shown =
+        this.inlineQuery(node, place) ??
+        this.inlineLaunch(node) ??
+        this.inlineTransaction(node, place);
       if (shown) return shown;
     }
     switch (node.name) {

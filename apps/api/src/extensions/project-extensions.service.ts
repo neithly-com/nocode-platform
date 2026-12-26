@@ -9,10 +9,13 @@ import {
   type InstallInput,
   type InstallResult,
   importsPackage,
+  type Lock,
   type LockedExtension,
   keptPath,
   LOCK_FILES,
   lockSource,
+  askedBy,
+  catalogOf,
   planInstallSet,
   planOverrides,
   planRemoveSet,
@@ -33,6 +36,7 @@ import { extensionSchema } from "@repo/extensions/extension";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
   ExtensionStore,
@@ -94,7 +98,13 @@ export class ExtensionNotRemoved extends ConflictException {
 /** Why routes of a module cannot be overridden so. */
 export class RoutesNotChanged extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "routes_not_changed", message, problems });
+    super({
+      statusCode: 409,
+      problem: "routes_not_changed",
+      message,
+      problems,
+      said: saidOf(problems),
+    });
   }
 }
 
@@ -192,6 +202,14 @@ export class ProjectExtensionsService {
     if (!result) {
       // The person has to choose, or something stands in the way, or a release has to be imported:
       // no file is known yet.
+      const warnings = [
+        ...resolution.warnings,
+        ...(work.pending.length > 0
+          ? [
+              `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
+            ]
+          : []),
+      ];
       return {
         plan: key,
         settings,
@@ -209,15 +227,8 @@ export class ProjectExtensionsService {
         dependencies: [],
         ...shared,
         problems: resolution.problems,
-        said: saidOf(resolution.problems),
-        warnings: [
-          ...resolution.warnings,
-          ...(work.pending.length > 0
-            ? [
-                `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
-              ]
-            : []),
-        ],
+        said: saidOf([...resolution.problems, ...warnings]),
+        warnings,
       };
     }
     const before = new Set(
@@ -260,7 +271,7 @@ export class ProjectExtensionsService {
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
-      said: saidOf([...result.problems, ...result.warnings]),
+      said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
   }
 
@@ -382,6 +393,7 @@ export class ProjectExtensionsService {
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
+    const warnings = [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))];
     return {
       neededBy,
       removes,
@@ -392,8 +404,8 @@ export class ProjectExtensionsService {
       })),
       tables: result.tables,
       problems: result.problems,
-      warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
-      said: saidOf(result.problems),
+      warnings,
+      said: saidOf([...result.problems, ...warnings]),
       notices: await Promise.all(
         removes.flatMap((key) => {
           const removal = lock.extensions[key]?.removal;
@@ -526,37 +538,68 @@ export class ProjectExtensionsService {
         // A manifest that does not read brought nothing that can be told.
       }
     }
+    const linesOf = await this.packageLines(projectId, branch, names);
+    return (app: string, name: string) =>
+      linesOf(name)?.some(
+        (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
+      ) ?? true;
+  }
+
+  /**
+   * Whether the project itself uses a package its extensions ask for (#1958): its code imports it,
+   * or a `package.json` that no extension writes in has it. As above, a doubt says yes.
+   */
+  private async packagesInUse(
+    projectId: string,
+    branch: string,
+    lock: Lock,
+    names: ReadonlySet<string>,
+  ) {
+    const linesOf = await this.packageLines(projectId, branch, names);
+    const extensions = Object.entries(lock.extensions);
+    const theirs = extensions.map(([key]) => `packages/${key}/`);
+    const written = new Set(
+      extensions.flatMap(([, { apps }]) => apps.map((app) => `apps/${app}/package.json`)),
+    );
+    return (name: string) =>
+      linesOf(name)?.some(
+        ({ path, text }) =>
+          !theirs.some((folder) => path.startsWith(folder)) &&
+          (importsPackage(text, name) ||
+            (/(^|\/)package\.json$/.test(path) &&
+              !written.has(path) &&
+              text.trimStart().startsWith(`"${name}":`))),
+      ) ?? true;
+  }
+
+  /**
+   * The lines that name each package, in the branch as the editor shows it, its drafts included;
+   * nothing for one whose search was cut short or failed.
+   */
+  private async packageLines(projectId: string, branch: string, names: Iterable<string>) {
     const found = new Map<string, { path: string; text: string }[]>();
-    let sure = true;
     await Promise.all(
       [...names].map(async (name) => {
-        try {
-          const search = await this.executor.search(projectId, {
+        const search = await this.drafts
+          .search(projectId, {
             branch,
             query: name,
             caseSensitive: true,
             wholeWord: false,
             regex: false,
-            drafts: [],
+          })
+          .catch((error: unknown) => {
+            this.logger.warn(`The search for ${name} failed: ${messageOf(error)}`);
+            return undefined;
           });
-          if (search.timedOut || search.truncated) sure = false;
-          found.set(
-            name,
-            search.files.flatMap((file) =>
-              file.lines.map((line) => ({ path: file.path, text: line.text })),
-            ),
-          );
-        } catch (error) {
-          this.logger.warn(`The search for ${name} failed: ${messageOf(error)}`);
-          sure = false;
-        }
+        if (search === undefined || search.timedOut || search.truncated) return;
+        const lines = search.files.flatMap(({ path, lines: hits }) =>
+          hits.map(({ text }) => ({ path, text })),
+        );
+        found.set(name, lines);
       }),
     );
-    return (app: string, name: string) =>
-      !sure ||
-      (found.get(name) ?? []).some(
-        (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
-      );
+    return (name: string) => found.get(name);
   }
 
   private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {
@@ -694,6 +737,17 @@ export class ProjectExtensionsService {
         reason: step.reason,
       });
     }
+    // Only a package the catalog has in another range may be raised: the others need no search.
+    const catalogNow = catalogOf(project.get("pnpm-workspace.yaml") ?? "");
+    const asked = new Set(
+      installs.flatMap(({ plan: its }) =>
+        Object.entries(askedBy(its)).flatMap(([name, range]) =>
+          (catalogNow.get(name) ?? range) === range ? [] : [name],
+        ),
+      ),
+    );
+    const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
+    for (const install of installs) install.usedInProject = usedInProject;
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,
     });
@@ -916,10 +970,15 @@ export class ProjectExtensionsService {
       return (path: string) => readExtensionFile(installed, path);
     }
     const { repository, commit, folder } = previous.source;
-    let files = this.releases.get(commit);
+    // By its plan too: another branch may have the same version with other settings, so other files.
+    const release = `${commit}/${folder}/${previous.plan}`;
+    let files = this.releases.get(release);
     if (!files) {
-      files = this.downloadRelease(repository, commit, folder, previous.files);
-      this.releases.set(commit, files);
+      files = this.downloadRelease(repository, commit, folder, [
+        ...previous.files,
+        `plans/${previous.plan}.json`,
+      ]);
+      this.releases.set(release, files);
       // A few versions at most: an instance updates one extension at a time.
       if (this.releases.size > 8) this.releases.delete(this.releases.keys().next().value!);
     }
@@ -927,8 +986,8 @@ export class ProjectExtensionsService {
       const read = await files;
       return (path: string) => read.get(path);
     } catch (error) {
-      this.logger.warn(`The release ${commit} of ${repository} is not read: ${messageOf(error)}`);
-      this.releases.delete(commit);
+      this.logger.warn(`The release ${release} is not read: ${messageOf(error)}`);
+      this.releases.delete(release);
       return undefined;
     }
   }
@@ -1006,7 +1065,9 @@ export class ProjectExtensionsService {
       ...slugs.flatMap((slug) =>
         (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
       ),
-      ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
+      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES].map(
+        (path) => `${SDK_FOLDER}/${path}`,
+      ),
       ...[...folders].flatMap((folder) =>
         [
           "package.json",

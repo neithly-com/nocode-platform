@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { tablePrefix } from "./short-writing";
+import { parseRange } from "./versions";
+
 /**
  * The plan of an extension (ADR 0051): what installing it does to a project, for one combination
  * of its plan settings. A closed list of operations, each one the tool knows how to show, apply and
@@ -32,7 +35,17 @@ const packagePath = z
   );
 
 /** An npm package name, scoped or not. */
-const npmName = z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/);
+export const npmName = z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/);
+
+/**
+ * The versions an extension asks of a package, in one word: `^1.2.0`, `~1.2.0` or `1.2.0`. It is
+ * written as it is in the catalog of the project, where `>=1.0.0 <2.0.0` would not be read.
+ */
+export const npmRange = z
+  .string()
+  .max(100)
+  .regex(/^[\^~]?\d[\w.+-]*$/)
+  .refine((text) => parseRange(text) !== undefined);
 
 const operationSchema = z.discriminatedUnion("op", [
   z.object({
@@ -44,7 +57,7 @@ const operationSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("dependency"),
     /** Added to the catalog of the project, by name and range. */
-    catalog: z.record(npmName, z.string().min(1).max(100)),
+    catalog: z.record(npmName, npmRange),
   }),
   z.object({
     op: z.literal("table"),
@@ -115,7 +128,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
  */
 export function problemsOfPlan(plan: Plan, slug: string): string[] {
   const problems: string[] = [];
-  const tablePrefix = `${slug.replaceAll("-", "_")}_`;
+  const prefix = tablePrefix(slug);
   const envPrefix = `${slug.toUpperCase().replaceAll("-", "_")}_`;
   const copied = new Set(
     plan.operations.flatMap((each) => (each.op === "files" ? each.paths : [])),
@@ -138,8 +151,8 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
     }
     switch (operation.op) {
       case "table":
-        if (!operation.name.startsWith(tablePrefix)) {
-          problems.push(`${at}.name: a table of the extension starts with ${tablePrefix}`);
+        if (!operation.name.startsWith(prefix)) {
+          problems.push(`${at}.name: a table of the extension starts with ${prefix}`);
         }
         once(`table ${operation.name}`, `The table ${operation.name}`);
         break;

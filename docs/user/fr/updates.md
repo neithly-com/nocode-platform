@@ -22,11 +22,26 @@ docker pull ghcr.io/neithly-com/neithly-studio:latest &&
 docker rm -f "$tool"
 ```
 
-| Comment vous le lancez     | Remplacez les deux dernières lignes par                  |
-| -------------------------- | -------------------------------------------------------- |
-| Compose                    | `docker compose pull && docker compose up -d`            |
-| `docker run`               | Gardez-les, puis lancez le même `docker run` qu'au début |
-| Image construite vous-même | `git pull`, puis `docker build -t neithly-studio .`      |
+Sous PowerShell, la même copie, écrite pour lui : la sauvegarde est faite dans le conteneur puis récupérée avec `docker cp`, car le `>` de Windows PowerShell 5.1 réécrit le fichier et peut abîmer la copie. Rien n'est supprimé si la copie ou le téléchargement a échoué.
+
+```powershell
+$tool = docker ps -a --format '{{.Names}}' | Where-Object { $_ -in 'neithly-studio', 'nocode' } | Select-Object -First 1
+$db = docker exec -u postgres $tool psql -d postgres -Atc "select datname from pg_database where datname in ('neithly_studio', 'nocode') and datallowconn"
+docker exec -u postgres $tool pg_dump -Fc -f /tmp/before.dump $db
+if ($LASTEXITCODE -eq 0) {
+  docker cp "${tool}:/tmp/before.dump" before.dump
+  if ($LASTEXITCODE -eq 0) {
+    docker pull ghcr.io/neithly-com/neithly-studio:latest
+    if ($LASTEXITCODE -eq 0) { docker rm -f $tool }
+  }
+}
+```
+
+| Comment vous le lancez     | Remplacez les deux dernières lignes (`docker pull` et `docker rm -f`) par |
+| -------------------------- | ------------------------------------------------------------------------- |
+| Compose                    | `docker compose pull`, puis `docker compose up -d`                        |
+| `docker run`               | Gardez-les, puis lancez le même `docker run` qu'au début                  |
+| Image construite vous-même | `git pull`, puis `docker build -t neithly-studio .`                       |
 
 Le volume `neithly-studio-data` garde tout. Tirez le tag dont vous êtes parti : `staging`, `dev` ou une version.
 
@@ -46,10 +61,7 @@ Pour en ajouter un à un outil lancé avec `docker run` :
 ```bash
 docker network create neithly-studio-net
 docker network connect neithly-studio-net neithly-studio
-docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net \
-  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
-  -e UPDATER_SECRET=<un secret de 16 caractères ou plus> \
-  --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
+docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups -e UPDATER_SECRET=<un secret de 16 caractères ou plus> --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
 ```
 
 Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites son conteneur avec eux
@@ -73,7 +85,7 @@ Une mise à jour arrête l'outil quelques minutes :
 
 > **La base n'est pas restaurée toute seule** : la nouvelle version a pu la modifier, et la sauvegarde est à vous de l'utiliser.
 
-Une version qui range les dépôts des projets à part de leurs dossiers les déplace à son premier démarrage : une version précédente remise par-dessus ne les trouve pas tant que la sauvegarde n'est pas restaurée. Le bouton ne met pas à jour l'updater : lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
+Une version qui range les dépôts des projets à part de leurs dossiers les déplace à son premier démarrage : une version précédente remise par-dessus ne les trouve pas tant que la sauvegarde n'est pas restaurée. Le bouton ne met pas à jour l'updater : lancez `docker compose pull updater`, puis `docker compose up -d updater`, de temps en temps.
 
 ### Restaurer une sauvegarde du bouton
 
@@ -84,17 +96,16 @@ qui a été fait depuis la copie est perdu. Gardez d'abord une copie des donnée
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
-  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null \
-    && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' \
-  && docker start neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null && find /data -mindepth 1 -delete && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data'
+docker start neithly-studio
 ```
 
-Mettez le nom de votre copie, aux deux endroits. Elle est listée avant que rien ne soit effacé, ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne
-le démarrez pas sur un volume à moitié restauré, relancez la commande, avec une autre copie au besoin.
+Mettez le nom de votre copie, aux deux endroits. Elle est listée avant que rien ne soit effacé, ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne lancez pas
+`docker start`, ne le démarrez pas sur un volume à moitié restauré, relancez la commande, avec une autre copie au besoin.
 Sans Compose, `backups` est le dossier que vous avez donné à l'updater, comme
 `/srv/neithly-studio-backups`.
+
+Une copie laisse de côté les paquets des projets. Au démarrage, l'outil réinstalle ceux d'où tourne Dev, ce qui prend un moment et demande le réseau : jusque-là, les applications de Dev sont arrêtées. S'il n'y arrive pas, Dev reste arrêté et les journaux de l'outil le disent : redéployez Dev une fois le réseau revenu.
 
 Une copie va avec la version qui l'a faite. Après une mise à jour ratée, la version précédente tourne
 déjà. Après une mise à jour réussie, revenez d'abord à la version précédente : avec Compose, mettez son
@@ -119,8 +130,7 @@ L'ancien volume reste tel quel, pour revenir en arrière :
 ```bash
 docker stop nocode
 docker volume create neithly-studio-data
-docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to \
-  ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
+docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
 docker rm nocode
 ```
 
@@ -135,10 +145,7 @@ précédente. Rendez leurs noms, la version précédente
 démarrée :
 
 ```bash
-docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
-  -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' \
-  -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' \
-  -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
+docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
 docker restart nocode
 ```
 
@@ -153,6 +160,15 @@ docker exec -i -u postgres nocode pg_restore --create --exit-on-error -d postgre
 docker restart nocode
 ```
 
+Sous PowerShell, `<` est refusé : copiez d'abord le fichier dans le conteneur.
+
+```powershell
+docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
+docker cp before.dump nocode:/tmp/before.dump
+docker exec -u postgres nocode pg_restore --create --exit-on-error -d postgres /tmp/before.dump
+docker restart nocode
+```
+
 ## Sauvegarder
 
 `neithly-studio-data` est la seule chose à sauvegarder : la base, les dépôts (la seule copie du code d'un
@@ -160,18 +176,14 @@ projet sans remote), les certificats et les secrets. Outil arrêté, et sans ce 
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar czf /backup/neithly-studio-data.tar.gz \
-  --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' \
-  --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='node_modules' --exclude='.pnpm-store' --exclude='.store-view' --exclude='.shared-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
 docker start neithly-studio
 ```
 
 Pour la restaurer, sur un volume vide, outil arrêté :
 
 ```bash
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
 ```
 
 La sauvegarde contient vos secrets : gardez-la là où vous garderiez des mots de passe. Si vous ne

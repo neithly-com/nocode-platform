@@ -710,6 +710,22 @@ export class ExecutorClient {
     return this.request<{ logo: string | null }>("GET", "packages/logo", { query: { name } });
   }
 
+  /** The picture of a collaborator of a package as a `data:` URL, or null: never an error. */
+  packageAvatar(name: string, maintainer: string) {
+    return this.request<{ avatar: string | null }>("GET", "packages/avatar", {
+      query: { name, maintainer },
+    });
+  }
+
+  /** The downloads of each of the last 52 weeks of a package; `weeks` is null when npm gave none. */
+  packageDownloads(name: string) {
+    return this.request<{ weeks: { from: string; to: string; downloads: number }[] | null }>(
+      "GET",
+      "packages/downloads",
+      { query: { name } },
+    );
+  }
+
   /** The page of a package: its manifest, readme and flags. */
   packageDetails(name: string, version?: string) {
     return this.request<PackageDetails>("GET", "packages/details", {
@@ -808,7 +824,15 @@ export class ExecutorClient {
   }
 
   /** Two texts typed over the same one, merged as git does (ADR 0034). */
-  mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+  mergeTexts(
+    projectId: string,
+    input: {
+      ours: string;
+      ancestor: string;
+      theirs: string;
+      labels?: { ours: string; theirs: string } | undefined;
+    },
+  ) {
     return this.call<{ content: string; conflicts: number }>("POST", projectId, "merges/texts", {
       body: input,
     });

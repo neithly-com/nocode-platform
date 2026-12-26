@@ -6,24 +6,17 @@ import { z } from "zod";
 import { useReadEnvironmentPlan } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { OutageCard, useOutage } from "#src/components/environment-outage";
-import { usePlace } from "#src/components/environment-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { EventDrawer } from "#src/components/event-drawer";
 import { EventsList } from "#src/components/events-list";
 import { FacetMenu } from "#src/components/facet-menu";
 import { eventsOf, type FluxEvent, fluxGraph } from "#src/components/flux/graph";
 import { ListHead, SearchField } from "#src/components/list-head";
-import {
-  LoadError,
-  Loading,
-  MissingEnvironment,
-  StaleNotice,
-  toolFailed,
-  missingPlace,
-} from "#src/components/load-state";
+import { LoadError, Loading, StaleNotice, toolFailed } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { describesNoWorkflow, NoWorkflowState } from "#src/components/no-workflow-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
+import { type Crumb, PageHeader } from "#src/components/page-header";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import type { EnvironmentPlace } from "#src/lib/links";
 
@@ -48,26 +41,11 @@ type Facet = keyof typeof FACETS;
 function EventsPage() {
   const { t } = useTranslation(["events", "common"]);
   const params = Route.useParams();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.events") },
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.events") }]);
+  const { project, environment, place, crumbs } = page;
 
   if (!project || !environment || !place) {
-    const title = missing ? missingPlace(project) : t("common:nav.events");
-    return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} error={t("loadFailed")} />
-      </>
-    );
+    return <EnvironmentUnread page={page} name={t("common:nav.events")} error={t("loadFailed")} />;
   }
   return (
     <EventsBody

@@ -20,6 +20,20 @@ const slugOf = (name: string) =>
     .replace(/^_+|_+$/g, "")}`;
 
 /**
+ * The spellings the file cannot keep: of two roles whose names differ by their capitals, the first
+ * one stays, and people whose rows name the other get no role.
+ */
+export function droppedSpellings(rolesFile: string | undefined) {
+  const kept = new Map<string, string>();
+  return [...new Set(oldRoleNames(rolesFile))].flatMap((name) => {
+    const first = kept.get(name.toLocaleLowerCase());
+    if (first !== undefined) return [{ kept: first, dropped: name }];
+    kept.set(name.toLocaleLowerCase(), name);
+    return [];
+  });
+}
+
+/**
  * The shipped file of the extension with the old roles added: `admin` and `user`, whatever their
  * capitals, become the two the file already has, the others go under Admin. Each keeps its name to
  * the letter, since the rows of `auth_users` and the routes of the project name roles by it, and the

@@ -132,8 +132,8 @@ export type Context = "workflow" | "route";
 /**
  * Each kind of part says where it works: one catalogue serves the workflows and the routes. What a
  * route holds is written as a statement of its method; what needs the durable engine (a pause, a
- * wait, an event, a lock, a group, a step of a function or a node, a failure of the workflow) or
- * rewrites the parts it holds (a transaction would need its parts to use `tx`) is for workflows.
+ * wait, an event, a lock, a group, a step of a function or a node, a failure of the workflow) is
+ * for workflows. A transaction works in both: in a route its parts are written through `tx`.
  */
 export const CONTEXTS: Readonly<Record<Kind, readonly Context[]>> = {
   read: ["workflow", "route"],
@@ -152,7 +152,7 @@ export const CONTEXTS: Readonly<Record<Kind, readonly Context[]>> = {
   http: ["workflow", "route"],
   code: ["workflow", "route"],
   launch: ["workflow", "route"],
-  transaction: ["workflow"],
+  transaction: ["workflow", "route"],
   group: ["workflow"],
   sleep: ["workflow"],
   lock: ["workflow"],

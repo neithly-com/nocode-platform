@@ -118,8 +118,11 @@ function Picture({ children }: { children?: ReactNode }) {
 
 /**
  * An image of the readme: only over https, loaded without a `Referer`. Until it is there it holds no
- * room, and one that does not load is its alternative text, so a badge that fails leaves no gap; the
- * size the readme asks for (a logo of 60 px) applies once it has loaded.
+ * room (out of the flow and invisible), and one that does not load is its alternative text, so a
+ * badge that fails leaves no gap. The size the readme asks for (a logo of 60 px) is on the image from
+ * the start: it used to be set on load, and the browser drew the image at its natural size, over the
+ * whole page, for the frame between its arrival and that update (a banner of a page opened for the
+ * first time).
  */
 function ReadmeImage({
   src,
@@ -140,14 +143,17 @@ function ReadmeImage({
     <img
       src={src}
       alt={alt}
-      width={state === "loaded" ? width : undefined}
-      height={state === "loaded" ? height : undefined}
+      width={width}
+      height={height}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
       onLoad={() => setState("loaded")}
       onError={() => setState("failed")}
-      className="inline-block max-w-full align-middle"
+      className={cn(
+        "inline-block max-w-full align-middle",
+        state === "loading" && "pointer-events-none absolute opacity-0",
+      )}
     />
   );
 }

@@ -29,6 +29,14 @@ export class PackagesService {
     return this.executor.packageLogo(name);
   }
 
+  avatar(name: string, maintainer: string) {
+    return this.executor.packageAvatar(name, maintainer);
+  }
+
+  downloads(name: string) {
+    return this.executor.packageDownloads(name);
+  }
+
   details(name: string, version: string | undefined) {
     return this.executor.packageDetails(name, version);
   }

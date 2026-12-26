@@ -8,15 +8,15 @@ In **Extensions**, open **Discover**, pick one and choose **Install**. For one t
 
 ## 2. Add a module to a project
 
-With the project open, open the module and choose **Add to the applications of** the project. The dialog shows what it will write.
+With the project open, open the module and choose **Add to the applications of** the project. Pick the branch and the applications: the dialog shows what it will write, and the other extensions it [needs or excludes](../extensions.md#extensions-that-need-or-exclude-each-other).
 
 ![The window that adds a module to a project](../images/en/extensions-add-module.webp)
 
-## 3. Merge
+## 3. Commit
 
-The tool writes on a new branch, `ext/<owner>--<name>`. Review it and merge it.
+The tool adds drafts to the branch and commits nothing. Read them in the editor, then commit.
 
-An extension marked **Not listed** was checked by nobody.
+An extension marked **Not listed** was checked by nobody: its card has a dashed outline and the tag at the top, and the tag says why when you point at it.
 
 ## Next
 

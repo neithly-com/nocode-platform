@@ -2,13 +2,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment, missingPlace } from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { environmentCrumbs, PageHeader } from "#src/components/page-header";
+import { PageHeader } from "#src/components/page-header";
 import { WorkflowsList } from "#src/components/workflows-list";
-import type { EnvironmentPlace } from "#src/lib/links";
 import type { WorkflowsSearch } from "#src/lib/runs/workflow-query";
 
 const search = z.object({
@@ -31,25 +29,12 @@ function WorkflowsPage() {
   const params = Route.useParams();
   const query = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.workflows") },
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.workflows") }]);
+  const { project, environment, place, crumbs } = page;
 
   if (!project || !environment || !place) {
-    const title = missing ? missingPlace(project) : t("common:nav.workflows");
     return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} error={t("loadFailed")} />
-      </>
+      <EnvironmentUnread page={page} name={t("common:nav.workflows")} error={t("loadFailed")} />
     );
   }
 

@@ -3,7 +3,8 @@
 What is left. A screen that explains itself gets no picture. Taken as the screens stop changing: `capture.ts` takes those of the three sample
 pages (`functions.md`, `guides/retry-a-step.md`, `reference/routes.md`), `clinic.ts` those of a
 filled application (`reference/workflows.md`, `reference/tables.md`, and one screen or two of the
-guides of the first project, the schedule, the wait, the import and the AI assistant), `troubles.ts` the flowchart, a failed run and the fix of a migration.
+guides of the first project, the schedule, the wait, the import and the AI assistant), `troubles.ts` the flowchart, a failed run and the fix of a migration, `packages-routes.ts` the
+Packages tab, the documentation of a route and a transaction.
 
 | Page                                       | Capture                                                         |
 | ------------------------------------------ | --------------------------------------------------------------- |
@@ -31,3 +32,12 @@ guides of the first project, the schedule, the wait, the import and the AI assis
 | `guides/create-an-extension.md`            | The screen of each numbered step                                |
 | `guides/connect-staging-and-production.md` | The screen of each numbered step                                |
 | `guides/leave-the-tool.md`                 | The screen of each numbered step                                |
+
+Screens that were about to change when `packages-routes.ts` was written, not taken yet:
+
+| Page        | Capture                               |
+| ----------- | ------------------------------------- |
+| `editor.md` | The column of a package (#1891)       |
+| `routes.md` | The Settings tab of a route (PR 1887) |
+| `commit.md` | The changes window (PR 1898)          |
+| `access.md` | The permission screens                |

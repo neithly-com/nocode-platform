@@ -1,0 +1,10 @@
+{
+  "name": "{{APP_NAME}}",
+  "private": true,
+  "scripts": {
+    "build": "uv sync"
+  },
+  "neithly-studio": {
+    "kind": "example-python"
+  }
+}

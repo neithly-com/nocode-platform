@@ -57,7 +57,7 @@ export type ColumnComponent = {
         title: string;
         badge?: string | undefined;
         badges?: { when: string; text: Words }[] | undefined;
-        bypass?: { when: string; text: Words } | undefined;
+        bypass?: { when: string; text: Words; with?: string | undefined } | undefined;
       }
     | undefined;
   title?: Words | undefined;
@@ -418,8 +418,18 @@ const column = z.object({
         .array(z.object({ when: z.string().min(1).max(100), text }))
         .max(5)
         .optional(),
-      /** Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). */
-      bypass: z.object({ when: z.string().min(1).max(100), text }).optional(),
+      /**
+       * Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). With
+       * `with`, only while the root of the same document also holds `true` there: an option that can
+       * be switched off (`adminBypass`) must not leave the text saying a role still passes.
+       */
+      bypass: z
+        .object({
+          when: z.string().min(1).max(100),
+          text,
+          with: z.string().min(1).max(100).optional(),
+        })
+        .optional(),
     })
     .optional(),
   title: text.optional(),
@@ -533,9 +543,22 @@ const component: z.ZodType<Component> = z.lazy(() =>
       document: z.string().min(1),
       path: z.string().min(1).max(200),
       item: z.array(fieldComponent).min(1).max(10),
-      add: z.object({ label: text, default: z.json() }).optional(),
+      add: z
+        .object({
+          label: text,
+          default: z.json(),
+          /** Where the add button stands: under the rows (the default), or above them at the right. */
+          position: z.enum(["top", "bottom"]).default("bottom"),
+        })
+        .optional(),
       removable: z.boolean().default(false),
       maxItems: z.int().min(1).max(200).default(50),
+      /**
+       * `table`: the fields of an item side by side in one row, their labels drawn once as the
+       * headers of the columns (and kept as the name of each field), as a grid reads. `stack`
+       * (the default): each item shows its labelled fields in a line.
+       */
+      layout: z.enum(["stack", "table"]).default("stack"),
     }),
     z
       .object({
@@ -765,9 +788,10 @@ export type Component =
       document: string;
       path: string;
       item: Extract<Component, { type: "field" }>[];
-      add?: { label: Words; default: unknown } | undefined;
+      add?: { label: Words; default: unknown; position: "top" | "bottom" } | undefined;
       removable: boolean;
       maxItems: number;
+      layout: "stack" | "table";
     }
   | {
       type: "simulate";

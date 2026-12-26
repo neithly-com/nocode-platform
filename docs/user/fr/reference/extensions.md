@@ -15,6 +15,10 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 | `defineCheck`     | `*.check.ts`    | Un contrôle des règles que l'extension garde dans le projet, lancé avec les contrôles du projet et montré avec ses problèmes                              |
 | `privateColumn`   |                 | Une colonne que la console cache par défaut                                                                                                               |
 
+## Paquets npm
+
+Les `dependencies` de votre `package.json` sont les paquets dont votre code a besoin dans un projet : `"nodemailer": "^7.0.0"`. `build` les écrit dans les plans, et l'installation les ajoute au projet, qui garde sa version d'un paquet qu'il a déjà. Écrivez les versions `^7.0.0`, `~7.1.0` ou `7.1.2`. Ce que vous êtes seul à utiliser, le SDK compris, reste dans `devDependencies`.
+
 ## Réglages demandés à l'installation
 
 | Fonction                            | Demande                                      |
@@ -42,7 +46,72 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 | `middleware` | Exécutés dans l'ordre avant `handle`                        |
 | `handle`     | Répond `{ status, body, headers }`                          |
 
+## Fonctions courtes
+
+La même extension, avec des fonctions qui disent d'abord leur nom et donnent les types à l'éditeur. Elles font ce que font les fonctions ci-dessus, qui marchent toujours.
+
+> Une extension qui s'en sert demande `"engines": { "neithly-studio": ">=2026.12.26" }` dans `extension.json` : un Neithly Studio plus ancien ne les a pas.
+
+| Fonction                                          | Importée de                 | Pareil que                                                                              |
+| ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                           |
+| `node(nom, options, handler)`                     | `@repo/extension-sdk`       | `defineNode`                                                                            |
+| `signIn(nom, handler)`                            | `@repo/extension-sdk`       | `defineProvider({ kind: "auth" })` : qui appelle, ou `null`                             |
+| `hook.beforeRequest`, `.personCreated`            | `@repo/extension-sdk`       | `defineHook` sur `api.request@1`, `api.person-created@1`                                |
+| `hook.nestModule(module)`                         | `@repo/extension-sdk`       | `defineHook` sur `nestjs.imports@1`                                                     |
+| `check(nom, handler)`                             | `@repo/extension-sdk`       | `defineCheck` : le handler dit chaque défaut avec `problem(fichier, message, chemin?)`  |
+| `field(nom, schéma)`                              | `@repo/extension-sdk`       | Un champ d'un nœud, et son nom                                                          |
+| `table(nom, colonnes)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                           |
+| `secret(colonne)`                                 | `@repo/extension-sdk/table` | `privateColumn`                                                                         |
+| `toggle(nom)`, `choice(nom, [...])`               | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                     |
+| `text(nom)`, `number(nom)`, `generated(nom)`      | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
+
+```ts
+import { error, route } from "@repo/extension-sdk";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import { orders } from "./orders.table";
+
+export default route.get(
+  "/orders/:id",
+  { access: "user", output: { id: z.string(), total: z.number() }, errors: [404], limit: "60/min" },
+  async ({ params, db }) => {
+    const [order] = await db.select().from(orders).where(eq(orders.id, params.id));
+    if (!order) throw error(404, "No such order");
+    return order;
+  },
+);
+```
+
+- Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`.
+- `throw error(statut, message, { code })` répond `{ statusCode, error, message, code }`, la forme des erreurs du projet plus un `code` qui reste quand le message change. Sans `code`, c'est celui du statut : `not_found`. Les refus de l'outil en ont un aussi : `invalid_input` (400, avec `issues`), `sign_in_required`, `api_key_required` (401), `role_required` (403), `too_many_requests` (429).
+- Les routes d'une extension suivent le projet : sous son préfixe global (`/api/orders` quand le projet sert tout sous `/api`), derrière les gardes et les intercepteurs qu'il a donnés à toutes ses routes, et listées à leur vraie adresse dans le document de l'API. Une garde du projet lit qui laisse entrer une route sur son handler : `Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler())` (de `@repo/extension-sdk/nestjs`) donne `{ extension, method, path, access }`. Une garde ou un intercepteur limité à la requête (`Scope.REQUEST`) empêche l'application de démarrer quand une extension a des routes. Les pipes et les filtres du projet ne s'y appliquent pas.
+- Ce que rend la route est vérifié et réduit à `output`. `status` change son statut, 200 sinon.
+- `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
+- `errors` liste les statuts qu'elle lève, pour le document OpenAPI.
+- `table("users", …)` s'appelle `basic_auth_users` dans le projet : le nom de l'extension est ajouté devant à l'installation. `permissions.tables` donne le nom entier.
+- Un nœud sans `category` est rangé sous le nom de l'extension.
+- `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
+- Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
+- `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
+
 ## Fournisseurs, services et la personne qui appelle
+
+`signIn` dit comment les gens se connectent. Son nom est montré à qui installe l'extension, et le plan le garde en minuscules, `email-and-password` :
+
+```ts
+import { signIn } from "@repo/extension-sdk";
+
+export default signIn("Email and password", async ({ request, settings, db }) => {
+  // L'utilisateur sous la forme { id, roles? }, ou null si la requête n'est pas pour cette connexion.
+  return request.headers.authorization === settings.token ? { id: "u1" } : null;
+});
+```
+
+`roles(nom, handler)`, de la même forme, dit quel rôle a une personne (cœur Permissions seulement) ; `ref` et `set`, en options, répondent aux deux autres demandes de l'application.
+
+`hook.beforeRequest` et `hook.personCreated` prennent une option avant le handler, `{ order: "first" | "last" }`, et `hook.nestModule(module, { order })` après le module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` lit le projet et dit chaque défaut avec `problem`.
 
 - `kind: "roles"` dit quel rôle a une personne (`roleOf`, et `setRole` pour en donner un). L'extension Permissions est celle qui le fait.
 - `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`neithly-com--profiles`). Une extension le lit avec `context.use("neithly-com--profiles")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
@@ -62,6 +131,7 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `api.roles@1`          | Le rôle d'une personne : le fournisseur `roles` que les gardes interrogent                                                                                                                                                                    |
 | `api.services@1`       | Un service prêté aux autres extensions : le fournisseur `service`                                                                                                                                                                             |
 | `api.person-created@1` | Appelée quand l'application fait une personne, y compris après une suppression : effacer ce que l'extension gardait sous cet id, pour qu'une personne refaite ne reprenne rien. Si elle échoue, la personne n'est pas faite et l'appel échoue |
+| `api.simulation@1`     | Répond à la simulation de Dev : pour un rôle, des profils et éventuellement une personne, dit ce qu'ils pourraient faire, avec les règles de l'extension ; elle lit, n'écrit jamais                                                           |
 
 ## Tester
 
@@ -70,5 +140,6 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `callRoute(route, request, context)`         | Une route, avec ses contrôles, sans serveur |
 | `authenticate(provider, headers, context)`   | Un fournisseur : qui appelle                |
 | `callHook(hook, request, context)`           | Une prise sur `api.request@1`               |
+| `testExtension(extension, options)`          | Les routes d'une extension entière          |
 
 Le README du paquet, `packages/extension-sdk/README.md`, contient les exemples.

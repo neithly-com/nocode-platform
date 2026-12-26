@@ -40,6 +40,7 @@ import {
 import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
 import { scopeAt } from "./scope";
+import { readableColumnsOf, secretColumnsOf } from "./step-secrets";
 import { argumentsOf, children, findAll, readsName } from "./syntax";
 import {
   type OutlineNode,
@@ -217,13 +218,21 @@ function setKept(writer: Writer, edit: Extract<DatabaseEdit, { kind: "kept" }>) 
   if (!list) refuse(KEPT_BY_A_READ());
   // The columns it computes stay as written, after the others.
   const virtual = read ? (database.virtual ?? []) : [];
+  const secret = secretColumnsOf(writer, database.table.local);
   if (edit.columns) {
     const columns = [...new Set(edit.columns)];
     if (columns.length === 0 && virtual.length === 0) {
       refuse(say("database.keepsOne"));
     }
     checkColumns(columns);
+    const kept = columns.find((column) => secret.includes(column));
+    if (kept !== undefined) refuse(say("database.secretKept", { name: kept }));
     writeSelect(writer, list, database.table.local, columns, virtual);
+  } else if (secret.length > 0) {
+    // All of them but the secret ones (#1622): `select()` would give the password hash too.
+    const readable = readableColumnsOf(writer, database.table.local) ?? [];
+    if (readable.length === 0) refuse(say("database.noReadable", { name: database.table.local }));
+    writeSelect(writer, list, database.table.local, readable, virtual);
   } else if (virtual.length > 0) {
     // All of them, and the computed ones: `select()` would drop them.
     refuse(say("database.virtualAll"));
@@ -411,7 +420,10 @@ function setVirtual(
   if ("refused" in made) refuse(say("database.virtualExpression", { text: made.refused }));
   const code = `sql<${made.type}>\`${made.sql}\``;
   ensureImport(writer, "sql", "drizzle-orm");
-  const columns = database.kept === undefined ? edit.columns : own;
+  const readable = readableColumnsOf(writer, table);
+  const asked = database.kept === undefined ? edit.columns : own;
+  // A read of all the columns lists them to add one: not the secret ones (#1622).
+  const columns = readable === undefined ? asked : asked.filter((name) => readable.includes(name));
   writeSelect(writer, list, table, columns, [
     ...virtual,
     { name: edit.name, expression: edit.expression, code },
