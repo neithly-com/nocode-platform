@@ -23,7 +23,7 @@ export const MAX_EVENT_KB = 50;
  * rather than have each of its characters look for that end again.
  */
 const TOKEN =
-  /\s+|\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|`(?:\\[^]|[^`\\])*`?|(?<=(?:[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]?|[^/\\\n[])+(?:\/[a-z]*)?|[\w$]+|=>|[^]/g;
+  /\s+|\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|`(?:\\[^]|[^`\\])*`?|(?<=(?:[(,=>:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]?|[^/\\\n[])+(?:\/[a-z]*)?|[\w$]+|=>|[^]/g;
 
 /** What says nothing: spaces and comments. A comment left open hides the code after it: it stays. */
 const SILENT = /^(?:\s|\/\/|\/\*[^]*\*\/$)/;

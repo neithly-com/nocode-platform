@@ -162,6 +162,15 @@ describe("a release that changes an event", () => {
     expect(brokenEvent(code(), code().replace("[,{(]", "[,{]"))).toBe("code");
   });
 
+  it("reads on after a pattern with slashes, in a function or after a return", () => {
+    const rule = (check: string, most: number) =>
+      file(`{ url: z.string().refine((v) => ${check} && v.length < ${most}) }`);
+    for (const check of ["/a\\//.test(v)", "((u) => { return /[/*]/.test(u); })(v)"]) {
+      expect(brokenEvent(rule(check, 5), rule(check, 5))).toBeUndefined();
+      expect(brokenEvent(rule(check, 5), rule(check, 1))).toBe("url");
+    }
+  });
+
   it("breaks when it cannot be read, unless nothing changed", () => {
     expect(brokenEvent("export default made();", "export default made();\n")).toBeUndefined();
     expect(brokenEvent("export default made();", BEFORE)).toBe("content");
