@@ -50,6 +50,12 @@ import {
   type Settings,
   SettingsFields,
 } from "#src/components/extensions/settings/plan-fields";
+import {
+  canWritePlan,
+  PlanConflicts,
+  PlanProblems,
+  PlanWarnings,
+} from "#src/components/extensions/settings/plan-notices";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
@@ -406,14 +412,7 @@ function Choices({
   const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined);
   const ready =
     // With no application, the preview shown is that of the last one picked.
-    apps.length > 0 &&
-    shown !== undefined &&
-    shown.problems.length === 0 &&
-    shown.choices.length === 0 &&
-    // Staying on the version only matters while there is something to drag along to stay from.
-    !(stay && shown.set.some((step) => step.follows.length > 0)) &&
-    shown.set.every((step) => step.importFrom === null) &&
-    !preview.isFetching;
+    apps.length > 0 && shown !== undefined && canWritePlan(shown, stay) && !preview.isFetching;
 
   return (
     <form
@@ -475,7 +474,7 @@ function Choices({
         {here === "tables" && (
           <>
             <TableNames tables={known} renames={renames} onRename={setRenames} />
-            {shown !== undefined && <Problems preview={shown} extensionName={extension.name} />}
+            {shown !== undefined && <PlanProblems preview={shown} extensionName={extension.name} />}
           </>
         )}
 
@@ -590,25 +589,6 @@ function Choices({
   );
 }
 
-/** What stops the plan, said where it can be corrected: under the tables as well as in the last step. */
-function Problems({
-  preview,
-  extensionName,
-}: {
-  preview: ExtensionPreview;
-  extensionName: string;
-}) {
-  const { say } = useServerMessages();
-  if (preview.problems.length === 0) return null;
-  return (
-    <ul role="alert" className="flex flex-col gap-1 text-sm text-destructive">
-      {preview.problems.map((problem) => (
-        <li key={problem}>{say(preview.said, problem, extensionName)}</li>
-      ))}
-    </ul>
-  );
-}
-
 /** What the plan writes, by kind, for the last step: the kinds an extension can bring, as the plan reads them. */
 function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): BringsKind[] {
   return [
@@ -675,9 +655,8 @@ function Preview({
   version: string;
 }) {
   const { t } = useTranslation("extensions");
-  const { say } = useServerMessages();
   if (preview.problems.length > 0) {
-    return <Problems preview={preview} extensionName={extensionName} />;
+    return <PlanProblems preview={preview} extensionName={extensionName} />;
   }
   const counted = (change: "added" | "changed" | "removed") =>
     preview.files.filter((file) => file.change === change).length;
@@ -690,21 +669,7 @@ function Preview({
             : t("add.update", { from: preview.installed, to: version, branch })}
         </p>
       )}
-      {preview.conflicts.length > 0 && (
-        <div
-          role="alert"
-          className="flex flex-col gap-1 rounded-lg border border-destructive/40 p-2.5"
-        >
-          <p className="text-destructive">
-            {t("add.conflicts", { count: preview.conflicts.length })}
-          </p>
-          <ul className="font-mono text-xs">
-            {preview.conflicts.map((path) => (
-              <li key={path}>{path}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <PlanConflicts preview={preview} />
       <p>
         {t("add.files", {
           added: counted("added"),
@@ -714,13 +679,7 @@ function Preview({
         })}
       </p>
       <BringsList kinds={bringsOf(preview, t)} />
-      {preview.warnings.length > 0 && (
-        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-          {preview.warnings.map((warning) => (
-            <li key={warning}>{say(preview.said, warning, extensionName)}</li>
-          ))}
-        </ul>
-      )}
+      <PlanWarnings preview={preview} extensionName={extensionName} />
       <details className="group text-xs">
         <Summary className={cn(textLink, "cursor-pointer items-center")}>
           {t("add.allFiles")}
