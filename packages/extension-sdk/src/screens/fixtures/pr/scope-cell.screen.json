@@ -1,0 +1,93 @@
+{
+  "ui": 1,
+  "id": "scope-cell",
+  "title": {
+    "key": "cell.title"
+  },
+  "at": "permissions#matrix.cell@1",
+  "rank": 20,
+  "body": [
+    {
+      "type": "choice-group",
+      "document": "scope.json",
+      "path": "rules.{row}.{column}.{field}",
+      "label": {
+        "key": "cell.label"
+      },
+      "options": [
+        {
+          "value": "all",
+          "mark": "dot",
+          "label": {
+            "key": "cell.all"
+          },
+          "tone": "success"
+        },
+        {
+          "value": "group",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.group"
+          },
+          "tone": "warning"
+        },
+        {
+          "value": "group+1",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupPlus1"
+          },
+          "tone": "warning"
+        },
+        {
+          "value": "group+2",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupPlus2"
+          },
+          "tone": "warning"
+        },
+        {
+          "value": "group+3",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupPlus3"
+          },
+          "tone": "warning"
+        },
+        {
+          "value": "group-1",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupMinus1"
+          },
+          "tone": "warning"
+        },
+        {
+          "value": "group-2",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupMinus2"
+          },
+          "tone": "warning"
+        },
+        {
+          "value": "group-3",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupMinus3"
+          },
+          "tone": "warning"
+        },
+        {
+          "value": "own",
+          "mark": "square",
+          "label": {
+            "key": "cell.own"
+          },
+          "tone": "info"
+        }
+      ]
+    }
+  ]
+}

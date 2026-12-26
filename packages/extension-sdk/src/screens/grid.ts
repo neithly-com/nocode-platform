@@ -1,6 +1,6 @@
 import type { SlotId, Tone, Icon } from "./fields";
 import { made, type Part } from "./json";
-import { DOCUMENT, dotted, type ListRef, type ProjectTables } from "./refs";
+import { DOCUMENT, dotted, type ListRef, type Place, type ProjectTables } from "./refs";
 
 /** The names of a row that hold text, or a yes or no: the only ones a title or a badge may read. */
 type KeysHolding<I, T> = {
@@ -13,8 +13,15 @@ export type ColumnOptions<I> = {
   from?: string;
   /** A badge beside the title of the column, for the rows whose yes-or-no field is true. */
   badges?: { [K in KeysHolding<I, boolean>]?: string };
-  /** The cells give way to a sentence for the rows whose yes-or-no field is true. */
-  bypass?: { when: KeysHolding<I, boolean>; text: string };
+  /** A badge for the row that a place of the document names (the default role). */
+  badgesAt?: readonly { at: Place; text: string }[];
+  /** A badge beside the title of every column made by this list (profiles, say). */
+  badge?: string;
+  /**
+   * The cells give way to a sentence for the rows whose yes-or-no field is true, and, with `with`,
+   * only while that yes-or-no field of the document (not of the row) is true too.
+   */
+  bypass?: { when: KeysHolding<I, boolean>; text: string; with?: Place };
   /** A line between this column and the one before it. */
   startsGroup?: boolean;
   /** A slot opened once per cell, before its fields, for other extensions to add a choice to. */
@@ -42,7 +49,9 @@ export function column(
   options: {
     from?: string;
     badges?: Record<string, string | undefined>;
-    bypass?: { when: string; text: string };
+    badge?: string;
+    badgesAt?: readonly { at: Place; text: string }[];
+    bypass?: { when: string; text: string; with?: Place };
     startsGroup?: boolean;
     extend?: SlotId;
     key?: string;
@@ -50,9 +59,12 @@ export function column(
   },
   cells: readonly Part[],
 ): Part {
-  const badges = Object.entries(options.badges ?? {}).flatMap(([when, text]) =>
-    text === undefined ? [] : [{ when, text }],
-  );
+  const badges = [
+    ...Object.entries(options.badges ?? {}).flatMap(([when, text]) =>
+      text === undefined ? [] : [{ when, text }],
+    ),
+    ...(options.badgesAt ?? []).map((one) => ({ keyAt: dotted(one.at), text: one.text })),
+  ];
   return made(
     {
       type: "column",
@@ -63,8 +75,17 @@ export function column(
         key: options.key ?? "id",
         title: options.title ?? "name",
         ...(badges.length === 0 ? {} : { badges }),
-        ...(options.bypass === undefined ? {} : { bypass: options.bypass }),
+        ...(options.bypass === undefined
+          ? {}
+          : {
+              bypass: {
+                when: options.bypass.when,
+                text: options.bypass.text,
+                ...(options.bypass.with === undefined ? {} : { with: dotted(options.bypass.with) }),
+              },
+            }),
       },
+      ...(options.badge === undefined ? {} : { badge: options.badge }),
       startsGroup: options.startsGroup ?? false,
       cells,
       ...(options.extend === undefined ? {} : { extend: { at: options.extend } }),
@@ -101,6 +122,8 @@ export type GridOptions = {
   rowTitle?: string;
   search?: boolean;
   legend?: readonly { text: string; tone?: Tone }[];
+  /** Under a row, where the code of the app checks it. Waits for the format to know it (#1878). */
+  usedBy?: { title: string; tool: "permissions" };
 };
 
 /** A grid of fields: a row for each table (or each row of a list), the given columns across. */
@@ -109,6 +132,7 @@ export function grid(rows: GridRows, options: GridOptions, columns: readonly Par
     search: options.search ?? false,
     ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
     ...(options.legend === undefined ? {} : { legend: options.legend }),
+    ...(options.usedBy === undefined ? {} : { usedBy: options.usedBy }),
   });
 }
 

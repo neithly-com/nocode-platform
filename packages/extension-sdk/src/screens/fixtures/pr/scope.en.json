@@ -1,0 +1,63 @@
+{
+  "title": "Scope",
+  "intro": "How \"their own\" and \"the group\" are worked out. The rows each role reaches are set in Permissions.",
+  "groups": {
+    "heading": "The groups",
+    "source": "Where does the group of a person come from?",
+    "none": "No group: the group choices are not offered",
+    "column": "A column of the table of the people",
+    "table": "A table of groups, several groups per person",
+    "peopleTable": "Table of the people",
+    "peopleIdColumn": "Id column",
+    "peopleGroupColumn": "Group column",
+    "columnHint": "Used with a column of the table of the people. The group of a row is a column of each table, chosen per table.",
+    "columnCard": "The group of a person is a column of the table of the people.",
+    "tableCard": "A table of groups: several groups per person."
+  },
+  "tree": {
+    "heading": "The hierarchy of the groups",
+    "hierarchical": "Groups have a parent (a group with no parent is a root)",
+    "levels": "In the rights, a row can then be given by group level:",
+    "limits": "A tree has at most 10 levels below a root. A cycle is refused.",
+    "n": "their group",
+    "plus": "their group and the sub-groups down to x levels below (x up to 3)",
+    "minus": "their group and the groups up to x levels above (x up to 3)",
+    "badge": {
+      "n": "▲ n",
+      "plus": "▲ n+1 · n+2 · n+3",
+      "minus": "▲ n−1 · n−2 · n−3"
+    }
+  },
+  "cell": {
+    "title": "Scope",
+    "label": "Rows",
+    "all": "All rows",
+    "group": "Their group (n)",
+    "groupPlus1": "Their group and 1 level below (n+1)",
+    "groupPlus2": "Their group and 2 levels below (n+2)",
+    "groupPlus3": "Their group and 3 levels below (n+3)",
+    "groupMinus1": "Their group and 1 level above (n−1)",
+    "groupMinus2": "Their group and 2 levels above (n−2)",
+    "groupMinus3": "Their group and 3 levels above (n−3)",
+    "own": "Their own rows"
+  },
+  "row": {
+    "title": "Scope of the line",
+    "label": "Rows of the line"
+  },
+  "example": {
+    "heading": "What it gives",
+    "tree": "Direction — North region — Lille agency",
+    "camille": "Camille is in \"Lille agency\": n: Lille agency · n−1: + North region · n−2: + Direction",
+    "marc": "Marc is in \"North region\": n+1: + all the agencies of the region"
+  },
+  "removal": {
+    "title": "Every right closes",
+    "text": "Without Scope, the rights of Permissions that Scope narrows close: nobody reaches those rows until the rights are opened again, table by table. Nothing opens.",
+    "table": "Table",
+    "who": "Role or profile",
+    "action": "Action",
+    "effect": "Effect",
+    "closed": "Closed"
+  }
+}

@@ -272,8 +272,18 @@ export default screen("Permissions", { at: "project", width: "wide" }, [
 - `extend(slot, { title, rank }, body)` is a screen that fills a slot another extension opened.
 - `screenFiles(name, definition)` gives the files the tool reads: the screen and one
   `<id>.document.json` for each document it uses.
-- Not yet written this way: `tree`, `list`, `picker`, `simulate`, `dialog` and `drawer`; they are
-  still written in JSON.
+- Every component of the format can be written this way: `tree(list, { title, detail: (node) => [...] })`
+  (cards nested by a `parent` field, with `removeAlso`, `apart`, `lock`, `menu`), `rowList(list, { item })`
+  (rows of fields, `layout: "table"`), `picker`, `simulate`, `button`, `menu`, `dialog`, `drawer`,
+  `stack({ columns, panel }, children)`, `iff`, `cards`, `multiselect`, `selectFrom` and `choiceGroup`.
+  A new row's id is `generated("p_")`; `byId` and `every` write the `{id}` and `*` of `removeAlso`;
+  `both` is a place with named fields and values by row, column or field.
+- The screens of the permissions extensions (PRs 23 to 26 of the extensions repository) are written again
+  in `packages/extension-sdk/src/screens/fixtures/ts/`, and `pr-screens.test.ts` checks that each gives
+  the console the same screen as the JSON written by hand (`fixtures/pr/`, with their English texts). What
+  the format here does not know yet (`table.usedBy`, `simulate.choose`) is written by the SDK and dropped
+  by the schema, as it is from the hand-written JSON: the test lists those keys, so it fails the day
+  the format learns them and the list has to shrink.
 
 ## Layout and project options
 

@@ -1,0 +1,154 @@
+{
+  "ui": 1,
+  "id": "profile-columns",
+  "title": {
+    "key": "matrix.title"
+  },
+  "at": "permissions#matrix.column@1",
+  "rank": 60,
+  "body": [
+    {
+      "type": "column",
+      "each": {
+        "document": "profiles.json",
+        "path": "profiles",
+        "key": "id",
+        "title": "name"
+      },
+      "badge": {
+        "key": "matrix.badge"
+      },
+      "cells": [
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "rules.{row}.{column}.read",
+          "label": {
+            "key": "matrix.action.read"
+          },
+          "control": "choice",
+          "icon": "eye",
+          "options": [
+            {
+              "value": "none",
+              "label": {
+                "key": "matrix.option.none"
+              },
+              "state": "none"
+            },
+            {
+              "value": "granted",
+              "label": {
+                "key": "matrix.option.granted"
+              },
+              "tone": "success",
+              "hint": {
+                "key": "matrix.hint.granted"
+              }
+            }
+          ],
+          "extend": {
+            "at": "profiles#matrix.cell@1"
+          }
+        },
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "rules.{row}.{column}.create",
+          "label": {
+            "key": "matrix.action.create"
+          },
+          "control": "choice",
+          "icon": "plus",
+          "options": [
+            {
+              "value": "none",
+              "label": {
+                "key": "matrix.option.none"
+              },
+              "state": "none"
+            },
+            {
+              "value": "granted",
+              "label": {
+                "key": "matrix.option.granted"
+              },
+              "tone": "success",
+              "hint": {
+                "key": "matrix.hint.granted"
+              }
+            }
+          ],
+          "extend": {
+            "at": "profiles#matrix.cell@1"
+          }
+        },
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "rules.{row}.{column}.update",
+          "label": {
+            "key": "matrix.action.update"
+          },
+          "control": "choice",
+          "icon": "pencil",
+          "options": [
+            {
+              "value": "none",
+              "label": {
+                "key": "matrix.option.none"
+              },
+              "state": "none"
+            },
+            {
+              "value": "granted",
+              "label": {
+                "key": "matrix.option.granted"
+              },
+              "tone": "success",
+              "hint": {
+                "key": "matrix.hint.granted"
+              }
+            }
+          ],
+          "extend": {
+            "at": "profiles#matrix.cell@1"
+          }
+        },
+        {
+          "type": "field",
+          "document": "profiles.json",
+          "path": "rules.{row}.{column}.delete",
+          "label": {
+            "key": "matrix.action.delete"
+          },
+          "control": "choice",
+          "icon": "trash",
+          "options": [
+            {
+              "value": "none",
+              "label": {
+                "key": "matrix.option.none"
+              },
+              "state": "none"
+            },
+            {
+              "value": "granted",
+              "label": {
+                "key": "matrix.option.granted"
+              },
+              "tone": "success",
+              "hint": {
+                "key": "matrix.hint.granted"
+              }
+            }
+          ],
+          "extend": {
+            "at": "profiles#matrix.cell@1"
+          }
+        }
+      ],
+      "startsGroup": true
+    }
+  ]
+}

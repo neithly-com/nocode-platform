@@ -1,0 +1,84 @@
+{
+  "ui": 1,
+  "id": "scope-row",
+  "title": {
+    "key": "row.title"
+  },
+  "at": "permissions#matrix.row@1",
+  "rank": 20,
+  "body": [
+    {
+      "type": "choice-group",
+      "document": "scope.json",
+      "path": "rules.{row}.{column}.row",
+      "label": {
+        "key": "row.label"
+      },
+      "options": [
+        {
+          "value": "all",
+          "mark": "dot",
+          "label": {
+            "key": "cell.all"
+          }
+        },
+        {
+          "value": "group",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.group"
+          }
+        },
+        {
+          "value": "group+1",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupPlus1"
+          }
+        },
+        {
+          "value": "group+2",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupPlus2"
+          }
+        },
+        {
+          "value": "group+3",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupPlus3"
+          }
+        },
+        {
+          "value": "group-1",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupMinus1"
+          }
+        },
+        {
+          "value": "group-2",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupMinus2"
+          }
+        },
+        {
+          "value": "group-3",
+          "mark": "triangle",
+          "label": {
+            "key": "cell.groupMinus3"
+          }
+        },
+        {
+          "value": "own",
+          "mark": "square",
+          "label": {
+            "key": "cell.own"
+          }
+        }
+      ]
+    }
+  ]
+}
