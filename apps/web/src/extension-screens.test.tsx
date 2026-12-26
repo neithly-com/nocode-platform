@@ -427,13 +427,14 @@ const screens = {
             columns: [
               {
                 type: "column",
+                // Said under the title of every role the column makes (#1904).
+                badge: "Role",
                 each: {
                   document: "rights.json",
                   path: "roles",
                   key: "id",
                   title: "name",
-                  // Said under the title of every role, and of the default one only (#1904).
-                  badge: "Role",
+                  // Said under the title of the default role only (#1904).
                   badges: [{ keyAt: "defaultRole", text: "By default" }],
                   bypass: { when: "system", text: "Passes every rule", with: "adminBypass" },
                 },
