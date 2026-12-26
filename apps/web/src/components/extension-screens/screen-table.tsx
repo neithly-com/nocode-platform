@@ -79,10 +79,10 @@ export function TableView({ component, where }: { component: TableComponent; whe
       // Nothing to measure while its tab is hidden.
       if (element.offsetParent === null) return;
       const top = element.getBoundingClientRect().top + window.scrollY;
-      const legend =
-        element.nextElementSibling instanceof HTMLElement ? element.nextElementSibling : null;
-      // The legend under the frame, its gap and the bottom margin of the page.
-      const below = (legend?.offsetHeight ?? 0) + 8 + 40;
+      // Everything under the frame (its legends), their gaps and the bottom margin of the page.
+      let below = 40;
+      for (let next = element.nextElementSibling; next; next = next.nextElementSibling)
+        below += (next instanceof HTMLElement ? next.offsetHeight : 0) + 8;
       setRoom(Math.max(160, window.innerHeight - top - below));
     };
     fit();
@@ -355,7 +355,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
           style={component.heat ? { minWidth: `${9 + columns.length * 5}rem` } : undefined}
           className={cn(
             "w-full text-sm",
-            component.heat ? "table-fixed border-separate border-spacing-1" : "border-collapse",
+            component.heat ? "table-fixed border-separate border-spacing-0" : "border-collapse",
           )}
         >
           <thead>
@@ -436,7 +436,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
                   <td
                     key={`${column.where.extension}/${column.key}`}
                     className={cn(
-                      component.heat ? "p-0" : "px-3 py-2",
+                      component.heat ? "p-0.5" : "px-3 py-2",
                       !component.heat && column.startsGroup && "border-l",
                     )}
                   >

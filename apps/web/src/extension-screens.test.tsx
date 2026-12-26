@@ -383,6 +383,28 @@ const screens = {
                   },
                 ],
               },
+              {
+                // A role that goes beyond every rule is drawn as the strongest step.
+                type: "column",
+                each: {
+                  document: "rights.json",
+                  path: "roles",
+                  key: "id",
+                  title: "name",
+                  bypass: { when: "system", text: "Goes beyond every rule" },
+                },
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "rules.{row}.{column}.{field}",
+                    key: "read",
+                    label: "Read",
+                    control: "choice",
+                    options: [{ value: "none", label: "No rule", weight: 0 }],
+                  },
+                ],
+              },
             ],
           },
         ],
@@ -1161,6 +1183,7 @@ describe("the screens of extensions", () => {
 
   it("draws a heat map by the strongest weight, and searches the rows", async () => {
     document = JSON.stringify({
+      roles: [{ id: "admin", name: "Admin", system: true }],
       rules: { clients: { manager: { read: "all" } }, orders: { manager: { read: "allow" } } },
     });
     worker.use(
@@ -1191,6 +1214,13 @@ describe("the screens of extensions", () => {
     expect(some.querySelector("svg")).toBeNull();
     const all = screen.getByRole("img", { name: "clients, Manager: All" }).element();
     expect(all.querySelector("svg")).toBeNull();
+    // A role that goes beyond every rule is the strongest step, like the others.
+    await expect.element(screen.getByRole("img", { name: "clients, Admin: All" })).toBeVisible();
+    // Two columns: the grid keeps a minimum width of 5 rem for each, and scrolls inside its frame.
+    expect(screen.getByRole("table").element().style.minWidth).toBe("19rem");
+    // The detail of a cell is its tooltip: the rights it holds, one per line.
+    await screen.getByRole("img", { name: "orders, Manager: Some" }).hover();
+    await expect.element(screen.getByText("Read: Allowed")).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-heat.png" });
     await screen.getByRole("searchbox").fill("ord");
     expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
