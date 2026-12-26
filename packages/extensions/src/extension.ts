@@ -306,7 +306,7 @@ const common = {
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
       /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
       events: z.array(z.string().regex(ID)).optional(),
-      /** The workflows of the project it runs in the request, by slug (ADR 0100): `new-person`. */
+      /** The workflows of the project it runs in the request, by slug (ADR 0097): `new-person`. */
       workflows: z.array(z.string().regex(ID)).optional(),
       /**
        * Where its screens plug in, shown before it is installed: a page of the project

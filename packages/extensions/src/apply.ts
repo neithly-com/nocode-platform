@@ -50,7 +50,7 @@ export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { eventConstant } from "./node-names";
-export { appRegistry, engineFile, withExtensionsModule } from "./sockets/nestjs";
+export { appRegistry, ENGINE_SOURCE, engineFile, withExtensionsModule } from "./sockets/nestjs";
 
 /** The name of the lock before the rename: read, and replaced at the next change. */
 export const OLD_LOCK_FILE = "nocode.extensions.json";

@@ -131,7 +131,7 @@ const lockedExtension = z.object({
    */
   events: z.array(z.object({ file: z.string(), label: z.string() })).optional(),
   /**
-   * The workflows of the project it runs in the request, by slug; absent when none (ADR 0100). An
+   * The workflows of the project it runs in the request, by slug; absent when none (ADR 0097). An
    * application that has it needs the workflow engine.
    */
   calls: z.array(z.string()).optional(),
@@ -165,8 +165,9 @@ export type LockedExtension = z.infer<typeof lockedExtension>;
 export const lockSchema = z.object({
   /**
    * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables, 6 with an
-   * event (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR 0100): a tool from before them refuses the file,
-   * where it would drop what it does not know as it writes it back.
+   * event (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR 0097): a tool
+   * from before them refuses the file, where it would drop what it does not know as it writes it
+   * back.
    */
   version: z.union([
     z.literal(1),

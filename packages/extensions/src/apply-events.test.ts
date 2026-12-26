@@ -329,8 +329,13 @@ describe("installing an extension that runs a workflow of the project", () => {
     );
   };
 
+  const WITH_CALL: Record<string, string> = {
+    ...PROJECT,
+    "packages/workflow/src/engine.ts": "export interface Engine { callWorkflow(): void }\n",
+  };
+
   it("writes the call in the lock, at the version that says it", () => {
-    const { problems, after } = calling(PROJECT);
+    const { problems, after } = calling(WITH_CALL);
     expect(problems).toEqual([]);
     const lock = readLock(after[LOCK_FILE]);
     expect(lock.version).toBe(8);
@@ -338,18 +343,15 @@ describe("installing an extension that runs a workflow of the project", () => {
   });
 
   it("is refused in an application without the engine, as an extension with events is", () => {
-    const { "apps/api/src/workflows/workflows.module.ts": _, ...bare } = PROJECT;
+    const { "apps/api/src/workflows/workflows.module.ts": _, ...bare } = WITH_CALL;
     expect(calling(bare).problems).toEqual([
       expect.stringMatching(/^apps\/api has no workflow engine, .*acme\/stripe/),
     ]);
   });
 
-  it("is refused in an application whose engine is older than the call", () => {
-    const old = {
-      ...PROJECT,
-      "apps/api/src/workflows/workflows.module.ts": "export class WorkflowsModule {}\n",
-    };
-    expect(calling(old).problems).toEqual([expect.stringMatching(/has no workflow engine/)]);
+  it("is refused when the engine takes events but has no call yet, as in a project made before it", () => {
+    // `forFeature` is there, `callWorkflow` is not: the code of the tool in the project is older.
+    expect(calling(PROJECT).problems).toEqual([expect.stringMatching(/has no workflow engine/)]);
   });
 
   it("names the workflow twice as an error of the plan", () => {
