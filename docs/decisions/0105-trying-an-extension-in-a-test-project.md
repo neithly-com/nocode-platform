@@ -1,7 +1,6 @@
 # 0105. Trying an extension in a test project while it is written
 
-Date: 26 December 2026. Status: proposed, built, not published; the diagram below waits for the
-owner's approval (AGENTS.md, major decisions). Completes 0051 and 0098.
+Date: 26 December 2026. Status: accepted (the diagram below approved by the owner on 26 December 2026), built, not published. Completes 0051 and 0098.
 
 ## Context
 
