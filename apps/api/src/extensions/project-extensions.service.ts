@@ -578,6 +578,7 @@ export class ProjectExtensionsService {
     branch: string,
     lock: Lock,
     installs: readonly InstallInput[],
+    reader: (path: string) => Promise<string | undefined>,
   ) {
     const names = new Set(
       installs.flatMap(({ extension, plan, renames }) => {
@@ -592,13 +593,20 @@ export class ProjectExtensionsService {
       }),
     );
     const linesOf = await this.linesWith(projectId, branch, names);
-    return (name: string) =>
-      linesOf(name)?.find(
-        ({ path, text }) =>
-          path.startsWith("packages/db/src/") &&
-          !path.startsWith(`${KEPT_FOLDER}/`) &&
-          declaresTable(text, name),
-      )?.path;
+    const declared = new Map<string, string>();
+    for (const name of names) {
+      const paths = new Set(
+        (linesOf(name) ?? [])
+          .map((line) => line.path)
+          .filter((path) => path.startsWith("packages/db/src/"))
+          .filter((path) => !path.startsWith(`${KEPT_FOLDER}/`)),
+      );
+      // The whole file: the name of a table with indexes is on a line of its own.
+      for (const path of paths) {
+        if (declaresTable((await reader(path)) ?? "", name)) declared.set(name, path);
+      }
+    }
+    return (name: string) => declared.get(name);
   }
 
   /**
@@ -773,7 +781,7 @@ export class ProjectExtensionsService {
       ),
     );
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
-    const tableInProject = await this.projectTables(projectId, body.branch, lock, installs);
+    const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
     for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,

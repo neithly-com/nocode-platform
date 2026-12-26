@@ -685,7 +685,9 @@ describe("a table of the project with the name of one of the module (#1969)", ()
     "packages/db/src/schema.ts": "export {};\n",
   };
   const path = "packages/db/src/tables/shelf-books.table.ts";
-  const own = { [path]: `export const shelfBooksTable = snakeCase.table("shelf_books", {\n` };
+  const own = {
+    [path]: `export const shelfBooksTable = snakeCase.table(\n  "shelf_books",\n  {},\n);\n`,
+  };
   const body = { branch: "main", apps: ["api"], settings: {} };
 
   it("is said before anything is written, in the drafts too, until the table is renamed", async () => {
