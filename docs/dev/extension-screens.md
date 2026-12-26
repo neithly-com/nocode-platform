@@ -110,10 +110,17 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   shown on its cell, with "no longer offered".
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
   "tone", "label",
-  "icon"? }] }` draws each cell as one tinted block instead of its fields: the strongest
+  "icon"? }] }` draws the table as a grid of tinted blocks of the same width instead of its fields: the strongest
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
-  and the scale is the legend. Give each step an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
-  `circle`, `minus`), drawn in its cells and its legend, so that the tint is not the only sign.
+  and the scale is the legend. A step may have an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
+  `circle`, `minus`), drawn in its legend only: a cell is a block of colour with no icon, and says
+  its step in its name and in its tooltip (the rights it holds, one per line). Columns need a
+  minimum width of 5 rem, so a wide map scrolls inside its frame, never the page, with the row names
+  and the column names kept in view; the frame takes the height the window leaves. Roles are named
+  as written; a column another extension brings (the profiles) is tinted. A column whose role goes
+  beyond every right is drawn as the strongest step. Give the four steps of a map a ramp (none,
+  read, create, change, all): the tones `success`, `info`, `warning` and `danger` are drawn as
+  dark green, green, olive and brown, never red, which is kept for what is refused.
 - `layout: "table"` on a `list` draws its items as the rows of a table: the fields of an item side by
   side, their `label` written once as the header of their column (and kept as the accessible name of
   each field), the remove button at the end of the row. The default, `stack`, shows each item as a

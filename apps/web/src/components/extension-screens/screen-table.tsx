@@ -1,6 +1,6 @@
 import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -9,11 +9,13 @@ import {
   fill,
   ICONS,
   MARKS,
+  MARK_COLORS,
   RowExtension,
   type Where,
 } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { SearchField } from "#src/components/list-head";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { EXTENSION_PACKAGE, filling, readAt } from "#src/lib/extension-screens";
 import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
@@ -45,10 +47,12 @@ const readerOf = (from: Where, extension: string | undefined): Where =>
 /** The tint of a step of a heat map: a surface and a border, read in light and dark. */
 const HEAT = {
   neutral: "border-border bg-muted",
-  info: "border-status-running/40 bg-status-running/25",
-  success: "border-status-completed/40 bg-status-completed/30",
-  warning: "border-status-waiting/40 bg-status-waiting/30",
-  danger: "border-status-failed/40 bg-status-failed/30",
+  // A heat map is a ramp, not a verdict: dark green, green, olive, brown (in dark, the values of the
+  // approved mockup; in light, pale ones that stay apart). Red stays for what is refused.
+  success: "border-transparent bg-green-200/70 dark:bg-[#14301f]",
+  info: "border-transparent bg-green-400/70 dark:bg-[#2c4a24]",
+  warning: "border-transparent bg-yellow-200 dark:bg-[#4a4a1e]",
+  danger: "border-transparent bg-orange-400 dark:bg-[#5a3a14]",
 } as const;
 
 /** A key that may stand in a path of a document: letters, digits, `_` and `-`. */
@@ -63,6 +67,34 @@ const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
 export function TableView({ component, where }: { component: TableComponent; where: Where }) {
   const { i18n, t } = useTranslation("screens");
   const [search, setSearch] = useState("");
+  // A heat map takes the height the window leaves under its top (and room for its legend), so that
+  // the grid scrolls inside its frame and the page does not.
+  const frame = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | undefined>(undefined);
+  const heated = component.heat !== undefined;
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!heated || !element) return undefined;
+    const fit = () => {
+      // Nothing to measure while its tab is hidden.
+      if (element.offsetParent === null) return;
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      // Everything under the frame (its legends), their gaps and the bottom margin of the page.
+      let below = 40;
+      for (let next = element.nextElementSibling; next; next = next.nextElementSibling)
+        below += (next instanceof HTMLElement ? next.offsetHeight : 0) + 8;
+      setRoom(Math.max(160, window.innerHeight - top - below));
+    };
+    fit();
+    // Its own size changes when its tab shows (and when the window or the text above it moves it).
+    const watch = new ResizeObserver(fit);
+    watch.observe(element);
+    window.addEventListener("resize", fit);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [heated]);
   const say = (words: Parameters<typeof sayIn>[1], from = where) =>
     sayIn(i18n.language, words, from.messages);
 
@@ -182,6 +214,20 @@ export function TableView({ component, where }: { component: TableComponent; whe
     }
     return strongest ?? 0;
   };
+  /** What a heat-map cell holds, one right per line, for its tooltip: the colour is never alone. */
+  const detailOf = (row: string, column: Drawn) =>
+    column.cells.flatMap((cell) => {
+      const value = readAt(
+        valueOf(column.where, cell.document),
+        fill(cell.path, { row, column: column.key, field: cell.key }),
+      );
+      const option = (cell.options ?? []).find((each) => each.value === value);
+      return option?.state === "none" || !option
+        ? []
+        : [
+            `${cell.label ? say(cell.label, column.where) : ""}: ${say(option.label, column.where)}`,
+          ];
+    });
   const stepOf = (weight: number) =>
     component.heat?.scale.find((step) => weight <= step.max) ?? component.heat?.scale.at(-1);
 
@@ -245,36 +291,39 @@ export function TableView({ component, where }: { component: TableComponent; whe
 
   // The corner marks other extensions give to the icons (the scope of a right), once each, said by
   // the label of the option that carries them: the legend explains them (#1906).
+  // The first option of a mark is the general one (« their group »), the later ones refine it (n+1…).
   const marks = [
     ...new Map(
-      [
-        ...new Set(
-          columns.flatMap((column) => [
-            ...(column.extend ? [column.extend] : []),
-            // The slot of each icon (the scope of one action) carries marks too.
-            ...column.cells.flatMap((cell) =>
-              cell.type === "field" && cell.extend ? [cell.extend.at] : [],
-            ),
-          ]),
-        ),
-      ]
-        .flatMap((at) => filling(where.screens, at, "multiple"))
-        .flatMap((contribution) =>
-          contribution.screen.body.flatMap((part) =>
-            part.type === "choice-group"
-              ? part.options.flatMap((option) =>
-                  option.mark
-                    ? [
-                        [
-                          option.mark,
-                          sayIn(i18n.language, option.label, contribution.messages),
-                        ] as const,
-                      ]
-                    : [],
-                )
-              : [],
+      firstOfEach(
+        [
+          ...new Set(
+            columns.flatMap((column) => [
+              ...(column.extend ? [column.extend] : []),
+              // The slot of each icon (the scope of one action) carries marks too.
+              ...column.cells.flatMap((cell) =>
+                cell.type === "field" && cell.extend ? [cell.extend.at] : [],
+              ),
+            ]),
           ),
-        ),
+        ]
+          .flatMap((at) => filling(where.screens, at, "multiple"))
+          .flatMap((contribution) =>
+            contribution.screen.body.flatMap((part) =>
+              part.type === "choice-group"
+                ? part.options.flatMap((option) =>
+                    option.mark
+                      ? [
+                          [
+                            option.mark,
+                            sayIn(i18n.language, option.label, contribution.messages),
+                          ] as const,
+                        ]
+                      : [],
+                  )
+                : [],
+            ),
+          ),
+      ),
     ),
   ];
   return (
@@ -293,35 +342,90 @@ export function TableView({ component, where }: { component: TableComponent; whe
           <SearchField label={t("table.search")} value={search} onChange={setSearch} />
         </div>
       )}
-      <div className="overflow-x-auto rounded-md border">
-        <table className="w-full border-collapse text-sm">
+      <div
+        ref={frame}
+        style={component.heat && room !== undefined ? { maxHeight: room } : undefined}
+        className={cn(
+          "rounded-md border",
+          // A wide heat map scrolls inside its frame, never the page; the bar shows only when it overflows.
+          component.heat ? "overflow-auto" : "overflow-x-auto",
+        )}
+      >
+        <table
+          style={component.heat ? { minWidth: `${9 + columns.length * 5}rem` } : undefined}
+          className={cn(
+            "w-full text-sm",
+            component.heat ? "table-fixed border-separate border-spacing-0" : "border-collapse",
+          )}
+        >
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
-              <th className="px-3 py-2 font-normal">
+            <tr
+              className={cn(
+                "text-muted-foreground",
+                component.heat ? "text-center" : "border-b text-left",
+              )}
+            >
+              <th
+                className={cn(
+                  "font-normal",
+                  component.heat
+                    ? "sticky top-0 left-0 z-30 w-36 bg-background px-2 text-left"
+                    : "px-3 py-2",
+                )}
+              >
                 {component.rowTitle ? say(component.rowTitle) : null}
               </th>
               {columns.map((column) => (
                 <th
                   key={`${column.where.extension}/${column.key}`}
-                  className={cn("px-3 py-2 font-normal", column.startsGroup && "border-l")}
+                  className={cn(
+                    "font-normal",
+                    component.heat
+                      ? // A heat map names its columns and nothing else; the columns another
+                        // extension brings (the profiles) are tinted, the detail is in the cell.
+                        cn(
+                          "sticky top-0 z-20 bg-background px-1 py-2",
+                          column.where.extension !== where.extension && "text-status-waiting",
+                        )
+                      : cn("px-3 py-2", column.startsGroup && "border-l"),
+                  )}
                 >
-                  <span>{column.title}</span>
-                  {[column.badge, ...(column.badges ?? [])]
-                    .flatMap((badge) => (badge ? [badge] : []))
-                    .map((badge) => (
-                      <span key={badge} className="ml-1.5 rounded-md border px-1.5 text-xs">
-                        {badge}
-                      </span>
-                    ))}
+                  {component.heat ? (
+                    <Tooltip content={column.title}>
+                      <span className="block truncate">{column.title}</span>
+                    </Tooltip>
+                  ) : (
+                    <span>{column.title}</span>
+                  )}
+                  {!component.heat &&
+                    [column.badge, ...(column.badges ?? [])]
+                      .flatMap((badge) => (badge ? [badge] : []))
+                      .map((badge) => (
+                        <span key={badge} className="ml-1.5 rounded-md border px-1.5 text-xs">
+                          {badge}
+                        </span>
+                      ))}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.key} className="border-b last:border-b-0">
-                <th scope="row" className="px-3 py-2 text-left font-mono font-normal">
-                  {row.title}
+              <tr key={row.key} className={cn(!component.heat && "border-b last:border-b-0")}>
+                <th
+                  scope="row"
+                  className={cn(
+                    "text-left font-mono font-normal",
+                    component.heat ? "sticky left-0 z-10 bg-background px-2 text-xs" : "px-3 py-2",
+                  )}
+                >
+                  {component.heat ? (
+                    <Tooltip content={row.title}>
+                      <span className="block truncate">{row.title}</span>
+                    </Tooltip>
+                  ) : (
+                    row.title
+                  )}
                   {row.subtitle && (
                     <span className="block font-sans text-xs text-muted-foreground">
                       {row.subtitle}
@@ -331,27 +435,43 @@ export function TableView({ component, where }: { component: TableComponent; whe
                 {columns.map((column) => (
                   <td
                     key={`${column.where.extension}/${column.key}`}
-                    className={cn("px-3 py-2", column.startsGroup && "border-l")}
+                    className={cn(
+                      component.heat ? "p-0.5" : "px-3 py-2",
+                      !component.heat && column.startsGroup && "border-l",
+                    )}
                   >
-                    {column.bypass ? (
-                      <span className="text-xs text-muted-foreground">{column.bypass}</span>
-                    ) : component.heat ? (
+                    {component.heat ? (
                       (() => {
-                        const step = stepOf(weightOf(row.key, column));
-                        const Icon = step?.icon ? ICONS[step.icon] : undefined;
+                        // A role that goes beyond every right is a cell like the others, the strongest.
+                        const step = column.bypass
+                          ? component.heat.scale.at(-1)
+                          : stepOf(weightOf(row.key, column));
+                        const detail = column.bypass ? [column.bypass] : detailOf(row.key, column);
+                        const said = step ? say(step.label) : "";
                         return (
-                          <span
-                            role="img"
-                            aria-label={`${row.title}, ${column.title}: ${step ? say(step.label) : ""}`}
-                            className={cn(
-                              "flex h-6 w-10 items-center justify-center rounded-sm border",
-                              HEAT[step?.tone ?? "neutral"],
-                            )}
+                          <Tooltip
+                            content={
+                              <span className="block">
+                                <span className="block font-medium">
+                                  {row.title} · {column.title}
+                                </span>
+                                {detail.length > 0 ? detail.join(" · ") : said}
+                              </span>
+                            }
                           >
-                            {Icon && <Icon aria-hidden className="size-3.5" />}
-                          </span>
+                            <span
+                              role="img"
+                              aria-label={`${row.title}, ${column.title}: ${said}`}
+                              className={cn(
+                                "block h-7 w-full rounded-sm border",
+                                HEAT[step?.tone ?? "neutral"],
+                              )}
+                            />
+                          </Tooltip>
                         );
                       })()
+                    ) : column.bypass ? (
+                      <span className="text-xs text-muted-foreground">{column.bypass}</span>
                     ) : (
                       <div className="flex items-center gap-1">
                         {column.extend && SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key) && (
@@ -412,7 +532,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
           ))}
           {marks.map(([mark, label]) => (
             <li key={mark} className="flex items-center gap-1.5">
-              <span aria-hidden className={cn("size-1.5 bg-current", MARKS[mark])} />
+              <span aria-hidden className={cn("size-1.5", MARK_COLORS[mark], MARKS[mark])} />
               {label}
             </li>
           ))}
@@ -420,4 +540,9 @@ export function TableView({ component, where }: { component: TableComponent; whe
       )}
     </div>
   );
+}
+
+/** Keeps the first entry of each key, in order. */
+function firstOfEach<T extends readonly [string, unknown]>(entries: T[]): T[] {
+  return entries.filter((entry, at) => entries.findIndex((one) => one[0] === entry[0]) === at);
 }

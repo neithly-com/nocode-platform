@@ -412,6 +412,14 @@ const TONE_CLASS = {
   danger: "border-status-failed/50 bg-status-failed/10 text-status-failed",
 } as const;
 
+// One colour per scope, as in the mockup: all green, group orange, own blue. The shape says it too, so
+// the colour is never the only sign.
+export const MARK_COLORS = {
+  dot: "bg-status-completed",
+  triangle: "bg-status-waiting",
+  square: "bg-status-running",
+} as const;
+
 export const MARKS = {
   dot: "rounded-full",
   triangle: "[clip-path:polygon(50%_0,100%_100%,0_100%)]",
@@ -519,7 +527,7 @@ function ChoiceIcon({
         {mark && (
           <span
             aria-hidden
-            className={cn("absolute right-0.5 bottom-0.5 size-1.5 bg-current", MARKS[mark])}
+            className={cn("absolute right-0.5 bottom-0.5 size-1.5", MARK_COLORS[mark], MARKS[mark])}
           />
         )}
       </Menu.Trigger>
@@ -652,7 +660,11 @@ function GroupButton({
         {chosen?.mark && (
           <span
             aria-hidden
-            className={cn("absolute right-0.5 bottom-0.5 size-1.5 bg-current", MARKS[chosen.mark])}
+            className={cn(
+              "absolute right-0.5 bottom-0.5 size-1.5",
+              MARK_COLORS[chosen.mark],
+              MARKS[chosen.mark],
+            )}
           />
         )}
       </Menu.Trigger>
