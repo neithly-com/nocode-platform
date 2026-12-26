@@ -109,7 +109,7 @@ branch `task/release-changelog`, with the notes of every release that
 
 ## The packages of npm
 
-`@neithly/sdk` (`packages/extension-sdk`) and `neithly-studio` (`packages/cli`) are what an author of an
+`@neithly-com/sdk` (`packages/extension-sdk`) and `neithly-studio` (`packages/cli`) are what an author of an
 extension installs ([ADR 0098](../decisions/0098-packages-for-extension-authors.md)). Their `build`
 writes each in its `dist`, and the CI packs them, tries them outside of the repository
 (`node scripts/npm-packages.ts`) and keeps the two files with its run. **Nothing publishes them yet**: that waits for the

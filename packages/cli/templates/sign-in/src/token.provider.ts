@@ -1,4 +1,4 @@
-import { defineProvider } from "@neithly/sdk";
+import { defineProvider } from "@neithly-com/sdk";
 
 import { readToken } from "./token";
 

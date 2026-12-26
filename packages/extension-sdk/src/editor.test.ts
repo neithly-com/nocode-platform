@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const FOLDER = join(import.meta.dirname, "../fixtures/author");
 const FILE = join(FOLDER, "src/typed.ts");
-const HEAD = `import { error, field, node, route } from "@neithly/sdk";
+const HEAD = `import { error, field, node, route } from "@neithly-com/sdk";
 import { z } from "zod";
 import "./users.table";
 `;

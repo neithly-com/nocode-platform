@@ -4,9 +4,9 @@
     "types": ["node"],
     "rootDir": "../..",
     "paths": {
-      "@neithly/sdk": ["../../extension-sdk/src/index.ts"],
-      "@neithly/sdk/table": ["../../extension-sdk/src/table/index.ts"],
-      "@neithly/sdk/testing": ["../../extension-sdk/src/testing.ts"]
+      "@neithly-com/sdk": ["../../extension-sdk/src/index.ts"],
+      "@neithly-com/sdk/table": ["../../extension-sdk/src/table/index.ts"],
+      "@neithly-com/sdk/testing": ["../../extension-sdk/src/testing.ts"]
     }
   }
 }

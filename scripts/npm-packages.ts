@@ -1,5 +1,5 @@
 /**
- * The two packages an author of an extension installs from npm (ADR 0098), `@neithly/sdk` and
+ * The two packages an author of an extension installs from npm (ADR 0098), `@neithly-com/sdk` and
  * `neithly-studio`: packed as they would be published, then tried as an author does, outside of this
  * repository. Each model of `extension init` is made by the packed command, and installed, typechecked,
  * tested, built and checked with the packed SDK. Nothing is published.
@@ -34,7 +34,7 @@ function pack(folder: string) {
 
 mkdirSync(out, { recursive: true });
 const tarballs = {
-  "@neithly/sdk": pack("packages/extension-sdk"),
+  "@neithly-com/sdk": pack("packages/extension-sdk"),
   "neithly-studio": pack("packages/cli"),
 };
 

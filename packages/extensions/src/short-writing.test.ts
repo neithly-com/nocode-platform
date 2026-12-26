@@ -17,7 +17,7 @@ const definition: BuildDefinition = {
 };
 
 const SHORT: Record<string, string> = {
-  "src/hash.node.ts": `import { field, node } from "@neithly/sdk";
+  "src/hash.node.ts": `import { field, node } from "@neithly-com/sdk";
 
 export default node(
   "Hash a password",
@@ -28,7 +28,7 @@ export default node(
   },
 );
 `,
-  "src/login.route.ts": `import { route } from "@neithly/sdk";
+  "src/login.route.ts": `import { route } from "@neithly-com/sdk";
 import { users } from "./users.table";
 
 export default route.post("/auth/login", { access: "public" }, async ({ db }) => {
@@ -36,7 +36,7 @@ export default route.post("/auth/login", { access: "public" }, async ({ db }) =>
   return db.select().from(users);
 });
 `,
-  "src/users.table.ts": `import { secret, table } from "@neithly/sdk/table";
+  "src/users.table.ts": `import { secret, table } from "@neithly-com/sdk/table";
 
 export const users = table("users", {
   id: uuid().primaryKey(),
@@ -126,7 +126,7 @@ describe("building an extension in short functions", () => {
   it("says a path or a name it cannot read", () => {
     const { problems } = buildPlans(definition, {
       "src/a.route.ts": "export default route.get(PATH, {}, () => 1);\n",
-      "src/a.table.ts": `import { table } from "@neithly/sdk/table";\nexport const a = table(NAME, {});\n`,
+      "src/a.table.ts": `import { table } from "@neithly-com/sdk/table";\nexport const a = table(NAME, {});\n`,
     });
 
     expect(problems).toEqual([
@@ -148,7 +148,7 @@ describe("a route whose path is not written in its call", () => {
 });
 
 describe("the prefix of a table", () => {
-  const from = `import { table } from "@neithly/sdk/table";\n`;
+  const from = `import { table } from "@neithly-com/sdk/table";\n`;
 
   it("is put once, on every table of the file", () => {
     const text = `${from}const a = table("users", {});\nconst b = table(\n  'basic_auth_roles', {});\n`;
@@ -173,7 +173,7 @@ describe("installing an extension in short functions", () => {
 
     expect(after[`packages/${KEY}/src/users.table.ts`]).toBe(
       SHORT["src/users.table.ts"]!.replace(
-        "@neithly/sdk/table",
+        "@neithly-com/sdk/table",
         "@repo/extension-sdk/table",
       ).replace(`table("users"`, `table("basic_auth_users"`),
     );
@@ -256,7 +256,7 @@ describe("what the short functions need", () => {
     [`import { route } from "@repo/extension-sdk";`, true],
     [`import {\n  error,\n  node,\n} from "@repo/extension-sdk";`, true],
     [`import { table } from "@repo/extension-sdk/table";`, true],
-    [`import type { ExtensionContext } from "@neithly/sdk";`, true],
+    [`import type { ExtensionContext } from "@neithly-com/sdk";`, true],
     [`import { defineRoute, defineNode } from "@repo/extension-sdk";`, false],
     [`import { route } from "./route";\nimport { target } from "@repo/extension-sdk";`, false],
   ])("is told from the imports of a file: %s", (text, short) => {
@@ -264,10 +264,10 @@ describe("what the short functions need", () => {
   });
 
   it("leaves a text that is not code alone", () => {
-    const text = `from "@neithly/sdk"\n`;
+    const text = `from "@neithly-com/sdk"\n`;
     expect(asInstalled("LICENSE.md", text, "basic-auth")).toBe(text);
-    expect(asInstalled("src/a.ts", `${text}// by "@neithly/sdk-tools"\n`, "basic-auth")).toBe(
-      `from "@repo/extension-sdk"\n// by "@neithly/sdk-tools"\n`,
+    expect(asInstalled("src/a.ts", `${text}// by "@neithly-com/sdk-tools"\n`, "basic-auth")).toBe(
+      `from "@repo/extension-sdk"\n// by "@neithly-com/sdk-tools"\n`,
     );
   });
 

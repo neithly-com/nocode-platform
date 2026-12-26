@@ -166,7 +166,7 @@ export async function initExtension(folder: string, id: string, model: Model) {
       typecheck: "tsc --noEmit",
     },
     devDependencies: {
-      "@neithly/sdk": VERSIONS.sdk,
+      "@neithly-com/sdk": VERSIONS.sdk,
       "@types/node": VERSIONS.nodeTypes,
       ...(model === "sign-in" ? { "drizzle-orm": VERSIONS.drizzle } : {}),
       "neithly-studio": VERSIONS.cli,

@@ -84,7 +84,7 @@ describe("building the plans of a module", () => {
       "package-lock.json": "{}\n",
       "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
       "vitest.config.ts": "export default {};\n",
-      "neithly.d.ts": "declare module '@neithly/sdk' {}\n",
+      "neithly.d.ts": "declare module '@neithly-com/sdk' {}\n",
     });
     expect(built.plans).toEqual(buildPlans(definition, BASIC_AUTH).plans);
   });

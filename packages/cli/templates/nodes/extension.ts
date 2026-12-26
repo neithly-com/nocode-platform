@@ -1,4 +1,4 @@
-import { defineExtension, number } from "@neithly/sdk";
+import { defineExtension, number } from "@neithly-com/sdk";
 
 export default defineExtension({
   id: "ada/my-extension",

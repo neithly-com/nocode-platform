@@ -4,8 +4,8 @@
     "types": ["node"],
     "rootDir": "../..",
     "paths": {
-      "@neithly/sdk": ["../../src/index.ts"],
-      "@neithly/sdk/table": ["../../src/table/index.ts"]
+      "@neithly-com/sdk": ["../../src/index.ts"],
+      "@neithly-com/sdk/table": ["../../src/table/index.ts"]
     }
   },
   "include": ["."]

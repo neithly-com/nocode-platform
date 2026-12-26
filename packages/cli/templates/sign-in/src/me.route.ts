@@ -1,4 +1,4 @@
-import { error, route } from "@neithly/sdk";
+import { error, route } from "@neithly-com/sdk";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 

@@ -1,4 +1,4 @@
-import { field, node } from "@neithly/sdk";
+import { field, node } from "@neithly-com/sdk";
 import { z } from "zod";
 
 export default node(

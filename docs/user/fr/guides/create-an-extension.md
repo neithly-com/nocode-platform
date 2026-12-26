@@ -18,14 +18,14 @@ pnpm neithly-studio extension init <folder> --id <owner>/<name>
 
 Le dossier a son `package.json` : lancez-y `npm install`, et votre éditeur complète ce que vous écrivez.
 
-> `@neithly/sdk` et `neithly-studio` ne sont pas encore sur npm. En attendant, lancez `pnpm turbo run build --filter=@repo/cli --filter=@repo/extension-sdk` puis `node scripts/npm-packages.ts` dans le dépôt de l'outil, et donnez à `npm install` les deux fichiers écrits dans `npm-packages`.
+> `@neithly-com/sdk` et `neithly-studio` ne sont pas encore sur npm. En attendant, lancez `pnpm turbo run build --filter=@repo/cli --filter=@repo/extension-sdk` puis `node scripts/npm-packages.ts` dans le dépôt de l'outil, et donnez à `npm install` les deux fichiers écrits dans `npm-packages`.
 
 ## 2. Modifier sa route
 
 Le modèle `screens` a `src/hello.route.ts`. Changez ce qu'elle répond :
 
 ```ts
-import { route } from "@neithly/sdk";
+import { route } from "@neithly-com/sdk";
 import { z } from "zod";
 
 export default route.get(

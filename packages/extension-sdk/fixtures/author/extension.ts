@@ -1,4 +1,4 @@
-import { choice, defineExtension, generated, number, toggle } from "@neithly/sdk";
+import { choice, defineExtension, generated, number, toggle } from "@neithly-com/sdk";
 
 /** An extension as its author writes one: the tests read what the editor offers in it. */
 export default defineExtension({

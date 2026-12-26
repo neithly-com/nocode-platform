@@ -8,9 +8,9 @@ const sdk = join(import.meta.dirname, "../extension-sdk/src");
 export default defineConfig({
   resolve: {
     alias: {
-      "@neithly/sdk/table": join(sdk, "table/index.ts"),
-      "@neithly/sdk/testing": join(sdk, "testing.ts"),
-      "@neithly/sdk": join(sdk, "index.ts"),
+      "@neithly-com/sdk/table": join(sdk, "table/index.ts"),
+      "@neithly-com/sdk/testing": join(sdk, "testing.ts"),
+      "@neithly-com/sdk": join(sdk, "index.ts"),
     },
   },
   test: { include: ["src/**/*.test.ts", "templates/**/*.test.ts"] },

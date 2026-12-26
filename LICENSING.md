@@ -40,7 +40,7 @@ licence of the tool does not reach your projects.
 
 ## The extensions you write
 
-`@neithly/sdk`, the package an extension is written with
+`@neithly-com/sdk`, the package an extension is written with
 ([`packages/extension-sdk`](packages/extension-sdk)), is under the
 [MIT License](packages/extension-sdk/LICENSE), and so are the files that `neithly-studio extension init`
 writes in your folder. Your extension is yours, under the licence you like. The rest of the tool,

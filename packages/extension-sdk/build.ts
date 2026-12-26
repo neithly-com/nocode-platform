@@ -12,7 +12,7 @@ import { dirname, join, relative } from "node:path";
 import { parse } from "yaml";
 
 /**
- * Writes in `dist` the package an author installs as `@neithly/sdk`: the sources compiled one by
+ * Writes in `dist` the package an author installs as `@neithly-com/sdk`: the sources compiled one by
  * one with their types, a manifest, the license. The workspace keeps reading `src` as it is, and a
  * project receives those sources under `@repo/extension-sdk`.
  */
@@ -61,7 +61,7 @@ const versions = (names: Record<string, string>) =>
   Object.fromEntries(Object.keys(names).map((name) => [name, catalog[name]]));
 
 const manifest = {
-  name: "@neithly/sdk",
+  name: "@neithly-com/sdk",
   version: own.version,
   description: "What an extension of Neithly Studio is written with.",
   license: own.license,

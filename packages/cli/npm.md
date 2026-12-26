@@ -18,4 +18,4 @@ npx neithly-studio extension init my-extension --id <owner>/my-extension --model
 `extension build`, `check` and `preview`.
 
 License: that of Neithly Studio, in `LICENSE` and `LICENSING.md`. The SDK an extension is written with,
-`@neithly/sdk`, is under MIT.
+`@neithly-com/sdk`, is under MIT.

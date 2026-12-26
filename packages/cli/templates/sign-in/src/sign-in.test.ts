@@ -1,4 +1,4 @@
-import { authenticate, callRoute } from "@neithly/sdk/testing";
+import { authenticate, callRoute } from "@neithly-com/sdk/testing";
 import { expect, it } from "vitest";
 
 import login from "./login.route";

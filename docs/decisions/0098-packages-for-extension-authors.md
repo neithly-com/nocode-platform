@@ -11,7 +11,7 @@ give their extension away.
 
 ## Decision
 
-- **Two packages**: `@neithly/sdk`, what an extension imports, and `neithly-studio`, the command.
+- **Two packages**: `@neithly-com/sdk`, what an extension imports, and `neithly-studio`, the command.
   `extension init` starts a folder that needs nothing else.
 - **The SDK is under MIT, and so are the files `extension init` writes** in the folder of an author, who
   could not give away what they start from otherwise. The command is the tool, and keeps its licence.
@@ -27,6 +27,8 @@ give their extension away.
 
 ## Rejected
 
+- `@neithly/sdk`, the first name: the scope `@neithly` belongs to somebody else on npm. A name we do not
+  hold could be published by them, and installed in the place of ours.
 - One package for both: an extension would install the command and its page (1.4 MB) to have types.
 - `npm create neithly-extension`: a third package, to do what the command does.
 - The SDK bundled in one file per entry: `./table` and `./testing` would each hold a copy of it.

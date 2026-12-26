@@ -1,4 +1,4 @@
-import { secret, table } from "@neithly/sdk/table";
+import { secret, table } from "@neithly-com/sdk/table";
 import { text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /** `my_extension_users` in the project: the name of the extension is put before it at install. */

@@ -67,7 +67,7 @@ export async function readExtension(folder: string) {
 }
 
 const SDK_IMPORT =
-  /^\s*import\s+(type\s+)?\{[^}]*\}\s+from\s+["'](?:@neithly\/sdk|@repo\/extension-sdk)["'];?[ \t]*$/gm;
+  /^\s*import\s+(type\s+)?\{[^}]*\}\s+from\s+["'](?:@neithly-com\/sdk|@repo\/extension-sdk)["'];?[ \t]*$/gm;
 
 /**
  * What `extension.ts` gives, run with the SDK of the CLI: its conditions are functions. It may

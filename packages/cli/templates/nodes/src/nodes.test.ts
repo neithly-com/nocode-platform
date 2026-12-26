@@ -1,4 +1,4 @@
-import { contextOf } from "@neithly/sdk/testing";
+import { contextOf } from "@neithly-com/sdk/testing";
 import { expect, it } from "vitest";
 
 import countWords from "./count-words.node";
