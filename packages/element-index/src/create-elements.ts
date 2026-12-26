@@ -86,6 +86,8 @@ export interface TableReference {
   declaredAs: string;
   path: string;
   key: "uuid" | "integer" | "text";
+  /** It leads back to the table that points at it: TypeScript cannot work out either type alone. */
+  loops?: true;
 }
 
 /** `cascade`: those rows are deleted too. `set null`: their column is emptied. */
@@ -434,9 +436,13 @@ export interface ColumnCode {
 }
 
 /** `.references(() => clientsTable.id, { onDelete: "cascade" })`. */
-export function referenceCall({ declaredAs }: TableReference, onDelete?: OnDelete) {
-  const options = onDelete ? `, { onDelete: ${quoted(onDelete)} }` : "";
-  return `.references(() => ${declaredAs}.id${options})`;
+export function referenceCall(
+  { declaredAs, loops }: TableReference,
+  onDelete?: OnDelete,
+  options: readonly string[] = onDelete ? [`onDelete: ${quoted(onDelete)}`] : [],
+) {
+  const written = options.length > 0 ? `, { ${options.join(", ")} }` : "";
+  return `.references(()${loops ? ": AnyPgColumn" : ""} => ${declaredAs}.id${written})`;
 }
 
 /**
@@ -460,6 +466,7 @@ export function columnCode(column: NewColumn, table: string): ColumnCode {
   } else if (column.type === "relation") {
     const target = column.references!;
     pg.push(KEY_COLUMNS[target.key].pg);
+    if (target.loops) pg.push("type AnyPgColumn");
     code.references = target;
     call = KEY_COLUMNS[target.key].call;
   } else {

@@ -530,7 +530,7 @@ function addColumn(writer: Writer, place: number, column: NewColumn) {
   if (columns.some((each) => each.name === name)) refuse(say("create.columnExists", { name }));
   const refused = checkNewColumn({ ...column, name });
   if (refused !== undefined) refuse(refused);
-  const code = columnCode({ ...column, name }, tableName);
+  const code = columnCode(pointing(writer, { ...column, name }), tableName);
   const { source, text } = writer;
   enumFree(writer, code);
 
@@ -593,7 +593,7 @@ function writeAround(
     writer.change(at, at, last ? `\n\n${code.enum.declaration}` : `${code.enum.declaration}\n\n`);
   }
   syncImports(writer, replaced, code.pg, PG_CORE);
-  if (code.references) {
+  if (code.references && code.references.path !== writer.path) {
     const folder = writer.path.slice(0, Math.max(0, writer.path.lastIndexOf("/")));
     ensureImport(
       writer,
@@ -602,6 +602,12 @@ function writeAround(
     );
   }
 }
+
+/** A column that points at its own table (a parent), said so. */
+const pointing = (writer: Writer, column: NewColumn): NewColumn =>
+  column.references?.path === writer.path
+    ? { ...column, references: { ...column.references, loops: true } }
+    : column;
 
 /** The code of a column whose list of choices it declares: none when the file has it already. */
 function enumFree(writer: Writer, code: ColumnCode) {
@@ -670,7 +676,7 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
   if (edit.onDelete === "set null" && column.notNull) {
     refuse(say("create.onDeleteNull", { name }));
   }
-  const code = columnCode(wanted, table.name);
+  const code = columnCode(pointing(writer, wanted), table.name);
   enumFree(writer, code);
   const chain = chainOf(definition);
   const start = chain.at(-1)!.call;
@@ -690,7 +696,7 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
   const wantedReference = code.references ? referenceCall(code.references, edit.onDelete) : "";
   const reference =
     code.references && options.length > 0
-      ? `.references(() => ${code.references.declaredAs}.id, { ${options.join(", ")} })`
+      ? referenceCall(code.references, edit.onDelete, options)
       : wantedReference;
   const call = code.call.slice(0, code.call.length - wantedReference.length);
   const replaced = [{ from: start.from, to: start.to }];

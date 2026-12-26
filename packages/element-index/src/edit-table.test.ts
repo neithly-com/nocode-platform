@@ -545,6 +545,19 @@ describe("a relation and what a delete does", () => {
     expect(added(more)).toContain(code);
   });
 
+  it("points at its own table, typed, without importing it from itself", () => {
+    const own = {
+      name: "chantiers",
+      declaredAs: "chantiersTable",
+      path: PATH,
+      key: "uuid" as const,
+    };
+    const text = added({ name: "parent_id", optional: true, references: own });
+    expect(text).toContain("parent_id: uuid().references((): AnyPgColumn => chantiersTable.id),");
+    expect(text).toContain("{ type AnyPgColumn, snakeCase,");
+    expect(text).not.toContain("import { chantiersTable }");
+  });
+
   it("changes what a delete does, the table it points at unchanged, and reads it back", () => {
     const text = added({ onDelete: "cascade" });
     const change = { kind: "column-type" as const, table: 0, column: "client_id" };
