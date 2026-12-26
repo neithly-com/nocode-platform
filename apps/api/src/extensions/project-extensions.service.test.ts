@@ -376,6 +376,7 @@ function service(
     drafted = {},
     meanwhile,
     protectedBranch,
+    cutFor,
     ...searched
   }: {
     downloads?: string[];
@@ -389,6 +390,8 @@ function service(
     protectedBranch?: string;
     timedOut?: boolean;
     truncated?: boolean;
+    /** The only name whose search is cut short. */
+    cutFor?: string;
   } = {},
 ) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
@@ -396,6 +399,7 @@ function service(
   const formatted: string[] = [];
   const searchIn = (files: Record<string, string>, { query }: { query: string }) => ({
     ...searched,
+    ...(query === cutFor ? { truncated: true } : {}),
     files: Object.keys(files)
       .filter((path) => files[path]!.includes(query))
       .map((path) => ({
@@ -1041,6 +1045,27 @@ export class AWorkflow {
     project["apps/api/src/a.ts"] = 'import { z } from "zod";\nexport const a = z.string();\n';
     const used = await service(project).extensions.previewRemoval("p", "alice--hello", body);
     expect(used.warnings.join()).toMatch(/apps\/api still imports zod/);
+  });
+
+  it("keeps a package only a draft imports, or whose own search was cut short", async () => {
+    const { extensions, commits } = service();
+    await extensions.add("p", "alice--pay", { branch: "main", apps: ["api"], settings: {} });
+    const project: Record<string, string> = { ...PROJECT };
+    for (const { path, content } of commits[0]!.changes) {
+      if (content !== null) project[path] = content;
+    }
+    const body = { branch: "main", deleteTables: false, withDependants: false };
+    const kept = async (given: Parameters<typeof service>[1]) => {
+      const { extensions: next } = service(project, given);
+      const { warnings } = await next.previewRemoval("p", "alice--pay", body);
+      return ["stripe", "zod"].filter((name) => warnings.join().includes(`imports ${name}`));
+    };
+    expect(await kept({})).toEqual([]);
+    const file = "apps/api/src/bill.ts";
+    expect(await kept({ drafted: { [file]: 'import Stripe from "stripe";\n' } })).toEqual([
+      "stripe",
+    ]);
+    expect(await kept({ cutFor: "stripe" })).toEqual(["stripe"]);
   });
 
   it("deletes the tables only with the name typed again, and refuses a module the branch lacks", async () => {
