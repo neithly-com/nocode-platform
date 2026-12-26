@@ -1,16 +1,6 @@
 import { Tabs } from "@base-ui/react/tabs";
 import type { BlockPlace, CodeFlow, IndexedTable, IndexedWorkflow } from "@repo/element-index";
-import {
-  ArrowUpRight,
-  Database,
-  Footprints,
-  Globe,
-  Lock,
-  Play,
-  Plus,
-  Trash2,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, Database, Footprints, Globe, Lock, Play, Plus, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -29,10 +19,10 @@ import {
   type RouteEdit,
 } from "#src/components/route-dialogs";
 import { RouteDocumentation } from "#src/components/route-documentation";
+import { RouteSettings } from "#src/components/route-settings";
 import { MethodPill } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
-import { IconButton } from "#src/components/ui/icon-button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { cn } from "#src/lib/utils";
 
@@ -144,7 +134,7 @@ export function FlowCharts({
   known: React.ComponentProps<typeof RoutePartMenu>["known"];
 }) {
   const { t } = useTranslation("editor");
-  const [shown, setShown] = useState<"steps" | "documentation">("steps");
+  const [shown, setShown] = useState<"steps" | "settings" | "documentation">("steps");
   const [dialog, setDialog] = useState<"new" | "read" | "remove">();
   // The « + » that opened the menu of blocks, and the block chosen in the chart.
   const [adding, setAdding] = useState<{
@@ -264,9 +254,6 @@ export function FlowCharts({
                       {t("flows.read.open")}
                     </Button>
                   )}
-                  <IconButton label={t("flows.remove.open")} onClick={() => setDialog("remove")}>
-                    <Trash2 aria-hidden className="size-4" />
-                  </IconButton>
                 </span>
               )}
             </div>
@@ -311,13 +298,23 @@ export function FlowCharts({
               label={t("flows.tabs")}
               tabs={[
                 { value: "steps", label: t("flows.steps") },
+                { value: "settings", label: t("flows.settings.tab") },
                 { value: "documentation", label: t("flows.documentation") },
               ]}
             />
           </Tabs.Root>
         )}
         <div className="relative min-h-0 flex-1">
-          {flow.trigger.type === "http" && shown === "documentation" ? (
+          {flow.trigger.type === "http" && shown === "settings" ? (
+            <RouteSettings
+              // What the code says now starts the fields again.
+              key={`${flow.name}:${flow.access}:${flow.roles?.join()}:${flow.status}`}
+              flow={flow}
+              onEdit={onEdit}
+              onRemove={() => setDialog("remove")}
+              users={users}
+            />
+          ) : flow.trigger.type === "http" && shown === "documentation" ? (
             <RouteDocumentation
               // What the code says now, after a write or a change in the Code view, starts the fields again.
               key={`${flow.name}:${JSON.stringify(flow.doc)}`}

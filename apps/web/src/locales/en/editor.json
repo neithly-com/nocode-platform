@@ -910,6 +910,15 @@
     "tabs": "What of the route is shown",
     "steps": "Steps",
     "documentation": "Documentation",
+    "settings": {
+      "tab": "Settings",
+      "address": "Address",
+      "access": "Access",
+      "answer": "Answer",
+      "answerRead": "Read in the code",
+      "remove": "Remove the route",
+      "removeText": "The method and its decorators leave the controller; it can be taken back with Undo."
+    },
     "doc": {
       "summary": "Summary",
       "description": "Description",

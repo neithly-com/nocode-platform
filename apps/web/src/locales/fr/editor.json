@@ -979,6 +979,15 @@
     "tabs": "Ce qui est montré de la route",
     "steps": "Étapes",
     "documentation": "Documentation",
+    "settings": {
+      "tab": "Réglages",
+      "address": "Adresse",
+      "access": "Accès",
+      "answer": "Réponse",
+      "answerRead": "Lu dans le code",
+      "remove": "Supprimer la route",
+      "removeText": "La méthode et ses décorateurs quittent le contrôleur ; on peut la reprendre avec Annuler."
+    },
     "doc": {
       "summary": "Résumé",
       "description": "Description",
