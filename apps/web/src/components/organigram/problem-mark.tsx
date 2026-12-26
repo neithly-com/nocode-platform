@@ -83,7 +83,8 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
     );
   }
   // Said on the step, with every column by name: TypeScript names the first one only.
-  if (lacking.length > 0) {
+  // An error of the index comes before it, as for a row that may be missing.
+  if (lacking.length > 0 && worst?.severity !== "error") {
     const text = t("missingColumns.mark", { count: lacking.length, columns: lacking.join(", ") });
     return (
       <Tooltip content={text}>

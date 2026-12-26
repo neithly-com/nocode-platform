@@ -95,7 +95,10 @@ export function MissingColumns({
             components={{ code: <InlineCode /> }}
           />
         </p>
-        <ul aria-label={t("missingColumns.list")} className="flex flex-wrap gap-1.5">
+        <ul
+          aria-label={t("missingColumns.list")}
+          className="flex max-h-24 flex-wrap gap-1.5 self-stretch overflow-y-auto"
+        >
           {columns.map((name) => (
             <li key={name}>
               <InlineCode>{name}</InlineCode>
