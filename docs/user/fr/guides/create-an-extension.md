@@ -69,7 +69,7 @@ L'outil ne renomme rien dans les projets des autres. Avant une mise à jour, il 
 - `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.
 ```
 
-`check` compare votre extension à sa version précédente, dans l'historique de git, et refuse un nom disparu que votre journal n'explique pas. Il lui faut tout l'historique : un clone partiel ne contient pas la version précédente.
+`check` compare votre extension à sa version précédente, dans l'historique de git, et refuse un nom disparu que votre journal n'explique pas. Il lui faut tout l'historique : `check` le dit quand un clone partiel ne contient pas la version précédente.
 
 ## Ensuite
 

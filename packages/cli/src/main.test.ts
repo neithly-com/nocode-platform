@@ -508,6 +508,13 @@ describe("neithly-studio extension", () => {
       "## 2.0.0 - 2026-12-26\n\n- The table `users` is now `accounts`: rename it.\n",
     );
     expect(await check()).toMatchObject({ code: 0 });
+
+    // A part of the history only, as a CI clones it: said, not taken for a first version.
+    save();
+    execFileSync("git", ["clone", "-q", "--depth=1", `file://${folder}`, join(root, "part")]);
+    const io = output();
+    expect(await run(["extension", "check", join(root, "part")], {}, io)).toBe(0);
+    expect(io.text).toContain("The git history is shallow");
   });
 
   it("names a module whose name holds that of the model", async () => {

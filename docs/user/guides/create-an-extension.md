@@ -69,7 +69,7 @@ The tool renames nothing in the projects of others. Before an update, it lists t
 - `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.
 ```
 
-`check` compares your extension with its version before, in the history of git, and refuses a name that is gone and that your changelog does not explain. It needs the whole history: a shallow clone holds no version before.
+`check` compares your extension with its version before, in the history of git, and refuses a name that is gone and that your changelog does not explain. It needs the whole history: `check` says when a shallow clone holds no version before.
 
 ## Next
 

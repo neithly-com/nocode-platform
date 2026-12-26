@@ -43,3 +43,13 @@ export async function previousVersion(folder: string, version: unknown) {
   }
   return undefined;
 }
+
+/** Whether git holds a part of the history only: the version before may be in the rest. */
+export async function isShallow(folder: string) {
+  try {
+    const { stdout } = await run("git", ["rev-parse", "--is-shallow-repository"], { cwd: folder });
+    return stdout.trim() === "true";
+  } catch {
+    return false;
+  }
+}

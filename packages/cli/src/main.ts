@@ -177,7 +177,8 @@ async function runExtension(
   }
   try {
     if (command === "check") {
-      const problems = await checkExtensionFolder(folder);
+      const { problems, notes } = await checkExtensionFolder(folder);
+      io.out(notes.map((note) => `${note}\n`).join(""));
       if (problems.length === 0) {
         io.out("The extension passes the first level of the check.\n");
         return 0;
