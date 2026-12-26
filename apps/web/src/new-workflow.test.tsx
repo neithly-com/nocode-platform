@@ -1577,3 +1577,196 @@ export class CheckoutWorkflow implements WorkflowRun<Input> {
     expect(batches).toHaveLength(0);
   });
 });
+
+// « Nouvelle route » from the same menus (#2039): the window of a route in a controller, which it
+// asks first; the route is written in the one chosen, as a draft.
+describe("a new route from a folder", () => {
+  it("writes the route in the controller of the folder, asked first", async () => {
+    // A file of the orders folder open: the folder the window goes to.
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    // The module of the folder lists one controller: chosen at once.
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("orders.controller.ts · apps/api/src/orders");
+    await dialog.getByRole("button", { name: "Vide" }).click();
+    await dialog.getByLabelText("Chemin").fill("ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === CONTROLLER), SOON)
+      .toBeDefined();
+    const written = batches.flat().find((draft) => draft.path === CONTROLLER)!;
+    expect(written.content).toContain('@Get("ping")');
+    // What was there stays.
+    expect(written.content).toContain('@Post("/checkout")');
+    expect(written.baseSha).toBe(SHA);
+  });
+
+  it("writes the route in the controller picked when the module lists two", async () => {
+    const SECOND = "apps/api/src/orders/refunds.controller.ts";
+    const before = files[MODULE]!;
+    files[MODULE] = before
+      .replace(
+        "import { OrdersController }",
+        'import { RefundsController } from "#src/orders/refunds.controller";\nimport { OrdersController }',
+      )
+      .replace(
+        "controllers: [OrdersController]",
+        "controllers: [OrdersController, RefundsController]",
+      );
+    files[SECOND] = `import { Controller, Get } from "@nestjs/common";
+
+@Controller("refunds")
+export class RefundsController {
+  @Get()
+  list() {
+    return [];
+  }
+}
+`;
+    trees["apps/api/src/orders"]!.push(file(SECOND));
+    onTestFinished(() => {
+      files[MODULE] = before;
+      delete files[SECOND];
+      trees["apps/api/src/orders"] = trees["apps/api/src/orders"]!.filter(
+        (entry) => entry.path !== SECOND,
+      );
+    });
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    const field = dialog.getByRole("combobox", { name: "Contrôleur" });
+    await expect.element(field, SOON).toHaveValue("orders.controller.ts · apps/api/src/orders");
+    await field.click();
+    await screen.getByRole("option", { name: /refunds\.controller\.ts/ }).click();
+    await dialog.getByRole("button", { name: "Vide" }).click();
+    await dialog.getByLabelText("Chemin").fill("ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === SECOND), SOON)
+      .toBeDefined();
+    expect(batches.flat().find((draft) => draft.path === SECOND)!.content).toContain(
+      '@Get("ping")',
+    );
+    expect(batches.flat().some((draft) => draft.path === CONTROLLER)).toBe(false);
+  });
+
+  it("makes a new controller, listed in its module, with the route in it", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    const field = dialog.getByRole("combobox", { name: "Contrôleur" });
+    await expect.element(field, SOON).toHaveValue("orders.controller.ts · apps/api/src/orders");
+    await field.click();
+    await screen.getByRole("option", { name: "Nouveau contrôleur…" }).click();
+    await dialog.getByLabelText("Nom du fichier").fill("refunds");
+    await dialog.getByLabelText("Préfixe du chemin").fill("/refunds");
+    await expect.element(dialog.getByLabelText("Dossier")).toHaveValue("apps/api/src/orders");
+    await dialog.getByRole("button", { name: "Vide" }).click();
+    await dialog.getByLabelText("Chemin").fill("ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    const NEW = "apps/api/src/orders/refunds.controller.ts";
+    await expect.poll(() => batches.flat().find((draft) => draft.path === NEW), SOON).toBeDefined();
+    const written = batches.flat().find((draft) => draft.path === NEW)!;
+    expect(written.content).toContain('@Controller("refunds")');
+    expect(written.content).toContain('@Get("ping")');
+    const module = batches.flat().find((draft) => draft.path === MODULE)!;
+    expect(module.content).toContain("controllers: [OrdersController, RefundsController]");
+    // The other controller is left as it was.
+    expect(batches.flat().some((draft) => draft.path === CONTROLLER)).toBe(false);
+  });
+
+  it("offers a new controller at once when the module lists none", async () => {
+    const before = files[MODULE]!;
+    files[MODULE] = before.replace("controllers: [OrdersController],\n", "");
+    onTestFinished(() => {
+      files[MODULE] = before;
+    });
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await expect.element(dialog.getByLabelText("Nom du fichier"), SOON).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }))
+      .toHaveValue("Nouveau contrôleur…");
+  });
+
+  it("links a workflow that exists, in the same window, and keeps its other route", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("orders.controller.ts · apps/api/src/orders");
+    await dialog.getByRole("button", { name: /Route avec workflow/ }).click();
+    // Still the same window.
+    await expect.element(screen.getByRole("dialog", { name: "Nouvelle route" })).toBeVisible();
+    await dialog.getByRole("combobox", { name: "Workflow" }).click();
+    await screen.getByRole("option", { name: /checkout/ }).click();
+    await expect.element(dialog.getByText(/a déjà une route : POST \/checkout/)).toBeVisible();
+    await dialog.getByLabelText("Chemin").fill("pay");
+    await dialog.getByLabelText("Résumé").fill("Payer");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === CONTROLLER), SOON)
+      .toBeDefined();
+    const written = batches.flat().find((draft) => draft.path === CONTROLLER)!;
+    expect(written.content).toContain('@Post("/checkout")');
+    expect(written.content).toContain('@Post("/pay")');
+    expect(written.content).toContain('@ApiOperation({ summary: "Payer" })');
+    expect(written.content).toContain("this.workflows.run(CheckoutWorkflow, body)");
+  });
+
+  it("makes a new workflow from the same window, in the controller chosen", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    await screen.getByRole("button", { name: /Route avec workflow/ }).click();
+    await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+    // The head is the same: its title, its controller, its choice.
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("orders.controller.ts · apps/api/src/orders");
+    await dialog.getByLabelText("Nom").fill("Notify carrier");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === CONTROLLER), SOON)
+      .toBeDefined();
+    const controller = batches.flat().find((draft) => draft.path === CONTROLLER)!;
+    expect(controller.content).toContain('@Post("/notify-carrier")');
+    expect(controller.content).toContain('@Post("/checkout")');
+    expect(batches.flat().some((draft) => draft.path.endsWith("notify-carrier.workflow.ts"))).toBe(
+      true,
+    );
+  });
+
+  it("puts the prefix asked on a controller made with a new workflow", async () => {
+    const before = files[MODULE]!;
+    files[MODULE] = before.replace("controllers: [OrdersController],\n", "");
+    onTestFinished(() => {
+      files[MODULE] = before;
+    });
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await dialog.getByLabelText("Nom du fichier").fill("refunds");
+    await dialog.getByLabelText("Préfixe du chemin").fill("/refunds");
+    await dialog.getByRole("button", { name: /Route avec workflow/ }).click();
+    await dialog.getByRole("button", { name: "Nouveau workflow" }).click();
+    await dialog.getByLabelText("Nom", { exact: true }).fill("Refund order");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    const NEW = "apps/api/src/orders/refunds.controller.ts";
+    await expect.poll(() => batches.flat().find((draft) => draft.path === NEW), SOON).toBeDefined();
+    expect(batches.flat().find((draft) => draft.path === NEW)!.content).toContain(
+      '@Controller("refunds")',
+    );
+  });
+});

@@ -6,8 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   checkNewWorkflow,
   controllerOf,
+  controllerPlaceOf,
+  controllersOf,
+  createController,
   createWorkflow,
   decoratorPathOf,
+  routeToWorkflow,
   guardPathOf,
   type NewWorkflow,
   servesCaller,
@@ -715,6 +719,118 @@ import { OrdersController } from "#src/orders/orders.controller";
       className: "AdminController",
       listed: true,
     });
+  });
+
+  it("lists every controller of the module, its own first, the own one to create when none", () => {
+    const imports = `import { AdminController } from "#src/orders/admin.controller";
+import { OrdersController } from "#src/orders/orders.controller";
+`;
+    expect(controllersOf(module("AdminController, OrdersController", imports))).toEqual([
+      { path: CONTROLLER, className: "OrdersController", listed: true },
+      {
+        path: "apps/api/src/orders/admin.controller.ts",
+        className: "AdminController",
+        listed: true,
+      },
+    ]);
+    expect(controllersOf(module(""))).toEqual([
+      { path: CONTROLLER, className: "OrdersController", listed: false },
+    ]);
+    // One that is not imported has no file to write in: it is left out, not offered.
+    expect(controllersOf(module("AdminController, Local", imports))).toEqual([
+      {
+        path: "apps/api/src/orders/admin.controller.ts",
+        className: "AdminController",
+        listed: true,
+      },
+    ]);
+  });
+
+  it("makes a new controller, listed in its module, that a route can then be added to", () => {
+    const folder = "apps/api/src/orders";
+    expect(controllerPlaceOf(folder, "Remboursements")).toEqual({
+      path: `${folder}/remboursements.controller.ts`,
+      className: "RemboursementsController",
+      listed: false,
+    });
+    expect(controllerPlaceOf(folder, "  ")).toBeUndefined();
+    const place = controllerPlaceOf(folder, "Refunds")!;
+    const made = createController(module("OrdersController"), place, "/refunds/");
+    if ("refused" in made) throw new Error(made.refused);
+    expect(made.moduleText).toContain("controllers: [OrdersController, RefundsController]");
+    expect(made.moduleText).toContain('from "#src/orders/refunds.controller"');
+    expect(made.controller).toMatchObject({ path: place.path, added: true });
+    expect(made.controller.text).toContain('@Controller("refunds")');
+    expect(made.controller.text).toContain('@ApiTags("orders")');
+    expect(made.controller.text).toContain("export class RefundsController {}");
+    // Its routes are written as in any controller, under its prefix.
+    const route = editWorkflow(
+      place.path,
+      made.controller.text,
+      {
+        kind: "route-new",
+        method: "GET",
+        path: "ping",
+      },
+      [],
+    );
+    if ("refused" in route) throw new Error(route.refused);
+    expect(applyChanges(made.controller.text, route.changes)).toContain('@Get("ping")');
+    // Outside an application there is no alias to import it by.
+    expect(
+      createController(module(""), { ...place, path: "libs/x/refunds.controller.ts" }, ""),
+    ).toHaveProperty("refused");
+  });
+
+  it("adds a route that runs a workflow that exists, and keeps its other route", () => {
+    const made = routeToWorkflow(
+      {
+        path: "apps/api/src/orders/workflows/checkout.workflow.ts",
+        method: "POST",
+        route: "/pay",
+        access: "key",
+      },
+      { path: ORDERS, text: ordersModule },
+      listed,
+      { documented: false, keyed: true },
+    );
+    if ("refused" in made) throw new Error(made.refused);
+    expect(made.controller.added).toBe(false);
+    expect(made.controller.text).toContain('@Post("/checkout")');
+    expect(made.controller.text).toContain('@Post("/pay")');
+    expect(made.controller.text).toContain("this.workflows.run(CheckoutWorkflow, body)");
+    expect(
+      routeToWorkflow(
+        { path: "apps/api/src/orders/checkout.ts", method: "POST", route: "/pay" },
+        { path: ORDERS, text: ordersModule },
+        listed,
+        { documented: false, keyed: true },
+      ),
+    ).toHaveProperty("refused");
+  });
+
+  it("writes the summary of a route to a workflow that exists, on that route alone", () => {
+    const link = (documented: boolean) =>
+      routeToWorkflow(
+        {
+          path: "apps/api/src/orders/workflows/checkout.workflow.ts",
+          method: "POST",
+          route: "/pay",
+          summary: "Pay an order",
+        },
+        { path: ORDERS, text: ordersModule },
+        listed,
+        { documented, keyed: false },
+      );
+    const plain = link(false);
+    if ("refused" in plain) throw new Error(plain.refused);
+    expect(plain.controller.text).toContain('@ApiOperation({ summary: "Pay an order" })');
+    expect(plain.controller.text).toContain("import { ApiOperation");
+    const documented = link(true);
+    if ("refused" in documented) throw new Error(documented.refused);
+    expect(documented.controller.text).toContain(
+      '@ApiOperation({ ...operationOf(CheckoutWorkflow), summary: "Pay an order" })',
+    );
   });
 
   it("is refused when the module declares it itself, or does not write its list", () => {

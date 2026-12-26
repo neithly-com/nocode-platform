@@ -14,6 +14,8 @@ export interface ComboboxOption {
   value: string;
   /** What it reads as; the value itself when the code and the words are the same. */
   label?: string;
+  /** What the field says once this one is chosen, when the label alone is not enough to tell it. */
+  fieldLabel?: string;
   /** A second line, under the label: what the choice is or does. */
   description?: string;
   icon?: ReactNode;
@@ -110,7 +112,7 @@ export function Combobox({
       items={options}
       filteredItems={shown}
       value={chosen}
-      inputValue={typed ?? (chosen ? labelOf(chosen) : "")}
+      inputValue={typed ?? (chosen ? (chosen.fieldLabel ?? labelOf(chosen)) : "")}
       open={open && !disabled && !readOnly}
       openOnInputClick
       autoHighlight

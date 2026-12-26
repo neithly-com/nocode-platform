@@ -150,7 +150,8 @@
     "event": "New event",
     "table": "New table",
     "file": "New file",
-    "menu": "Create an element"
+    "menu": "Create an element",
+    "route": "New route"
   },
   "test": {
     "noEnvironment": "This project has no environment to test.",
@@ -675,7 +676,8 @@
     "delete": "Delete…",
     "undoing": "Undoing…",
     "undo": "Undo",
-    "closeNotice": "Close the notice"
+    "closeNotice": "Close the notice",
+    "newRoute": "New route…"
   },
   "save": {
     "retryIn": "next attempt in {{seconds}} s",
@@ -961,7 +963,7 @@
       "simple": "Simple route",
       "simpleText": "Answers at once: reads or writes a row, calls a function. No run and no resume after a stop: use it to list, read, add.",
       "withWorkflow": "Route with a workflow",
-      "withWorkflowText": "Several steps, resume after a stop, waits, retries, history of runs. Also creates the workflow.",
+      "withWorkflowText": "Several steps, resume after a stop, waits, retries, history of runs.",
       "does": "What does it do?",
       "summary": "Summary",
       "kinds": {
@@ -985,7 +987,28 @@
         "public": "Public",
         "key": "API key",
         "user": "Signed-in user"
-      }
+      },
+      "newController": "New controller…",
+      "controllerName": "File name",
+      "controllerPrefix": "Path prefix",
+      "controllerFolder": "Folder",
+      "controllerNameMissing": "Name the controller.",
+      "controllerExists": "{{path}} already exists.",
+      "workflowChoice": "Workflow",
+      "workflowExisting": "Existing workflow",
+      "workflowNew": "New workflow",
+      "workflow": "Workflow",
+      "noRoute": "no route",
+      "scheduled": "scheduled",
+      "inputs": "Workflow inputs",
+      "inputPath": "path, :{{name}}",
+      "inputBody": "request body",
+      "inputQuery": "request query",
+      "alreadyRouted": "This workflow already has a route: {{route}}. This one runs it too, with the same inputs; the first stays.",
+      "searchWorkflow": "Search a workflow…",
+      "controller": "Controller",
+      "noController": "This folder has no controller yet.",
+      "noModule": "This folder is in no module: a route needs one to be listed in."
     },
     "read": {
       "open": "Read rows",

@@ -4,7 +4,7 @@ Les routes d'un contrôleur se dessinent et se modifient dans l'éditeur. Choisi
 
 ## Nouvelle route
 
-**Nouvelle route…**, sous la liste, demande d'abord ce qui répond :
+**Nouvelle route…** est dans le menu **+** de l'explorateur, dans le menu du clic droit d'un dossier, et sous la liste des routes d'un contrôleur. Depuis un dossier, la fenêtre demande d'abord le **Contrôleur** où va la route : celui que le module du dossier liste, ou à choisir quand il en liste plusieurs. **Nouveau contrôleur…** en crée un (un nom de fichier, un préfixe de chemin facultatif et un dossier) et le liste dans le module avec la route dedans ; il est déjà choisi quand le module n'en liste aucun. **Route avec workflow** reste dans la même fenêtre : on choisit un workflow qui existe (elle dit quelle route il a déjà, le cas échéant), puis la méthode, le chemin, la réponse et qui peut l'appeler ; la nouvelle route le lance aussi, et la première reste. **Nouveau workflow** crée le workflow dans la même fenêtre, avec sa route dans le contrôleur choisi plus haut. Elle demande ensuite ce qui répond :
 
 | Choisir                 | Quand                                                                                                    |
 | ----------------------- | -------------------------------------------------------------------------------------------------------- |

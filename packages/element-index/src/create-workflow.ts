@@ -270,6 +270,86 @@ export function ownController(modulePath: string, moduleClass: string | undefine
 }
 
 /**
+ * The controllers a module lists whose file is known, its own first; its own, to create, when it
+ * lists none. Where a route may be put (`controllerOf` picks the one a new workflow goes in).
+ */
+export function controllersOf(module: {
+  path: string;
+  text: string;
+}): ControllerPlace[] | { refused: string } {
+  try {
+    const writer = new Writer(module.path, module.text);
+    const read = moduleIn(writer);
+    const imports = importsOf(writer.source);
+    const own = ownController(module.path, read.className);
+    const places = listOf(writer, read.settings.get("controllers"), "controllers").flatMap(
+      (name): ControllerPlace[] => {
+        const from = imports[name];
+        const file = from === undefined ? undefined : resolveImport(module.path, from);
+        return file === undefined ? [] : [{ path: `${file}.ts`, className: name, listed: true }];
+      },
+    );
+    if (places.length === 0) return [{ ...own, listed: false }];
+    return places.toSorted((a, b) => Number(b.path === own.path) - Number(a.path === own.path));
+  } catch (error) {
+    if (error instanceof Refusal) return { refused: error.message };
+    throw error;
+  }
+}
+
+/**
+ * The file and the class of a new controller of `folder`, named `name`: `Refunds` in
+ * `apps/api/src/orders` gives `refunds.controller.ts` and `RefundsController`. Nothing when the
+ * name holds no letter.
+ */
+export function controllerPlaceOf(folder: string, name: string): ControllerPlace | undefined {
+  const slug = slugOf(name);
+  if (slug === "") return undefined;
+  return {
+    path: `${folder}/${slug}.controller.ts`,
+    className: `${pascal(slug)}Controller`,
+    listed: false,
+  };
+}
+
+/**
+ * A new, empty controller `place` for the routes of `module`, with the `prefix` its paths start
+ * with, and the module as it is once it lists it: where a route goes when the module has no
+ * controller to hold it, or another is wanted. The routes are added to it as to any controller.
+ */
+export function createController(
+  module: { path: string; text: string },
+  place: ControllerPlace,
+  prefix: string,
+): { moduleText: string; controller: WrittenFile } | { refused: string } {
+  const alias = aliasOf(place.path);
+  if (alias === undefined) return { refused: say("create.notInApplication", { path: place.path }) };
+  try {
+    const tag = /^apps\/[^/]+\/src\/(.+)\/[^/]+$/.exec(module.path)?.[1];
+    const path = prefix.replaceAll(/^\/+|\/+$/g, "");
+    const text = [
+      `import { Controller } from ${quoted(NEST)};`,
+      ...(tag === undefined ? [] : [`import { ApiTags } from "@nestjs/swagger";`]),
+      "",
+      ...(tag === undefined ? [] : [`@ApiTags(${quoted(tag)})`]),
+      `@Controller(${path === "" ? "" : quoted(path)})`,
+      `export class ${place.className} {}`,
+      "",
+    ].join("\n");
+    let [moduleText] = edited(module.path, module.text, (writer) =>
+      syncImports(writer, [], [place.className], alias),
+    );
+    [moduleText] = edited(module.path, moduleText, (writer) =>
+      addToModule(writer, moduleIn(writer), "controllers", place.className),
+    );
+    return { moduleText, controller: { path: place.path, text, added: true } };
+  } catch (error) {
+    if (error instanceof Refusal) return { refused: error.message };
+    throw error;
+  }
+}
+
+/**
  * The controller of a module that serves the route of a new workflow: the one named as the module
  * among those it lists, or its first; one to create when it lists none.
  */
@@ -517,10 +597,12 @@ function routeIn(
   workflow: NewWorkflow,
   documented: boolean,
   keyed: boolean,
+  again = false,
 ): boolean {
   if (workflow.trigger.type !== "http") return false;
   const { method, path } = workflow.trigger;
-  const { className, input, method: handler } = namesOf(workflow.slug);
+  const { className, input, method: first } = namesOf(workflow.slug);
+  let handler = first;
   const controller = classes(writer.source).find((declared) => declared.name === place.className);
   const body = controller?.body;
   if (!body) return refuse(say("create.noClassIn", { path: place.path, name: place.className }));
@@ -529,6 +611,12 @@ function routeIn(
     const name = member.getChild("PropertyDefinition");
     return name ? writer.source.of(name) : undefined;
   };
+  // A second route to a workflow that exists takes a name of its own: `checkout2`.
+  if (again) {
+    for (let count = 2; members.some((member) => nameOf(member) === handler); count += 1) {
+      handler = `${first}${count}`;
+    }
+  }
   if (members.some((member) => nameOf(member) === handler)) {
     refuse(say("create.controllerMethod", { name: place.className, method: handler }));
   }
@@ -601,7 +689,7 @@ export function addRoute(
   workflow: NewWorkflow,
   module: { path: string; text: string },
   controller: (ControllerPlace & { text: string | undefined }) | undefined,
-  { documented, keyed }: { documented: boolean; keyed: boolean },
+  { documented, keyed, again = false }: { documented: boolean; keyed: boolean; again?: boolean },
 ): { moduleText: string; controller: WrittenFile } | { refused: string } {
   // Read again from the workflow: what follows takes an HTTP trigger only.
   if (workflow.trigger.type !== "http") return { refused: say("create.noController") };
@@ -644,7 +732,7 @@ export function addRoute(
   } else {
     const at = controller.path;
     let [text, constructed] = edited(at, controller.text, (writer) =>
-      routeIn(writer, controller, workflow, documented, keyed),
+      routeIn(writer, controller, workflow, documented, keyed, again),
     );
     const needs: [string[], string][] = [
       [[...nestNames(workflow), ...(constructed ? ["Inject"] : [])], NEST],
@@ -666,6 +754,72 @@ export function addRoute(
     });
     return { moduleText, controller: { path: at, text, added: false } };
   }
+}
+
+/**
+ * A route that runs a workflow that already exists, in `controller` as {@link addRoute} writes a
+ * new workflow's: the workflow is read from its file name (`<folder>/<slug>.workflow.ts`, as the
+ * tool writes it). The workflow keeps its own trigger: a second route runs it too, the first stays.
+ */
+export function routeToWorkflow(
+  workflow: { path: string; method: NewRouteMethod; route: string; summary?: string } & Pick<
+    Extract<NewTrigger, { type: "http" }>,
+    "status" | "access"
+  >,
+  module: { path: string; text: string },
+  controller: (ControllerPlace & { text: string | undefined }) | undefined,
+  options: { documented: boolean; keyed: boolean },
+): { moduleText: string; controller: WrittenFile } | { refused: string } {
+  const named = /^(.*)\/([^/]+)\.workflow\.ts$/.exec(workflow.path);
+  if (!named) return { refused: say("create.notInApplication", { path: workflow.path }) };
+  const { method, route, status, access, summary } = workflow;
+  const made = addRoute(
+    {
+      folder: named[1]!,
+      slug: named[2]!,
+      name: named[2]!,
+      trigger: {
+        type: "http",
+        method,
+        path: route,
+        ...(status === undefined ? {} : { status }),
+        ...(access === undefined ? {} : { access }),
+      },
+    },
+    module,
+    controller,
+    { ...options, again: true },
+  );
+  const said = summary?.trim();
+  if ("refused" in made || !said) return made;
+  // The summary of this route alone: the workflow's own documentation stays for the others. The
+  // route just written is the last of its class.
+  const { className } = namesOf(named[2]!);
+  const text = made.controller.text;
+  const documented = `@ApiOperation(operationOf(${className}))`;
+  const at = text.lastIndexOf(documented);
+  if (at >= 0) {
+    const own = `@ApiOperation({ ...operationOf(${className}), summary: ${quoted(said)} })`;
+    return {
+      ...made,
+      controller: {
+        ...made.controller,
+        text: text.slice(0, at) + own + text.slice(at + documented.length),
+      },
+    };
+  }
+  const verb = `@${method[0]}${method.slice(1).toLowerCase()}(`;
+  const lastRoute = text.lastIndexOf(verb);
+  if (lastRoute < 0) return made;
+  const lineStart = text.lastIndexOf("\n", lastRoute) + 1;
+  const indent = text.slice(lineStart, lastRoute);
+  let [withSummary] = [
+    `${text.slice(0, lineStart)}${indent}@ApiOperation({ summary: ${quoted(said)} })\n${text.slice(lineStart)}`,
+  ];
+  [withSummary] = edited(made.controller.path, withSummary, (writer) =>
+    syncImports(writer, [], ["ApiOperation"], "@nestjs/swagger"),
+  );
+  return { ...made, controller: { ...made.controller, text: withSummary } };
 }
 
 /**

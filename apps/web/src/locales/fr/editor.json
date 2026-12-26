@@ -158,7 +158,8 @@
     "event": "Nouvel événement",
     "table": "Nouvelle table",
     "file": "Nouveau fichier",
-    "menu": "Créer un élément"
+    "menu": "Créer un élément",
+    "route": "Nouvelle route"
   },
   "test": {
     "noEnvironment": "Ce projet n'a pas d'environnement à tester.",
@@ -735,7 +736,8 @@
     "delete": "Supprimer…",
     "undoing": "Annulation…",
     "undo": "Annuler",
-    "closeNotice": "Fermer l'avis"
+    "closeNotice": "Fermer l'avis",
+    "newRoute": "Nouvelle route…"
   },
   "save": {
     "retryIn": "nouvel essai dans {{seconds}} s",
@@ -1030,7 +1032,7 @@
       "simple": "Route simple",
       "simpleText": "Répond tout de suite : lit ou écrit une ligne, appelle une fonction. Pas de run ni de reprise après un arrêt : à utiliser pour lister, lire, ajouter.",
       "withWorkflow": "Route avec workflow",
-      "withWorkflowText": "Plusieurs étapes, reprise après un arrêt, attente, nouvelles tentatives, historique des runs. Crée aussi le workflow.",
+      "withWorkflowText": "Plusieurs étapes, reprise après un arrêt, attente, nouvelles tentatives, historique des runs.",
       "does": "Que fait-elle ?",
       "summary": "Résumé",
       "kinds": {
@@ -1054,7 +1056,28 @@
         "public": "Publique",
         "key": "Clé de l'API",
         "user": "Utilisateur connecté"
-      }
+      },
+      "newController": "Nouveau contrôleur…",
+      "controllerName": "Nom du fichier",
+      "controllerPrefix": "Préfixe du chemin",
+      "controllerFolder": "Dossier",
+      "controllerNameMissing": "Nommez le contrôleur.",
+      "controllerExists": "{{path}} existe déjà.",
+      "workflowChoice": "Workflow",
+      "workflowExisting": "Workflow existant",
+      "workflowNew": "Nouveau workflow",
+      "workflow": "Workflow",
+      "noRoute": "sans route",
+      "scheduled": "planifié",
+      "inputs": "Entrées du workflow",
+      "inputPath": "chemin, :{{name}}",
+      "inputBody": "corps de la requête",
+      "inputQuery": "paramètres de la requête",
+      "alreadyRouted": "Ce workflow a déjà une route : {{route}}. Celle-ci le lance aussi, avec les mêmes entrées ; la première reste.",
+      "searchWorkflow": "Rechercher un workflow…",
+      "controller": "Contrôleur",
+      "noController": "Ce dossier n'a pas encore de contrôleur.",
+      "noModule": "Ce dossier n'est dans aucun module : une route doit être listée dans l'un d'eux."
     },
     "read": {
       "open": "Lire des lignes",

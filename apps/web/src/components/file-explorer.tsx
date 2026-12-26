@@ -27,6 +27,7 @@ import {
   FolderOpen,
   FolderPlus,
   GitBranch,
+  Globe,
   Image,
   KeyRound,
   LayoutGrid,
@@ -452,6 +453,7 @@ export function FileExplorer({
   onCreateFile,
   onCreateFolder,
   onNewWorkflow,
+  onNewRoute,
   onNewFunction,
   onNewEvent,
   onNewTable,
@@ -487,6 +489,8 @@ export function FileExplorer({
   onCreateFolder?: (path: string) => Promise<void>;
   /** Opens the dialog of a new workflow, in a folder. */
   onNewWorkflow?: (folder: string) => void;
+  /** Opens the dialog of a new route, in a folder. */
+  onNewRoute?: (folder: string) => void;
   /** Opens the dialog of a new function, in a folder. */
   onNewFunction?: (folder: string) => void;
   /** Opens the dialog of a new event, in a folder. */
@@ -1135,6 +1139,15 @@ export function FileExplorer({
                     onClick={() => {
                       opened.current = "dialog";
                       onNewWorkflow?.(menuFolder);
+                    }}
+                  />
+                  <MenuItem
+                    icon={<Globe aria-hidden />}
+                    label={t("explorer.newRoute")}
+                    disabled={readOnly || !onNewRoute}
+                    onClick={() => {
+                      opened.current = "dialog";
+                      onNewRoute?.(menuFolder);
                     }}
                   />
                   <MenuItem
