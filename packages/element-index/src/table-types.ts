@@ -148,7 +148,8 @@ const optionsCode = (typed: TypedTable) =>
       .join(", ")} } }`,
   ].join(", ");
 
-const EMPTY = `import { tableTypes } from ${quoted(SDK)};
+/** The file of a project where no table has a type yet. */
+export const NO_TABLE_TYPES = `import { tableTypes } from ${quoted(SDK)};
 
 // Which tables of the project the extensions work on, and which columns answer what they ask
 // (ADR 0100). The console writes here; a change by hand is kept.
@@ -164,7 +165,7 @@ export const tableImport = (path: string) => relativeTo(FOLDER, path.replace(SCR
  * it saves. None when it is not written the way the tool does.
  */
 export function withTypedTable(text: string | undefined, typed: TypedTable): string | undefined {
-  let next = text ?? EMPTY;
+  let next = text ?? NO_TABLE_TYPES;
   const write = (edit: (writer: Writer, object: SyntaxNode) => void) => {
     [next] = edited(TABLE_TYPES_PATH, next, (writer) => {
       const object = typesObject(writer.source);

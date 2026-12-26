@@ -57,6 +57,8 @@ export {
   type ColumnAnswer,
   type MatchProblem,
   matchTables,
+  type TypedTableIn,
+  typedTablesIn,
   type TypeMatch,
   withRealLinks,
 } from "./match-tables";

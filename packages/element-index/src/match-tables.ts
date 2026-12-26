@@ -16,6 +16,7 @@ import { relativeTo, SCRIPT } from "./move-imports";
 import { readFile } from "./read-file";
 import { argumentsOf, findAll } from "./syntax";
 import {
+  NO_TABLE_TYPES,
   readTableTypes,
   TABLE_TYPES_PATH,
   tableImport,
@@ -405,6 +406,8 @@ export function matchTables(
   );
   for (const each of placed) attempt(() => match(project, each, given));
   if (problems.length > 0) return { files: [], problems };
+  // The runtime of the extensions reads it, even with no table in it.
+  if (project.text(TABLE_TYPES_PATH) === undefined) project.write(TABLE_TYPES_PATH, NO_TABLE_TYPES);
   return {
     files: [...project.touched].map((path) => ({
       path,
@@ -413,6 +416,22 @@ export function matchTables(
     })),
     problems,
   };
+}
+
+/** A table that has a type, by its name in the database. */
+export type TypedTableIn = TypedTable & { tableName: string; id: string };
+
+/** The tables that have a type, from the files given; undefined when the types cannot be read. */
+export function typedTablesIn(
+  files: Iterable<readonly [string, string]>,
+): TypedTableIn[] | undefined {
+  const project = new Project(files);
+  return project.types()?.flatMap((typed) => {
+    const table = typedTableIn(project, typed);
+    return table && typed.id !== undefined
+      ? [{ ...typed, id: typed.id, tableName: table.name }]
+      : [];
+  });
 }
 
 const PG_CORE = "drizzle-orm/pg-core";
