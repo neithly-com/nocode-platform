@@ -1011,8 +1011,12 @@ describe("the screens of extensions", () => {
       named: [{ id: "orders.cancel", description: "Cancel an order", table: "orders" }],
     });
     const named = await renderApp("/projects/boutique/screens/hello/named?branch=main");
-    await expect.element(named.getByText("orders.cancel")).toBeVisible();
-    await expect.element(named.getByText("Cancel an order · table orders")).toBeVisible();
+    // The title, then the muted line under it, in the name of the row.
+    await expect
+      .element(
+        named.getByRole("rowheader", { name: "orders.cancel Cancel an order · table orders" }),
+      )
+      .toBeVisible();
   });
 
   it("draws cards nested by their parent, moves one under another and keeps one apart", async () => {
