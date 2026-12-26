@@ -1,6 +1,7 @@
-import { field, node, route } from "@neithly/sdk";
+import { field, node, route } from "@neithly-com/sdk";
 import { z } from "zod";
 
+import paymentReceived from "./payment-received.event";
 import "./users.table";
 
 /** What an extension must not be able to write: `typecheck` fails on a line that compiles. */
@@ -23,4 +24,8 @@ export const refused = [
   node("Hash", { input: { password: z.string() } }, () => 1),
   // @ts-expect-error -- a field the input does not have
   node("Hash", { input: { a: field("A", z.string()) } }, ({ input }) => input.b),
+  // @ts-expect-error -- a field the event needs is missing
+  route.get("/a", { access: "public" }, ({ emit }) => emit(paymentReceived, { orderId: "1" })),
+  // @ts-expect-error -- an event goes by the object its file exports, not by a name
+  route.get("/a", { access: "public" }, ({ emit }) => emit("payment-received", {})),
 ];

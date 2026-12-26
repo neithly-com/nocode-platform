@@ -21,6 +21,7 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import { BringsList, type BringsKind } from "#src/components/extensions/extension-brings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
@@ -437,6 +438,7 @@ function Choices({
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
         {here === "where" && (
           <>
+            <CommunityNotice extension={extension} />
             {branchField}
             <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
               {read.applications.length === 0 ? (

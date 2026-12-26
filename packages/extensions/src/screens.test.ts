@@ -826,3 +826,69 @@ describe("a simulation of one person", () => {
     }
   });
 });
+
+describe("a section and columns of different widths", () => {
+  const body = [
+    {
+      type: "section",
+      title: "Sign-in",
+      description: "How people prove who they are.",
+      tone: "danger",
+      children: [
+        {
+          type: "stack",
+          columns: 2,
+          widths: [2, 1],
+          children: [
+            { type: "text", text: "A" },
+            { type: "text", text: "B" },
+          ],
+        },
+      ],
+    },
+  ];
+
+  it("reads the title, the description and the tone, and the widths of the columns", () => {
+    const { screens, problems } = readScreens({
+      "p.screen.json": JSON.stringify({ ...valid, body }),
+    });
+    expect(problems).toEqual([]);
+    expect(screens[0]?.body[0]).toMatchObject({ type: "section", tone: "danger" });
+  });
+
+  it("defaults the tone to neutral, and refuses a width outside 1 to 12", () => {
+    const plain = readScreens({
+      "p.screen.json": JSON.stringify({
+        ...valid,
+        body: [{ type: "section", title: "A", children: [] }],
+      }),
+    });
+    expect(plain.screens[0]?.body[0]).toMatchObject({ tone: "neutral" });
+    const bad = readScreens({
+      "p.screen.json": JSON.stringify({
+        ...valid,
+        body: [{ type: "stack", columns: 2, widths: [0, 1], children: [] }],
+      }),
+    });
+    expect(bad.problems).toHaveLength(1);
+    const short = readScreens({
+      "p.screen.json": JSON.stringify({
+        ...valid,
+        body: [{ type: "stack", columns: 3, widths: [2, 1], children: [] }],
+      }),
+    });
+    expect(short.problems.map((one) => one.message).join()).toContain("one share for each column");
+  });
+
+  it("asks for the texts of a section by key, like any other", () => {
+    const keyed = [
+      { type: "section", title: { key: "a" }, description: { key: "b" }, children: [] },
+    ];
+    const said = screenProblems({
+      "p.screen.json": JSON.stringify({ ...valid, title: "T", body: keyed }),
+      "locales/en.json": JSON.stringify({}),
+    }).join("\n");
+    expect(said).toContain('"a"');
+    expect(said).toContain('"b"');
+  });
+});

@@ -115,6 +115,7 @@
       "built_in": "L'outil a déjà ce type d'application.",
       "id_taken": "Une extension de cet identifiant vient d'un autre dépôt.",
       "kind_taken": "Un type d'application de ce nom vient d'une autre extension.",
+      "registry_unavailable": "Le registre des extensions ne répond pas. Réessayez dans un instant.",
       "tool_too_old": "Cette extension demande une version plus récente de l'outil : mettez d'abord l'outil à jour."
     },
     "compatible": "Installer plutôt la {{version}}, que cette version de l'outil accepte",
@@ -370,6 +371,11 @@
       "checks": "Contrôle"
     }
   },
+  "community": {
+    "title": "Extension communautaire, écrite par {{author}}",
+    "body": "Son code tourne dans votre application : il peut lire toutes vos données et vos variables secrètes, et les envoyer ailleurs. Ajoutez-la seulement si vous faites confiance à {{author}}.",
+    "read": "Lire son code"
+  },
   "maintenance": {
     "chip": "Non maintenue",
     "hide": "Masquer les extensions non maintenues",
@@ -485,6 +491,12 @@
     "typedCallsCut": "Certains appels de runExtensionNode peuvent garder cette forme : la recherche dans le projet a été interrompue.",
     "stepStillCalls": "{{path}}, étape {{step}}, appelle encore {{call}} : cet appel échouera sans l'extension.",
     "stillCalls": "{{path}} appelle encore {{call}} : cet appel échouera sans l'extension.",
+    "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, qui transporte les événements de {{id}}. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
+    "eventField": "{{name}} {{version}} change {{field}} dans l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
+    "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
+    "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
+    "eventMaybeKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, que le projet utilise peut-être encore. Il reste déclaré, mais ne démarre plus rien.",
+    "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",

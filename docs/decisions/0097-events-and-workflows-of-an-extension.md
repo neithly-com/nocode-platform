@@ -1,6 +1,7 @@
 # 0097. Events and workflows brought by an extension
 
-Date: 26 December 2026. Status: accepted, not built (#1856, feature #1849).
+Date: 26 December 2026. Status: accepted, step 1 (events) built (#1938), steps 2 and 3 not yet
+(#1939, #1940; task #1856, feature #1849).
 
 The owner approved the writing on the author's side on 25 December 2026, and the diagram below on
 26 December 2026. This record lifts the refusal of the
@@ -18,7 +19,7 @@ The writing was approved on 25 December 2026 and does not change here:
 
 ```ts
 // src/payment-received.event.ts
-import { event } from "@neithly/sdk";
+import { event } from "@neithly-com/sdk";
 import { z } from "zod";
 
 export default event("Payment received", { orderId: z.string(), amount: z.number() });
@@ -26,7 +27,7 @@ export default event("Payment received", { orderId: z.string(), amount: z.number
 
 ```ts
 // src/thank-customer.workflow.ts
-import { workflow } from "@neithly/sdk";
+import { workflow } from "@neithly-com/sdk";
 
 import paymentReceived from "./payment-received.event";
 import { sendReceipt } from "./send-receipt";
@@ -115,8 +116,9 @@ The tool writes them in `src/extensions.ts` of the application, the file it owns
   finds them there as it finds those of the project.
 - **`app.module.ts` and the engine do not change**, in new projects or existing ones:
   `ExtensionsModule.forRoot(EXTENSIONS, …)` receives them in the list it has already.
-- What binds them is an entry of its own of the runtime, `./workflow`, copied only where the engine is
-  (ADR 0096).
+- What binds them is an entry of its own of the runtime, `./workflow`. As built, it imports nothing of the
+  engine: `src/extensions.ts` hands it `WorkflowsModule`, `ENGINE` and `emit`. It is then copied in every project
+  and compiles in those without the engine, where the first design had it left out of them.
 - **One constant per event** is exported for the code of the project:
   `import { stripePaymentReceivedEvent } from "#src/extensions"`. A workflow of the project starts on it as
   on its own events (`event: stripePaymentReceivedEvent.name`, `input: stripePaymentReceivedEvent.schema`),
@@ -177,7 +179,9 @@ code.
 The lock file keeps, for each workflow, its version and the versions kept, and `src/extensions.ts`
 gives them to the engine.
 
-**An event never changes in a breaking way.** The engine reads the content of an event again, with its
+**An event never changes in a breaking way.** To compare two of them without running their code, the
+file of an event says its whole content: `build` and the install refuse one that imports another file of the
+package. The engine reads the content of an event again, with its
 schema, each time a run it started resumes, in the workflows of the project too. So an optional field may be added,
 and nothing else: a field removed, renamed, of another type or newly required is a new event, in a
 new file. `check` refuses such a release against the last one published, and the tool refuses to install

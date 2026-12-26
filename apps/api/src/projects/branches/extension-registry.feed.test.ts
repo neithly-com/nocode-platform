@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Logger } from "@nestjs/common";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiEnv } from "#src/env";
 import { ExtensionRegistryFeed } from "#src/projects/branches/extension-registry.feed";
@@ -116,6 +117,19 @@ describe("the signed registry, read from the site of the owner", () => {
     answer = () => new Response("not found", { status: 404 });
     await feed().refresh();
     expect(await readFile(kept, "utf8")).toBe(current);
+  });
+
+  it("says once, quietly, that nothing is published yet", async () => {
+    const log = vi.spyOn(Logger.prototype, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+    answer = () => new Response("not found", { status: 404 });
+    const held = feed();
+    await held.refresh();
+    await held.refresh();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+    log.mockRestore();
+    warn.mockRestore();
   });
 
   it("starts from the copy that comes with the image when it has none", async () => {

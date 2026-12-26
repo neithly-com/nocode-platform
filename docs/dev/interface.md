@@ -105,7 +105,7 @@ forms; this guide says how they look and respond.
   wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
 - Replacing a draft saved elsewhere is asked like a deletion, and offers the way that loses nothing
   (merge) before it, in the notice and in the dialog (`saved-elsewhere.tsx`).
-- A problem to put right before going on, in a drawer or a form (the required columns an insert lacks), is the `error` `Consequence`: the red block of a dialog with its circle, a sentence, the names as code chips and one button that puts it right (`components/organigram/missing-columns.tsx`). Never a line of amber text.
+- A problem to put right before going on, in a drawer or a form (the required columns an insert lacks), is the `error` `Consequence`: the red block of a dialog with its circle, a sentence, the names as code chips and one button that opens what is left to fill, empty and marked, never a made-up value (`components/organigram/missing-columns.tsx`). Never a line of amber text.
 - The files of a commit are grouped by folder, each one folded or open by a chevron at the right
   of its row (no word beside it, as in the elements), and a file with errors says how many; the
   errors are listed under the message with their file and line (`commit-files.tsx`,

@@ -392,6 +392,37 @@ const screens = {
       extension: "hello",
       screen: {
         ui: 1,
+        id: "sections",
+        title: "Sections",
+        at: "ui.project-page@1",
+        rank: 84,
+        body: [
+          {
+            type: "section",
+            title: "Sign-in",
+            description: "How people prove who they are.",
+            tone: "warning",
+            children: [
+              {
+                type: "stack",
+                direction: "column",
+                columns: 2,
+                widths: [2, 1],
+                panel: false,
+                children: [
+                  { type: "text", text: "Wide side" },
+                  { type: "text", text: "Narrow side" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
         id: "tabs",
         title: "Tabs",
         at: "ui.project-page@1",
@@ -1160,6 +1191,17 @@ describe("the screens of extensions", () => {
     await screen.getByRole("searchbox").fill("ord");
     expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
     await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
+  });
+
+  it("draws a section with its title and description, and columns of different widths", async () => {
+    const screen = await renderApp("/projects/boutique/screens/hello/sections?branch=main");
+    const section = screen.getByRole("region", { name: "Sign-in" });
+    await expect.element(section.getByRole("heading", { name: "Sign-in" })).toBeVisible();
+    await expect.element(section.getByText("How people prove who they are.")).toBeVisible();
+    const wide = section.getByText("Wide side").element().getBoundingClientRect().width;
+    const narrow = section.getByText("Narrow side").element().getBoundingClientRect().width;
+    // `widths: [2, 1]`: the first column is about twice the second.
+    expect(wide / narrow).toBeGreaterThan(1.5);
   });
 
   it("draws tabs, opens a dialog with a button and picks several among another list", async () => {

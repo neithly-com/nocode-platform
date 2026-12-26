@@ -58,6 +58,7 @@ export function registryFile(env: Pick<ApiEnv, "EXTENSION_REGISTRY_FILE" | "EXTE
 export class ExtensionRegistryFeed implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ExtensionRegistryFeed.name);
   private timer: NodeJS.Timeout | undefined;
+  private saidUnavailable = false;
 
   constructor(
     @Inject(ENV) private readonly env: ApiEnv,
@@ -118,8 +119,11 @@ export class ExtensionRegistryFeed implements OnModuleInit, OnModuleDestroy {
       if (url === "off") return;
       const response = await this.get(url, { signal: AbortSignal.timeout(15_000) });
       if (!response.ok) {
-        // Nothing published yet is normal before the first signature: say it quietly.
-        this.logger.log(`The signed registry is not available (${response.status})`);
+        // Nothing published yet is normal before the first signature: said once, quietly.
+        if (!this.saidUnavailable) {
+          this.logger.log(`The signed registry is not available (${response.status})`);
+        }
+        this.saidUnavailable = true;
         return;
       }
       const text = await boundedText(response);

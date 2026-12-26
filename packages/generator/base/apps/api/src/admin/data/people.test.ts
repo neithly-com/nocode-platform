@@ -1,8 +1,9 @@
-import { Global, type INestApplication, Module } from "@nestjs/common";
+import type { INestApplication } from "@nestjs/common";
 import { authUsersTable, type Db } from "@repo/db";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { People } from "#src/apps/user.guard";
 import { DB } from "#src/database";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 
@@ -101,34 +102,27 @@ describe("with the Permissions core, the roles are its own (ADR 0092)", () => {
   /** What the core holds: a role by person, and the roles that exist. */
   const held = new Map<string, string>();
   const exist = ["Manager", "User"];
-
-  @Global()
-  @Module({
-    providers: [
-      {
-        provide: Symbol.for("nocode.extension-users"),
-        useValue: {
-          signedInOf: async () => null,
-          checkPeople: () => {},
-          roleOf: async (userId: string) => held.get(userId) ?? "User",
-          setRoleOf: async (userId: string, role: string | null) => {
-            if (role !== null && !exist.includes(role)) throw new Error(`No role ${role}`);
-            if (role === null) held.delete(userId);
-            else held.set(userId, role);
-            return true;
-          },
-        },
-      },
-    ],
-    exports: [Symbol.for("nocode.extension-users")],
-  })
-  class CoreModule {}
+  const core = {
+    signedInOf: async () => null,
+    checkPeople: () => {},
+    roleOf: async (userId: string) => held.get(userId) ?? "User",
+    setRoleOf: async (userId: string, role: string | null) => {
+      if (role !== null && !exist.includes(role)) throw new Error(`No role ${role}`);
+      if (role === null) held.delete(userId);
+      else held.set(userId, role);
+      return true;
+    },
+  };
 
   let withCore: INestApplication;
   beforeAll(async () => {
     withCore = await startApp({
       env: { ADMIN_API_KEY: ADMIN_TEST_KEY, ADMIN_DATA_WRITES: "off" },
-      imports: [CoreModule],
+      // Not by the token of the runtime: a project with an extension has the real one there.
+      override: (builder) =>
+        builder
+          .overrideProvider(People)
+          .useFactory({ factory: (own: Db) => new People(own, core), inject: [DB] }),
     });
   });
   beforeEach(() => held.clear());

@@ -1,10 +1,13 @@
 import { Tabs } from "@base-ui/react/tabs";
 import {
+  aliasOf,
   type ColumnRename,
   constraintsOf,
   declarationGaps,
   editWorkflow,
+  eventsOfApp,
   fieldKindOf,
+  type IndexedEvent,
   type IndexedTable,
   type IndexedWorkflow,
   KEPT_VERSION,
@@ -497,7 +500,11 @@ export function FilePane({
   // An event file with no workflow opens on its form (V3-evenement-table), or on its code.
   const event = workflow
     ? undefined
-    : elementFile?.elements.find((element) => element.kind === "event");
+    : elementFile?.elements.find(
+        // That of an extension is written another way than the form does: it shows its code.
+        (element): element is IndexedEvent =>
+          element.kind === "event" && element.extension === undefined,
+      );
   // A table file opens on the form of its tables (J3), or on its code.
   const tablesHere = useMemo(
     () =>
@@ -1135,27 +1142,16 @@ export function FilePane({
   // The events of its application it can wait for or emit, as the file would import them: once
   // per index, not at each keystroke.
   const events = useMemo(() => {
-    return (index.data?.elements ?? [])
-      .flatMap((element): KnownEvent[] =>
-        element.kind === "event" &&
-        element.name !== undefined &&
-        element.declaredAs !== undefined &&
-        appSource !== undefined &&
-        element.path.startsWith(appSource)
-          ? [
-              {
-                name: element.name,
-                local: element.declaredAs,
-                from: "#src/" + element.path.slice(appSource.length).replace(/\.ts$/, ""),
-                fields: element.fields,
-                schema: element.schema,
-                path: element.path,
-              },
-            ]
-          : [],
-      )
-      .toSorted((a, b) => a.name.localeCompare(b.name));
-  }, [index.data, appSource]);
+    const events = (index.data?.elements ?? []).filter((element) => element.kind === "event");
+    return eventsOfApp(events, path).map(({ name, variable, path: from, element }): KnownEvent => ({
+      name,
+      local: variable,
+      from: aliasOf(from)!,
+      fields: element.fields,
+      schema: element.schema,
+      path: from,
+    }));
+  }, [index.data, path]);
 
   // The workflows a part can launch from here (V3-ajouter-etape, ST-13): the others of the
   // application, however they start, launched directly by their slug. Not one that leads back to
