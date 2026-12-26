@@ -791,7 +791,8 @@ export function planInstall(input: InstallInput): InstallResult {
                 (table) => table.file === file || tableNameOf(base(table.file) ?? "") === original,
               );
               const given = was && base(was.file);
-              const ours = was && input.projectFile(`${folder}/${was.file}`);
+              // In a file of another name, nothing of the person is merged: the names are the author's.
+              const ours = was?.file === file ? input.projectFile(`${folder}/${file}`) : undefined;
               const theirs = inProject(file, input.extensionFile(file)) ?? "";
               return {
                 name,

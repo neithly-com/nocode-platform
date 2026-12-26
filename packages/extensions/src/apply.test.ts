@@ -376,6 +376,27 @@ describe("installing a module", () => {
       ]);
     });
 
+    it("count a column the person renamed in a file the author moves: nothing of theirs is merged", () => {
+      const project = installed({ basic_auth_users: { columns: { email: "mail" } } });
+      const moved = "src/people.table.ts";
+      const next = plan(true);
+      for (const each of next.operations) {
+        if (each.op === "table") each.file = moved;
+        if (each.op === "files")
+          each.paths = each.paths.map((path) => (path === FILE ? moved : path));
+      }
+      const gone = update(project, given, {
+        plan: next,
+        extensionFile: (path) => (path === moved ? given : EXTENSION_FILES[path]),
+      });
+      expect(gone).toEqual([
+        {
+          key,
+          names: [{ kind: "column", table: "basic_auth_users", name: "mail", original: "email" }],
+        },
+      ]);
+    });
+
     it("are none when nothing goes, on a first install, or in the same version", () => {
       const project = installed();
       expect(

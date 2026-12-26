@@ -53,6 +53,20 @@ describe("the changelog of an extension", () => {
     expect(readChangelog("Not a changelog")).toEqual([]);
   });
 
+  it("gives no date that is not a day", () => {
+    const dates = ["2026-13-45", "2026-02-30", "soon", "2026-02-28"];
+    const text = dates
+      .map((date, minor) => `## 1.${minor}.0 - ${date}\n\n- A change.`)
+      .join("\n\n");
+    expect(readChangelog(text).map(({ date }) => date)).toEqual([null, null, null, "2026-02-28"]);
+  });
+
+  it("is read in a time that grows with its size alone", () => {
+    const start = performance.now();
+    readChangelog(`## 1.0.0\n${"[\n".repeat(200_000)}`);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it("gives the versions an update goes through, the newest first, and those that say nothing", () => {
     const notes = notesBetween(TEXT, "1.2.0", "2.0.0");
     expect(notes.map(({ version }) => version)).toEqual(["2.0.0", "1.10.0"]);

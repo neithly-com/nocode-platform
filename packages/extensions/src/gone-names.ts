@@ -21,6 +21,10 @@ export type GoneName = OwnedName & {
   table?: string;
 };
 
+/** How a name is said and told from the others: a column with its table. */
+export const goneLabel = ({ table, name }: { table?: string | null | undefined; name: string }) =>
+  table == null ? name : `${table}.${name}`;
+
 export function goneNames(before: VersionNames, after: VersionNames): GoneName[] {
   const own = (names: readonly string[], kept: readonly string[], kind: "variable" | "setting") =>
     names

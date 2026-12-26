@@ -1,7 +1,7 @@
 import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
 import { CHANGELOG, mentions, readChangelog } from "./changelog";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
-import { columnNames, goneNames, type VersionNames } from "./gone-names";
+import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
 import { permissionProblems } from "./permissions";
@@ -120,7 +120,7 @@ function unexplainedNames(
   return goneNames(versionNames(previous.files), versionNames(files))
     .filter((gone) => !mentions(note?.text ?? "", gone, slug))
     .map(({ kind, table, name }) => {
-      const what = `${kind} ${table === undefined ? "" : `${table}.`}${name}`;
+      const what = `${kind} ${goneLabel({ table, name })}`;
       return `${changelog}: the ${what} of ${previous.version} is gone, say under ## ${version} whether it is renamed, with \`${name}\` written as code`;
     });
 }

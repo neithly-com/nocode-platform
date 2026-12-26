@@ -15,14 +15,25 @@ const HEADING = /^(#{1,6})\s+(.*)$/;
 const VERSION = /^\[?v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?)(?![\w.])/;
 const DATE = /\b\d{4}-\d{2}-\d{2}\b/;
 /** Where a `[2.0.0]` of a heading leads: written at the end of the file, and no note of its own. */
-const LINK = /^\[[^\]]+\]:\s*\S+.*$/gm;
+const LINK = /^\[[^\]\n]+\]:[ \t]*\S.*$/gm;
+/** What is read of a changelog: its newest versions come first, and years of them fit. */
+const MAX_LENGTH = 500_000;
+
+/** The date of a heading, null when there is no such day. */
+function dateOf(heading: string) {
+  const date = DATE.exec(heading)?.[0];
+  if (date === undefined) return null;
+  const time = new Date(`${date}T00:00:00Z`);
+  // `2026-02-30` is read as the 2nd of March.
+  return !Number.isNaN(time.getTime()) && time.toISOString().startsWith(date) ? date : null;
+}
 
 /** The versions that say something, in the order of the file. */
 export function readChangelog(text: string): ReleaseNote[] {
   const notes: { version: string; date: string | null; level: number; lines: string[] }[] = [];
   let open: (typeof notes)[number] | undefined;
   let fence: string | undefined;
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of text.slice(0, MAX_LENGTH).split(/\r?\n/)) {
     const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
     if (mark !== undefined) {
       if (fence === undefined) fence = mark;
@@ -31,7 +42,7 @@ export function readChangelog(text: string): ReleaseNote[] {
     const heading = fence === undefined && mark === undefined ? HEADING.exec(line) : null;
     const version = heading && VERSION.exec(heading[2]!)?.[1];
     if (heading && version) {
-      const date = DATE.exec(heading[2]!)?.[0] ?? null;
+      const date = dateOf(heading[2]!);
       open = { version, date, level: heading[1]!.length, lines: [] };
       notes.push(open);
     } else if (heading && open && heading[1]!.length <= open.level) {
