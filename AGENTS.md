@@ -335,7 +335,11 @@ When you upgrade one of these libraries, update or remove its entry.
   relational queries take object filters (`db.query.<table>.findMany({ where: { id } })`).
   `drizzle()` takes `{ connection, relations }`.
 - NestJS 12: validate with `@Body({ schema })` (Standard Schema, zod) and the global
-  `StandardSchemaValidationPipe`; shape responses with `@SerializeOptions({ schema })`. Method
+  `StandardSchemaValidationPipe`. A route is written with `@Route.get|post|put|patch|delete(path,
+  { access, returns, errors })` (`apps/api/src/routes/route.ts`), which sets its method, its
+  rights, the checked answer and its OpenAPI; `@Owner()` gives the account signed in; types come
+  from `@repo/schemas` (`NewApiKey`), not `z.output<...>`. A route moved to this style keeps the
+  OpenAPI document byte for byte: build, run `node dist/openapi.js` before and after, `diff`. Method
   names are the OpenAPI `operationId`s, so they are unique across controllers and name the
   generated hooks (`checkHealth` → `useCheckHealth`). After an API change, the web app picks
   it up through `turbo run generate`.
