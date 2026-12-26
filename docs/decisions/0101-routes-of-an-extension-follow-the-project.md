@@ -1,4 +1,4 @@
-# 0100. The routes of an extension follow the project
+# 0101. The routes of an extension follow the project
 
 Date: 26 December 2026. Status: accepted (#1967, feature #1849).
 

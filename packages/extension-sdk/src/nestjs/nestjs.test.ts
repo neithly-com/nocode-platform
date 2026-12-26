@@ -15,6 +15,7 @@ import {
   type MiddlewareConsumer,
   Module,
   type OnModuleInit,
+  type Provider,
   Put,
   RequestMethod,
 } from "@nestjs/common";
@@ -137,10 +138,11 @@ const demo = (more: Partial<InstalledExtension> = {}): InstalledExtension => ({
 async function app(
   extensions: InstalledExtension[],
   project: (nest: INestApplication) => void = () => {},
+  providers: Provider[] = [],
 ) {
   const moduleRef = await Test.createTestingModule({
     imports: [ExtensionsModule.forRoot(extensions, { services: { store: STORE } })],
-    providers: [{ provide: STORE, useValue: { name: "the store" } }],
+    providers: [{ provide: STORE, useValue: { name: "the store" } }, ...providers],
   }).compile();
   const nest = moduleRef.createNestApplication({ logger: false });
   project(nest);
@@ -1041,10 +1043,7 @@ describe("the routes of an extension follow the project (#1967)", () => {
     );
     const server = nest.getHttpServer();
     expect((await request(server).post("/hello").send({ name: "Ada" })).status).toBe(200);
-    const closed = await request(server)
-      .post("/hello")
-      .set("x-deny", "forbidden")
-      .send({ name: "Ada" });
+    const closed = await request(server).post("/hello").set("x-deny", "forbidden").send({});
     expect(closed.status).toBe(403);
     expect(closed.body).toEqual({
       statusCode: 403,
@@ -1063,6 +1062,16 @@ describe("the routes of an extension follow the project (#1967)", () => {
     });
     // A refusal comes before the route: its handler never ran and no rate limit was spent.
     expect(seen).toEqual(["/hello", "/hello", "/hello"]);
+  });
+
+  it("runs a guard given as APP_GUARD, as one given to useGlobalGuards", async () => {
+    const nest = await app([demo()], () => {}, [
+      { provide: APP_GUARD, useValue: { canActivate: () => false } },
+    ]);
+    // An invalid body: a 400 would show that the route ran before the guard.
+    const answer = await request(nest.getHttpServer()).post("/hello").send({});
+    expect(answer.status).toBe(403);
+    expect(answer.body.code).toBe("forbidden");
   });
 
   it("runs the interceptors of the project around the answer", async () => {
