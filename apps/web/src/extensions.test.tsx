@@ -1340,6 +1340,54 @@ describe("adding a module to a project", () => {
     await expect.poll(() => asked.map((each) => each.branch)).toContain("main");
   });
 
+  it("never offers a protected branch: the module goes on another one, and main stays greyed", async () => {
+    const asked: string[] = [];
+    worker.use(
+      // The environment that runs main is protected: it receives no module.
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment, index) =>
+              index === 0
+                ? { ...environment, readByBrowser: true, branch: "main", protected: true }
+                : environment,
+            ),
+          },
+        ],
+      }),
+      getGetRepositoryMockHandler({
+        ...localRepository,
+        workspace: {
+          defaultBranch: "main",
+          branches: [
+            { name: "main", head: "1".repeat(40) },
+            { name: "dev", head: "2".repeat(40) },
+          ],
+        },
+      }),
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", ({ request }) => {
+        const branch = new URL(request.url).searchParams.get("branch") ?? "";
+        asked.push(branch);
+        return HttpResponse.json({ branch, extensions: [] });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+
+    // The editor would open on main, protected: the dialog starts on the first open branch.
+    const field = dialog.getByRole("button", { name: /Branche/ });
+    await expect.element(field).toHaveTextContent("dev");
+    expect(asked).not.toContain("main");
+    await field.click();
+    await expect
+      .element(screen.getByRole("option", { name: /^main/ }))
+      .toHaveAttribute("aria-disabled", "true");
+  });
+
   it("lets the table and its columns be renamed before the module is added, and sends the names", async () => {
     const asked: Record<string, unknown>[] = [];
     const added: Record<string, unknown>[] = [];

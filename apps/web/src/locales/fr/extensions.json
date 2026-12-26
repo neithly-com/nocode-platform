@@ -164,6 +164,7 @@
     "done": "{{name}} est ajouté en brouillons sur {{branch}}. Rien n'est commité : relisez les changements dans l'éditeur, puis commitez-les. Une table qu'il ajoute est créée par la migration que l'outil écrit à la fusion.",
     "openBranch": "Ouvrir la branche dans l'éditeur",
     "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches.",
+    "allProtected": "Toutes les branches du dépôt sont protégées, et une branche protégée ne reçoit pas de module : créez d'abord une autre branche.",
     "confirmUpdate": "Mettre à jour en brouillons",
     "update": "La version {{from}} est sur {{branch}} : ceci la met à jour en {{to}}. Les fichiers que vous avez modifiés gardent vos changements.",
     "sameVersion": "La version {{version}} est déjà sur {{branch}} : ceci applique les réglages choisis.",

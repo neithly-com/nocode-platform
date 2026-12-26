@@ -159,6 +159,7 @@
     "done": "{{name}} is added as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them. A table it adds is created by the migration the tool writes when you merge.",
     "openBranch": "Open the branch in the editor",
     "noRepository": "Connect a repository to the project first: a module is added on a branch of it.",
+    "allProtected": "Every branch of the repository is protected, and a protected branch receives no module: create another branch first.",
     "confirmUpdate": "Update as drafts",
     "update": "Version {{from}} is on {{branch}}: this updates it to {{to}}. Files you changed keep your changes.",
     "sameVersion": "Version {{version}} is already on {{branch}}: this applies the settings chosen.",

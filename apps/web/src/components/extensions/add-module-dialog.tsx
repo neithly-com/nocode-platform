@@ -228,7 +228,20 @@ function AddForm(props: FormProps) {
   // The branch the editor opens on (Local's), where the work of the person is: the module goes
   // there, not on the default branch, which holds none of it (test of 2026-12-21, R17).
   const start = workspace === null ? undefined : startBranchOf(props.project, workspace);
-  const branch = chosen !== undefined && names.includes(chosen) ? chosen : start;
+  // A protected branch receives no extension, no update and no setting (the API refuses it): it
+  // stays in the list, greyed, as in the other places that ask for a branch.
+  const locked = new Set(
+    props.project.environments
+      .filter((environment) => environment.protected && environment.branch !== null)
+      .map((environment) => environment.branch),
+  );
+  const open = names.filter((name) => !locked.has(name));
+  const branch =
+    chosen !== undefined && open.includes(chosen)
+      ? chosen
+      : start !== undefined && !locked.has(start)
+        ? start
+        : open[0];
   const there = useListProjectExtensions(
     props.project.id,
     { branch: branch ?? "" },
@@ -242,7 +255,11 @@ function AddForm(props: FormProps) {
     );
   }
   if (workspace === null || branch === undefined) {
-    return <p className="text-sm text-muted-foreground">{t("add.noRepository")}</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {workspace !== null && names.length > 0 ? t("add.allProtected") : t("add.noRepository")}
+      </p>
+    );
   }
   const field = (
     <Field>
@@ -254,6 +271,7 @@ function AddForm(props: FormProps) {
         project={props.project}
         defaultBranch={workspace.defaultBranch}
         disabled={props.busy}
+        isDisabled={(candidate) => locked.has(candidate)}
         aria-describedby={`${id}-branch-hint`}
         onValueChange={setChosen}
       />
