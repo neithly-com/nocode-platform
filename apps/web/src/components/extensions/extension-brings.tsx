@@ -33,11 +33,17 @@ export type BringsKind = {
   icon: LucideIcon;
   /** The colour of its icon, from the palette of the console. */
   color: PlaceColor;
+  /** Folded, whatever the rest: what is only there to be looked up (the files), not counted in the total. */
+  folded?: boolean;
   items: BringsItem[];
 };
 
 /** Up to this many things in all, every kind is open; past it, one at a time so that nothing scrolls. */
-const ALL_OPEN_UP_TO = 6;
+export const ALL_OPEN_UP_TO = 6;
+
+/** How many things the kinds hold, those that stay folded left out. */
+export const brought = (kinds: BringsKind[]) =>
+  kinds.reduce((sum, kind) => sum + (kind.folded === true ? 0 : kind.items.length), 0);
 
 /**
  * What an extension brings, by kind: a heading with its icon, its count and a chevron, and its
@@ -47,16 +53,17 @@ const ALL_OPEN_UP_TO = 6;
 export function BringsList({ kinds }: { kinds: BringsKind[] }) {
   const group = useId();
   const shown = kinds.filter((kind) => kind.items.length > 0);
-  const total = shown.reduce((sum, kind) => sum + kind.items.length, 0);
+  const total = brought(shown);
   const together = total <= ALL_OPEN_UP_TO;
+  const firstOpen = shown.findIndex((kind) => kind.folded !== true);
   return (
     <ul className="flex flex-col gap-2">
       {shown.map((kind, index) => (
         <li key={kind.id}>
           <details
             className="group rounded-lg border"
-            open={together || index === 0}
-            {...(together ? {} : { name: group })}
+            open={kind.folded !== true && (together || index === firstOpen)}
+            {...(together || kind.folded ? {} : { name: group })}
           >
             <Summary className="items-center px-3 py-2 text-sm">
               <kind.icon

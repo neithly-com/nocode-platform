@@ -31,7 +31,12 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
 import { DependencySet } from "#src/components/extensions/dependency-set";
-import { BringsList, type BringsKind } from "#src/components/extensions/extension-brings";
+import {
+  ALL_OPEN_UP_TO,
+  brought,
+  BringsList,
+  type BringsKind,
+} from "#src/components/extensions/extension-brings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
@@ -125,7 +130,7 @@ export function AddModuleDialog({
         // The add form keeps one height from step to step, so the title, the steps and the buttons
         // stay where they are (the content scrolls only when it overflows); the other panes fit.
         pane === undefined && added === undefined
-          ? "h-[min(44rem,calc(100dvh-2rem))]"
+          ? "h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:h-auto has-[[data-fit]]:max-h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:w-[min(47rem,calc(100vw-2rem))]"
           : "max-h-[min(44rem,calc(100dvh-2rem))]",
       )}
     >
@@ -419,6 +424,12 @@ function Choices({
       : []),
     { id: "brings", label: t("add.steps.brings") },
   ];
+  // A small extension with nothing else to ask is one window, with no steps: the branch, the
+  // applications and what it brings under them (mockup P4).
+  const single =
+    shown !== undefined && steps.length === 2 && brought(bringsOf(shown, t)) <= ALL_OPEN_UP_TO;
+  if (single) steps.splice(1, 1);
+
   const [at, setAt] = useState(0);
   const index = Math.min(at, steps.length - 1);
   const here = steps[index]!.id;
@@ -435,8 +446,30 @@ function Choices({
     shown.set.every((step) => step.importFrom === null) &&
     !preview.isFetching;
 
+  const bringsPane =
+    shown === undefined ? null : (
+      <>
+        <DependencySet
+          preview={shown}
+          use={use}
+          onUse={setUse}
+          allowDeclared={allowDeclared}
+          onAllowDeclared={setAllowDeclared}
+          stay={stay}
+          onStay={setStay}
+        />
+        <Preview
+          extensionName={extension.name}
+          preview={shown}
+          branch={branch}
+          version={extension.version}
+        />
+      </>
+    );
+  const brings = single ? <Group title={t("add.steps.brings")}>{bringsPane}</Group> : bringsPane;
   return (
     <form
+      data-fit={single ? "" : undefined}
       className="flex min-h-0 flex-1 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -448,9 +481,11 @@ function Choices({
       }}
     >
       {notice}
-      <div className="-mx-5 border-b px-5 pb-4">
-        <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
-      </div>
+      {!single && (
+        <div className="-mx-5 border-b px-5 pb-4">
+          <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
+        </div>
+      )}
       <div
         className="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1 pr-2"
         data-scroll=""
@@ -563,28 +598,12 @@ function Choices({
           </>
         )}
 
-        {here === "brings" &&
-          (shown === undefined ? (
-            <p className="text-sm text-muted-foreground">{t("add.previewing")}</p>
-          ) : (
-            <>
-              <DependencySet
-                preview={shown}
-                use={use}
-                onUse={setUse}
-                allowDeclared={allowDeclared}
-                onAllowDeclared={setAllowDeclared}
-                stay={stay}
-                onStay={setStay}
-              />
-              <Preview
-                extensionName={extension.name}
-                preview={shown}
-                branch={branch}
-                version={extension.version}
-              />
-            </>
-          ))}
+        {(here === "brings" || single) &&
+          (shown === undefined
+            ? here === "brings" && (
+                <p className="text-sm text-muted-foreground">{t("add.previewing")}</p>
+              )
+            : brings)}
       </div>
 
       {failure !== undefined && <FormError message={failure} />}
@@ -726,7 +745,15 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
       label: t("add.brings.tables"),
       icon: Table2,
       color: "green",
-      items: preview.tables.map((name) => ({ key: name, name, code: true })),
+      items: preview.tables.map((name) => {
+        const columns = preview.renamable.find((table) => table.name === name)?.columns.length;
+        return {
+          key: name,
+          name,
+          code: true,
+          ...(columns === undefined ? {} : { note: t("add.columns", { count: columns }) }),
+        };
+      }),
     },
     {
       id: "routes",
@@ -749,6 +776,7 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
     },
     {
       id: "files",
+      folded: true,
       label: t("add.brings.files"),
       icon: FileText,
       color: "slate",

@@ -1361,6 +1361,35 @@ describe("adding a module to a project", () => {
     expect(box()).toEqual(first);
   });
 
+  it("is one window with no steps when a small extension has nothing else to ask", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      getListExtensionsMockHandler({
+        extensions: [{ ...basicAuth, planSettings: [] }],
+        unread: 0,
+      }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    // What it brings is under the applications, open, and the button adds: no step to go through.
+    await expect.element(dialog.getByText("Routes", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("/auth/login")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeEnabled();
+    expect(dialog.getByRole("button", { name: "Continuer" }).elements()).toHaveLength(0);
+    expect(dialog.getByRole("list", { name: "Étapes de l'ajout" }).elements()).toHaveLength(0);
+  });
+
   it("asks the branch the module goes on, the one the editor opens on by default", async () => {
     const asked: { branch: string }[] = [];
     worker.use(
