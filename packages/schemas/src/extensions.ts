@@ -455,6 +455,36 @@ export const extensionPreviewSchema = z.object({
       unanswered: z.array(z.string()),
     }),
   ),
+  /** The updates among them that lose a name the project has (#1970): rows, values or choices with it. */
+  updates: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      from: z.string(),
+      to: z.string(),
+      /** `owner/repository`, where a problem is reported to the author. */
+      repository: z.string(),
+      gone: z.array(
+        z.object({
+          kind: z.enum(["table", "column", "variable", "setting"]),
+          /** The table of a column. */
+          table: z.string().nullable(),
+          name: z.string(),
+        }),
+      ),
+      /** The changelog of the versions gone through, the newest first; `names` are those of `gone` it says. */
+      notes: z.array(
+        z.object({
+          version: z.string(),
+          date: z.string().nullable(),
+          text: z.string(),
+          names: z.array(z.string()),
+        }),
+      ),
+      /** The versions gone through of which the changelog says nothing. */
+      silent: z.array(z.string()),
+    }),
+  ),
   /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
   set: z.array(
     z.object({

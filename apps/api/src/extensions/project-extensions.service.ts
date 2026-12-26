@@ -27,6 +27,7 @@ import {
   readLock,
   SDK_FOLDER,
 } from "@repo/extensions/apply";
+import { CHANGELOG, mentions, notesBetween, silentVersions } from "@repo/extensions/changelog";
 import {
   type Candidate,
   type Catalog,
@@ -80,6 +81,9 @@ import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
+
+/** A note past it is cut: a changelog is a few lines by version, and the preview is asked often. */
+const MAX_NOTE = 20_000;
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -252,6 +256,7 @@ export class ProjectExtensionsService {
         hooks: [],
         dependencies: [],
         services: [],
+        updates: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -296,11 +301,46 @@ export class ProjectExtensionsService {
         each.op === "dependency" ? Object.keys(each.catalog) : [],
       ),
       services: this.servicesOf(slug, result.lock, work.lock, set),
+      updates: this.updatesOf(result, work.lock, work.versions),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /**
+   * The updates that lose a name (#1970): what is gone, beside what the author says of each version
+   * gone through. Whether a name was renamed is theirs to say: the tool only finds it missing.
+   */
+  private updatesOf(
+    { gone, lock }: InstallResult,
+    now: Lock,
+    versions: ReadonlyMap<string, readonly string[]>,
+  ): ExtensionPreview["updates"] {
+    return gone.map(({ key, names }) => {
+      const from = now.extensions[key]!.version;
+      const { version: to, source } = lock.extensions[key]!;
+      const stored = this.store.find(key)!;
+      const { slug, docs } = stored.extension;
+      const changelog = readExtensionFile(stored, docs?.changelog ?? CHANGELOG) ?? "";
+      const notes = notesBetween(changelog, from, to);
+      return {
+        key,
+        name: stored.extension.name,
+        from,
+        to,
+        repository: source.repository,
+        gone: names.map(({ kind, table, name }) => ({ kind, table: table ?? null, name })),
+        notes: notes.map(({ version, date, text }) => ({
+          version,
+          date,
+          text: text.length > MAX_NOTE ? `${text.slice(0, MAX_NOTE)}…` : text,
+          names: names.filter((each) => mentions(text, each, slug)).map(({ name }) => name),
+        })),
+        silent: silentVersions(versions.get(key) ?? [], notes, from, to),
+      };
+    });
   }
 
   /** The services the extensions of a set ask for, as `lock` would have them; `now` is the branch. */
@@ -846,7 +886,7 @@ export class ProjectExtensionsService {
     const reader = async (path: string) => (await shown.read(path))?.content;
     const lock = await this.lockOf(projectId, body.branch, reader);
     const apps = await this.appsOf(projectId, body.apps);
-    const { catalog, sources } = await this.catalog();
+    const { catalog, sources, versions } = await this.catalog();
     const resolution = resolveInstall({
       root: extension,
       lock,
@@ -859,6 +899,7 @@ export class ProjectExtensionsService {
     const previous = lock.extensions[slug];
     const none = {
       lock,
+      versions,
       resolution,
       settings,
       key,
@@ -1015,16 +1056,23 @@ export class ProjectExtensionsService {
   private async catalog(): Promise<{
     catalog: Catalog;
     sources: Map<string, (version: string) => PendingImport["from"]>;
+    /** The versions the registry lists, by key. */
+    versions: Map<string, string[]>;
   }> {
     const listed = await this.marketplace.entries();
     const byId = new Map<string, Candidate[]>();
     const sources = new Map<string, (version: string) => PendingImport["from"]>();
+    const versions = new Map<string, string[]>();
     const verifiedIds = new Set<string>();
     for (const entry of listed) {
       if (entry.badges.some((badge) => badge === "official" || badge === "verified")) {
         verifiedIds.add(entry.id);
       }
       sources.set(entry.key, (version) => importOf(entry, version));
+      versions.set(
+        entry.key,
+        entry.versions.map(({ version }) => version),
+      );
     }
     const add = (candidate: Candidate) => {
       const list = byId.get(candidate.extension.id) ?? [];
@@ -1084,7 +1132,7 @@ export class ProjectExtensionsService {
           .map(([id]) => id),
       isVerified: (id) => verifiedIds.has(id),
     };
-    return { catalog, sources };
+    return { catalog, sources, versions };
   }
 
   /** The changes that make a difference to `branch`: the content as the editor formats it. */

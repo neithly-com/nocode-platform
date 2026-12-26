@@ -94,6 +94,10 @@ function instance() {
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
   relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
+  writeFileSync(
+    join(dir, "pay/CHANGELOG.md"),
+    "## 2.0.0 - 2026-12-20\n\n- PAY_MODE is gone.\n\n## 1.0.0\n\n- First, with PAY_KEY.\n",
+  );
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
   relatedModule(join(dir, "rival"), "rival", {
@@ -377,6 +381,7 @@ function service(
     meanwhile,
     protectedBranch,
     cutFor,
+    registry = [],
     ...searched
   }: {
     downloads?: string[];
@@ -390,6 +395,8 @@ function service(
     protectedBranch?: string;
     timedOut?: boolean;
     truncated?: boolean;
+    /** The extensions the registry lists, with their versions. */
+    registry?: { id: string; versions: string[] }[];
     /** The only name whose search is cut short. */
     cutFor?: string;
   } = {},
@@ -489,7 +496,17 @@ function service(
       });
     },
   };
-  const marketplace = { entries: async () => [] };
+  const marketplace = {
+    entries: async () =>
+      registry.map(({ id, versions }) => ({
+        id,
+        key: id.replace("/", "--"),
+        kind: "module",
+        name: id,
+        badges: [],
+        versions: versions.map((version) => ({ version, targets: ["nestjs"], engines: {} })),
+      })),
+  };
   const applications = {
     read: async () => ({
       applications: [
@@ -840,6 +857,67 @@ describe("updating a module of a project", () => {
     // A search cut short cannot tell: the version of the project is not touched.
     const { extensions: cut } = service(project, { truncated: true });
     expect((await cut.preview("p", "alice--pay", body)).problems).toEqual(refusal);
+  });
+
+  it("says the names the new version no longer has, with the notes of the versions between (#1970)", async () => {
+    const project = {
+      ...PROJECT,
+      "packages/alice--pay/src/pay.ts": "export default 1;\n",
+      [LOCK_FILE]: JSON.stringify({
+        version: 1,
+        extensions: {
+          "alice--pay": {
+            id: "alice/pay",
+            version: "1.0.0",
+            settings: {},
+            plan: "default",
+            apps: ["api"],
+            source: { repository: "alice/extensions", folder: "pay", commit: "b".repeat(40) },
+            files: ["src/pay.ts"],
+            tables: [],
+            env: ["PAY_MODE", "PAY_KEY"].map((name) => ({ name, secret: false })),
+            routes: [],
+            providers: [],
+            nodes: [],
+            overrides: {},
+          },
+        },
+      }),
+    };
+    const registry = [{ id: "alice/pay", versions: ["2.1.0", "2.0.0", "1.5.0", "1.0.0"] }];
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const { updates } = await service(project, { registry }).extensions.preview(
+      "p",
+      "alice--pay",
+      body,
+    );
+    const variable = { kind: "variable", table: null };
+    expect(updates).toEqual([
+      {
+        key: "alice--pay",
+        name: "pay",
+        from: "1.0.0",
+        to: "2.0.0",
+        repository: "alice/extensions",
+        gone: [
+          { ...variable, name: "PAY_MODE" },
+          { ...variable, name: "PAY_KEY" },
+        ],
+        // That of the version installed is behind: what it says of PAY_KEY is no answer.
+        notes: [
+          {
+            version: "2.0.0",
+            date: "2026-12-20",
+            text: "- PAY_MODE is gone.",
+            names: ["PAY_MODE"],
+          },
+        ],
+        silent: ["1.5.0"],
+      },
+    ]);
+    // A first add loses nothing.
+    const { extensions } = service(PROJECT, { registry });
+    expect((await extensions.preview("p", "alice--pay", body)).updates).toEqual([]);
   });
 
   it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
