@@ -791,7 +791,11 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
     });
 
   /** An application with routes of its own, beside those of the extensions. */
-  async function withRoutes(extensions: InstalledExtension[], modules: DynamicModule[] = []) {
+  async function withRoutes(
+    extensions: InstalledExtension[],
+    modules: DynamicModule[] = [],
+    setUp?: (nest: INestApplication) => void,
+  ) {
     const controller = (prefix: string, routes: [typeof Get, string][]) => {
       class Own {}
       for (const [method, path] of routes) {
@@ -818,6 +822,7 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
       ],
     }).compile();
     const nest = moduleRef.createNestApplication({ logger: false });
+    setUp?.(nest);
     await nest.init();
     onTestFinished(() => nest.close());
     return nest.getHttpServer();
@@ -855,6 +860,41 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
     // Another route of the project, though its path starts the same.
     await request(server).get("/health/visits").set("x-stop", "one").expect(418);
   });
+
+  it.each(["api", "/api/", ":tenant/api"])(
+    "never see them under the global prefix %s either",
+    async (prefix) => {
+      const seen: string[] = [];
+      const server = await withRoutes([stopping("one", seen)], [], (nest) =>
+        nest.setGlobalPrefix(prefix),
+      );
+      const under = prefix.startsWith(":") ? "/acme/api" : "/api";
+      for (const path of ["/health", "/HEALTH/", "/admin/v1/runs", "/Admin/V1/runs"]) {
+        await request(server).get(`${under}${path}`).set("x-stop", "one").expect(200, "own");
+      }
+      expect(seen).toEqual([]);
+      await request(server).get(`${under}/orders`).set("x-stop", "one").expect(418);
+      // A route of the project that answers under the admin API runs unseen: it is not there.
+      await request(server).get(`${under}/admin/v1/orders`).expect(404);
+    },
+  );
+
+  it.each([
+    ["api", ["health"], "/health", "/api/health"],
+    [":tenant", ["docs/health"], "/acme/health", "/docs/health"],
+  ])(
+    "read the prefix %s only where the project puts it (%s left out)",
+    async (prefix, exclude, unseen, seenPath) => {
+      const seen: string[] = [];
+      const server = await withRoutes([stopping("one", seen)], [], (nest) =>
+        nest.setGlobalPrefix(prefix, { exclude }),
+      );
+      await request(server).get(seenPath).set("x-stop", "one").expect(418);
+      seen.length = 0;
+      await request(server).get(unseen).set("x-stop", "one").expect(200, "own");
+      expect(seen).toEqual([]);
+    },
+  );
 
   it("see the other routes that the paths of the tool fit, or keep them from answering", async () => {
     const seen: string[] = [];
