@@ -70,17 +70,17 @@ const pathsOf = (controller: object) =>
  * answer there (`/:tenant/v1/orders`, to `/admin/v1/orders`) would then run with no hook: it answers
  * a 404, as if it were not there.
  */
-const adminOnly: CanActivate = {
+const adminOnly = (routes: ExtensionRoutes): CanActivate => ({
   canActivate(context: ExecutionContext) {
     if (context.getType() !== "http") return true;
     const { method, path } = requestOf(context.switchToHttp().getRequest<Request>());
     const served = pathsOf(context.getClass()).some((each) =>
       isAdminPath(`/${(each ?? "").replace(/^\//, "")}`),
     );
-    if (isAdminPath(path) && !served) throw new NotFoundException(`Cannot ${method} ${path}`);
+    if (routes.isAdmin(path) && !served) throw new NotFoundException(`Cannot ${method} ${path}`);
     return true;
   },
-};
+});
 
 /** The services of the app, looked up when they are read: the object stands for them before they exist. */
 function lazyServices(routes: ExtensionRoutes): Record<string, unknown> {
@@ -117,7 +117,9 @@ export class ExtensionsModule {
         ...(hooked ? [RequestHooksModule] : []),
       ],
       providers: [
-        ...(hooked ? [{ provide: APP_GUARD, useValue: adminOnly }] : []),
+        ...(hooked
+          ? [{ provide: APP_GUARD, inject: [EXTENSION_USERS], useFactory: adminOnly }]
+          : []),
         {
           provide: EXTENSION_SERVICES,
           inject: [EXTENSION_USERS],

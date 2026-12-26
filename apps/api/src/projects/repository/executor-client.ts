@@ -741,12 +741,12 @@ export class ExecutorClient {
     projectId: string,
     input: ChangePackage & { drafts: { path: string; content: string }[] },
   ) {
-    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
-      "POST",
-      projectId,
-      "packages/preview",
-      { body: input },
-    );
+    return this.call<{
+      files: { path: string; content: string }[];
+      installed: boolean;
+      /** The files are those of the branch: the change left nothing to commit. */
+      restored: boolean;
+    }>("POST", projectId, "packages/preview", { body: input });
   }
 
   /** The lockfile and the script decisions again, over the drafts that are left of a change. */

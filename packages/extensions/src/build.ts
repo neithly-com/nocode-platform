@@ -206,7 +206,7 @@ function shortHook(text: string) {
 }
 
 /** The names the SDK has: a project holds its own copy, which an install links by itself. */
-const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@neithly/sdk", "@repo/extension-sdk"]);
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@repo/extension-sdk"]);
 
 /**
  * The npm packages the code of an extension needs in a project: the `dependencies` of its author's

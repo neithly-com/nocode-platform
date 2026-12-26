@@ -2,7 +2,7 @@
 // a slot another extension fills, and a value written back as a draft of the branch.
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 
 import type { Project, Repository } from "#src/api/generated/api.schemas";
@@ -427,11 +427,15 @@ const screens = {
             columns: [
               {
                 type: "column",
+                // Said under the title of every role the column makes (#1904).
+                badge: "Role",
                 each: {
                   document: "rights.json",
                   path: "roles",
                   key: "id",
                   title: "name",
+                  // Said under the title of the default role only (#1904).
+                  badges: [{ keyAt: "defaultRole", text: "By default" }],
                   bypass: { when: "system", text: "Passes every rule", with: "adminBypass" },
                 },
                 extend: { at: "hello#matrix.row@1" },
@@ -466,6 +470,50 @@ const screens = {
               { type: "slot", at: "hello#matrix.column@1", mode: "multiple" },
             ],
             legend: [{ text: "Dotted: no rule." }],
+          },
+        ],
+      },
+    },
+    {
+      // Rows read from a document, each with a muted line under its name (#1908).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "named",
+        title: "Named",
+        at: "ui.project-page@1",
+        rank: 80,
+        body: [
+          {
+            type: "table",
+            rows: {
+              document: "rights.json",
+              path: "named",
+              key: "id",
+              title: "id",
+              subtitle: [{ path: "description" }, { path: "table", text: "table {value}" }],
+            },
+            columns: [
+              {
+                type: "column",
+                key: "manager",
+                title: "Manager",
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "named.{row}.{column}",
+                    label: "Granted",
+                    control: "choice",
+                    icon: "check",
+                    options: [
+                      { value: "none", label: "No rule", state: "none" },
+                      { value: "allow", label: "Allowed", tone: "success" },
+                    ],
+                  },
+                ],
+              },
+            ],
           },
         ],
       },
@@ -738,6 +786,22 @@ describe("the screens of extensions", () => {
     await page.screenshot({ path: "./.shots/extension-screen.png" });
   });
 
+  it("keeps a screen shown and says the list is not rechecked once the signed list is past its date", async () => {
+    screens.stale = true;
+    onTestFinished(() => {
+      screens.stale = false;
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
+    await expect.element(screen.getByRole("heading", { name: "Réglages de Hello" })).toBeVisible();
+    await expect
+      .element(
+        screen.getByText(
+          "La liste des extensions officielles est périmée et n'a pas pu être revérifiée.",
+        ),
+      )
+      .toBeVisible();
+  });
+
   it("writes a value as a draft of the branch, in the data of its own extension", async () => {
     const screen = await renderApp("/projects/boutique/screens/hello/settings?branch=main");
     const toggle = screen.getByRole("switch", { name: "Refuser sans règle" });
@@ -848,7 +912,7 @@ describe("the screens of extensions", () => {
     // A screen reader hears which row and column a button sets (#1727).
     const refused = screen.getByRole("button", { name: "clients, Manager, Delete: Refused" });
     await expect.element(refused).toBeVisible();
-    // Refused, the button still shows its action, struck through (#1728).
+    // Refused, the button still shows its action, in a muted red, without a bar over it (#1728).
     expect(refused.element().querySelector(".lucide-trash-2")).not.toBeNull();
     // A saved value whose extension is gone is still shown, and said.
     await expect
@@ -925,6 +989,50 @@ describe("the screens of extensions", () => {
     const off = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
     await expect.element(off.getByText("Admin", { exact: true })).toBeVisible();
     expect(off.container.textContent).not.toContain("Passes every rule");
+  });
+
+  it("says a column and the default role, and the marks (#1904, #1906)", async () => {
+    document = JSON.stringify({
+      defaultRole: "user",
+      roles: [
+        { id: "user", name: "User" },
+        { id: "manager", name: "Manager" },
+      ],
+      rules: {},
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          truncated: false,
+          problems: [],
+          elements: [],
+        }),
+      ),
+    );
+    const matrix = await renderApp("/projects/boutique/screens/hello/matrix?branch=main");
+    await expect.element(matrix.getByText("Manager", { exact: true })).toBeVisible();
+    // The column's own badge is on every role, the default one says so on top.
+    expect(matrix.getByText("Role", { exact: true }).elements()).toHaveLength(2);
+    expect(matrix.getByText("By default", { exact: true }).elements()).toHaveLength(1);
+    // The marks of the scope are explained under the table, once each, by the label of their option.
+    await expect.element(matrix.getByText("Their group", { exact: true })).toBeVisible();
+    await expect.element(matrix.getByText("Their own rows", { exact: true })).toBeVisible();
+  });
+
+  it("says, under the name of a row, what it allows (#1908)", async () => {
+    document = JSON.stringify({
+      named: [{ id: "orders.cancel", description: "Cancel an order", table: "orders" }],
+    });
+    const named = await renderApp("/projects/boutique/screens/hello/named?branch=main");
+    // The title, then the muted line under it, in the name of the row.
+    await expect
+      .element(
+        named.getByRole("rowheader", { name: "orders.cancel Cancel an order · table orders" }),
+      )
+      .toBeVisible();
   });
 
   it("draws cards nested by their parent, moves one under another and keeps one apart", async () => {

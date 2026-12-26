@@ -14,6 +14,7 @@ import {
   personCreated,
   simulate,
   simulatorsOf,
+  unprefixed,
 } from "../hook/run-hooks";
 import { lendToNodes } from "../node/run-node";
 import { roleOf, roleRefOf, setRoleOf } from "../provider/roles";
@@ -145,7 +146,7 @@ export class ExtensionRoutes implements OnModuleInit {
         | "delete";
       adapter[method](address, async (request: Request, response: ServerResponse) => {
         try {
-          if (this.hooked && isAdminPath(requestOf(request).path)) {
+          if (this.hooked && this.isAdmin(requestOf(request).path)) {
             const message = "This path is kept for the admin API";
             return this.reply(response, {
               status: 404,
@@ -185,6 +186,22 @@ export class ExtensionRoutes implements OnModuleInit {
     return this.modules.get(ApplicationConfig, { strict: false });
   }
 
+  /** Whether a path is one of the admin API, which the project may serve under its prefix. */
+  isAdmin(path: string) {
+    return isAdminPath(unprefixed(path, this.config().getGlobalPrefix()));
+  }
+
+  /**
+   * The path of a request as the project names it: without its global prefix, unless the project
+   * leaves that address, or its health, out of the prefix.
+   */
+  private projectPath({ method, path }: ExtensionRequest) {
+    const config = this.config();
+    const bare = unprefixed(path, config.getGlobalPrefix());
+    const isLeftOut = (each: string) => prefixed(config, method, each) === each;
+    return isLeftOut(path) || (/^\/health$/i.test(bare) && isLeftOut("/health")) ? path : bare;
+  }
+
   /** Where a route answers: under the global prefix of the project, as a controller of it does. */
   private addressOf(mounted: MountedRoute) {
     return prefixed(this.config(), mounted.route.method, mounted.path);
@@ -205,7 +222,14 @@ export class ExtensionRoutes implements OnModuleInit {
       let result: RouteResult | undefined;
       try {
         services ??= this.services();
-        result = await answerBefore(requestOf(request), this.extensions, services);
+        const asked = requestOf(request);
+        result = await answerBefore(
+          asked,
+          this.extensions,
+          services,
+          process.env,
+          this.projectPath(asked),
+        );
       } catch (error) {
         // That request fails, and the log names the extension: the route is not left unguarded.
         const extension = error instanceof HookError ? error.extension : undefined;
