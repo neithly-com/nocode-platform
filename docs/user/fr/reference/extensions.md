@@ -46,7 +46,7 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 
 La même extension, avec des fonctions qui disent d'abord leur nom et donnent les types à l'éditeur. Elles font ce que font les fonctions ci-dessus, qui marchent toujours.
 
-> `neithly-studio extension build` ne les lit pas encore : en attendant, publiez avec les fonctions ci-dessus.
+> Une extension qui s'en sert demande `"engines": { "neithly-studio": ">=2026.12.26" }` dans `extension.json` : un Neithly Studio plus ancien ne les a pas.
 
 | Fonction                                          | Importée de                 | Pareil que                                                                              |
 | ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
@@ -81,6 +81,11 @@ export default route.get(
 - Ce que rend la route est vérifié et réduit à `output`. `status` change son statut, 200 sinon.
 - `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
 - `errors` liste les statuts qu'elle lève, pour le document OpenAPI.
+- `table("users", …)` s'appelle `basic_auth_users` dans le projet : le nom de l'extension est ajouté devant à l'installation. `permissions.tables` donne le nom entier.
+- Un nœud sans `category` est rangé sous le nom de l'extension.
+- `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
+- Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
+- `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
 
 ## Fournisseurs, services et la personne qui appelle
 

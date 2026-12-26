@@ -8,7 +8,7 @@ Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une 
 
 ![L'organigramme d'un workflow avec une condition et une attente](../images/fr/visual-editor-flowchart.webp)
 
-Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisissez une étape ou une route par son nom au-dessus du schéma. Une partie ouvre sa ligne dans la [vue Code](code-view.md).
+Les fonctions ont les mêmes vues, en lecture seule : choisissez une étape par son nom dans la colonne de gauche. Une partie ouvre sa ligne dans la [vue Code](code-view.md). Les contrôleurs s'y modifient aussi : voir [Routes](routes.md).
 
 ## Modifier un nœud
 

@@ -92,7 +92,7 @@ export function PackagePage({
   const chosen = target ?? where[0]?.target ?? targets.find((entry) => entry !== ".") ?? ".";
   const here = where.find((entry) => entry.target === chosen);
   // An alias (`"@typescript/native": "npm:typescript@^7"`) is imported, and changed, by the name of
-  // the manifest, not the one of the registry. Changing one is not offered yet (see the issue).
+  // the manifest, not the one of the registry.
   const aliased = here?.registryName !== undefined;
   const usedName = here?.name ?? choice.name;
   const [dev, setDev] = useState(false);
@@ -110,9 +110,11 @@ export function PackagePage({
   });
   const importers = usage.data ? importersOf(usage.data.files, usedName, chosen) : [];
   const running = change.isPending;
+  // An alias stands on the version the lockfile resolved: its range is `catalog:` or `npm:...`.
+  const standsOn = here === undefined ? undefined : aliased ? here.version : versionOf(here.range);
+  const sameVersion = standsOn !== undefined && standsOn === data?.version;
   const slow = useLasted(running);
   const action = change.variables?.data.action;
-  const sameVersion = here !== undefined && versionOf(here.range) === data?.version;
   const discard = useDiscardDraft();
   // The drafts the change wrote: the list of the editor and the packages panel read them again.
   const refreshed = () => {
@@ -127,6 +129,8 @@ export function PackagePage({
           branch,
           action,
           name,
+          // The alias the manifest gives it: the change is made under that name (#1788).
+          ...(name === choice.name && here?.registryName !== undefined ? { alias: here.name } : {}),
           target: chosen,
           ...(version ? { version } : {}),
           ...(action === "add" ? { dev } : {}),
@@ -274,12 +278,12 @@ export function PackagePage({
                               projectId={projectId}
                               name={choice.name}
                               version={entry.version}
-                              installed={here === undefined ? undefined : versionOf(here.range)}
+                              installed={standsOn}
                               repository={data.repository}
                             />
                           ),
                         }))}
-                        installed={here === undefined ? undefined : versionOf(here.range)}
+                        installed={standsOn}
                         canSwitch={!blocked}
                         busy={running}
                         onSwitch={(version) => ask(here ? "update" : "add", version)}
@@ -421,7 +425,7 @@ export function PackagePage({
                     {t("page.install.allowScripts")}
                   </label>
                 )}
-                {aliased ? null : here ? (
+                {here ? (
                   <>
                     <Button
                       // An admin who ticks « allow scripts » may apply it to the version in place: the

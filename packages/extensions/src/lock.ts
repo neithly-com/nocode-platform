@@ -124,6 +124,21 @@ const lockedExtension = z.object({
     .optional(),
   /** The checks of its own rules that run with those of the project; absent when none (ADR 0092). */
   checks: z.array(z.object({ file: z.string() })).optional(),
+  /**
+   * Its settings kept in a variable, by name, which the short writing reads as any other (ADR 0096):
+   * how the SDK reads each. Absent for an extension of the older writing, which reads `env` itself.
+   */
+  variables: z
+    .record(
+      z.string(),
+      z.object({
+        env: z.string(),
+        type: z.enum(["string", "number", "secret"]),
+        default: z.union([z.string(), z.number()]).optional(),
+        length: z.int().optional(),
+      }),
+    )
+    .optional(),
   /** What the person changed on its routes, by `METHOD /path`: kept through its updates. */
   overrides: z.record(z.string(), routeOverride),
 });
@@ -131,10 +146,10 @@ export type LockedExtension = z.infer<typeof lockedExtension>;
 
 export const lockSchema = z.object({
   /**
-   * 2 as soon as an extension has a hook, 3 with relations, 4 with a check: a tool from before them
-   * refuses the file, where it would drop what it does not know as it writes it back.
+   * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables: a tool from
+   * before them refuses the file, where it would drop what it does not know as it writes it back.
    */
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
   extensions: z.record(z.string(), lockedExtension),
   /**
    * The tables of modules removed without their data (ADR 0051), by slug: their declarations live
@@ -175,13 +190,15 @@ export const hasRelations = (locked: LockedExtension) =>
  */
 export function lockText(lock: Lock) {
   const extensions = Object.values(lock.extensions);
-  const version = extensions.some((locked) => (locked.checks ?? []).length > 0)
-    ? 4
-    : extensions.some(hasRelations)
-      ? 3
-      : extensions.some((locked) => (locked.hooks ?? []).length > 0)
-        ? 2
-        : 1;
+  const version = extensions.some((locked) => locked.variables !== undefined)
+    ? 5
+    : extensions.some((locked) => (locked.checks ?? []).length > 0)
+      ? 4
+      : extensions.some(hasRelations)
+        ? 3
+        : extensions.some((locked) => (locked.hooks ?? []).length > 0)
+          ? 2
+          : 1;
   return `${JSON.stringify({ ...lock, version }, null, 2)}\n`;
 }
 

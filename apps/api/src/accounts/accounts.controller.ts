@@ -1,27 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { Body, Controller, Inject, Req, Res } from "@nestjs/common";
 import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Inject,
-  Post,
-  Req,
-  Res,
-  SerializeOptions,
-} from "@nestjs/common";
-import {
-  ApiConflictResponse,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-  ApiTooManyRequestsResponse,
-  ApiUnauthorizedResponse,
-} from "@nestjs/swagger";
-import { accountSchema, firstAccountSchema, signInSchema, sessionStateSchema } from "@repo/schemas";
-import type { z } from "zod";
+  accountSchema,
+  type FirstAccount,
+  firstAccountSchema,
+  type SignIn,
+  signInSchema,
+  sessionStateSchema,
+} from "@repo/schemas";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { ApiKeysService } from "#src/accounts/api-keys.service";
@@ -34,6 +21,7 @@ import {
 } from "#src/accounts/session-cookie";
 import { clientOf } from "#src/accounts/sign-in-limit";
 import { keyOf, Open } from "#src/accounts/signed-in.guard";
+import { Route } from "#src/routes/route";
 
 /** The session of the browser (ADR 0039): open to all, as one comes here to sign in. */
 @Controller("session")
@@ -48,9 +36,7 @@ export class AccountsController {
    * Whether the tool has accounts, and the one the browser is signed in with, or the one an API
    * key (`Authorization: Bearer`) stands for (ADR 0051).
    */
-  @Get()
-  @SerializeOptions({ schema: sessionStateSchema })
-  @ApiOkResponse({ standardSchema: sessionStateSchema.meta({ id: "SessionState" }) })
+  @Route.get(undefined, { returns: { schema: sessionStateSchema, id: "SessionState" } })
   async readSession(@Req() request: IncomingMessage) {
     const key = keyOf(request);
     const account =
@@ -64,12 +50,12 @@ export class AccountsController {
   }
 
   /** The first account of the tool, an admin, signed in at once. */
-  @Post("first-account")
-  @SerializeOptions({ schema: accountSchema })
-  @ApiCreatedResponse({ standardSchema: accountSchema.meta({ id: "Account" }) })
-  @ApiConflictResponse({ description: "The tool has an account already" })
+  @Route.post("first-account", {
+    returns: { schema: accountSchema, id: "Account" },
+    errors: { 409: "The tool has an account already" },
+  })
   async createFirstAccount(
-    @Body({ schema: firstAccountSchema }) body: z.output<typeof firstAccountSchema>,
+    @Body({ schema: firstAccountSchema }) body: FirstAccount,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
@@ -78,13 +64,12 @@ export class AccountsController {
     return account;
   }
 
-  @Post()
-  @SerializeOptions({ schema: accountSchema })
-  @ApiCreatedResponse({ standardSchema: accountSchema })
-  @ApiUnauthorizedResponse({ description: "Wrong email or password" })
-  @ApiTooManyRequestsResponse({ description: "Too many failed sign-ins of this address" })
+  @Route.post(undefined, {
+    returns: { schema: accountSchema },
+    errors: { 401: "Wrong email or password", 429: "Too many failed sign-ins of this address" },
+  })
   async signIn(
-    @Body({ schema: signInSchema }) body: z.output<typeof signInSchema>,
+    @Body({ schema: signInSchema }) body: SignIn,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
@@ -101,9 +86,7 @@ export class AccountsController {
     return account;
   }
 
-  @Delete()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "Signed out, if it was signed in" })
+  @Route.delete(undefined, { returns: { none: "Signed out, if it was signed in" } })
   async signOut(
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,

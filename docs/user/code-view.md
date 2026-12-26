@@ -22,7 +22,7 @@ Click a line number to copy its link; shift-click another number to take the lin
 
 ## Routes of a controller
 
-A controller draws one route at a time: pick it in the column on the left.
+A controller draws one route at a time: pick it in the column on the left. See [Routes](routes.md).
 
 ## Make a folder a module
 

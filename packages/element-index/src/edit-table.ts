@@ -20,7 +20,7 @@ import { ensureImport, syncImports } from "./edit-imports";
 import { rebased } from "./edit-schema";
 import { indentOf, quoted, refuse, type Writer } from "./edit-writer";
 import { relativeTo, SCRIPT } from "./move-imports";
-import { constants, PRIVATE_COLUMN, readFile, unwrapPrivate } from "./read-file";
+import { constants, PRIVATE_COLUMN, readFile, SECRET_COLUMN, unwrapPrivate } from "./read-file";
 import { rowCheckSql } from "./row-check";
 import { say } from "./say";
 import { argumentsOf, children, nextCode } from "./syntax";
@@ -481,10 +481,11 @@ function setPrivate(writer: Writer, place: number, name: string, wanted: boolean
     return;
   }
   // The call and its parenthesis go; its import too, when nothing else reads it.
+  const secret = writer.source.path(calleeOf(value))?.join(".") === SECRET_COLUMN;
   const opening = { from: value.from, to: wrapped.node.from };
   writer.change(opening.from, opening.to, "");
   writer.change(wrapped.node.to, value.to, "");
-  syncImports(writer, [opening], [], module);
+  syncImports(writer, [opening], [], secret ? "@repo/extension-sdk/table" : module);
 }
 
 function setDefault(writer: Writer, edit: Extract<TableEdit, { kind: "column-default" }>) {
