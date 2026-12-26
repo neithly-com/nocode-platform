@@ -200,13 +200,16 @@ function shownAddress(address: string) {
   }
 }
 
+/** An address in a sentence, when it has a query, a fragment or credentials: another stays as said. */
+const ADDRESS_WITHIN = /https?:\/\/[^\s"'<>]*[?#@][^\s"'<>]*/gi;
+
 /**
  * A value as the journal may show it: the secrets of its plain objects masked, at any depth, and
- * an address without its query.
+ * an address without its query, alone or in the text of a message.
  */
 export function masked(value: unknown, seen = new WeakSet<object>()): unknown {
   if (typeof value === "string") {
-    return ADDRESS.test(value) ? shownAddress(value) : value;
+    return ADDRESS.test(value) ? shownAddress(value) : value.replace(ADDRESS_WITHIN, shownAddress);
   }
   if (value === null || typeof value !== "object") {
     return value;
