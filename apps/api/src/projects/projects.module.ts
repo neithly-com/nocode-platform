@@ -11,6 +11,10 @@ import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
+import {
+  ExtensionRegistryFeed,
+  REGISTRY_FETCH,
+} from "#src/projects/branches/extension-registry.feed";
 import { ExtensionRestoreService } from "#src/projects/branches/extension-restore.service";
 import { ExtensionScreensController } from "#src/projects/branches/extension-screens.controller";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
@@ -67,7 +71,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
   // executor to remove the tools of those gone.
-  exports: [ApplicationsService, DraftsService, ExecutorClient, RepositoryService],
+  exports: [ApplicationsService, BranchCommits, DraftsService, ExecutorClient, RepositoryService],
   providers: [
     ProjectsService,
     ApplicationsService,
@@ -90,6 +94,8 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ToolCodeService,
     DraftsService,
     ExtensionScreensService,
+    ExtensionRegistryFeed,
+    { provide: REGISTRY_FETCH, useValue: (url: string, init?: RequestInit) => fetch(url, init) },
     ExtensionDocumentsService,
     ExtensionRestoreService,
     ExtensionSimulationService,

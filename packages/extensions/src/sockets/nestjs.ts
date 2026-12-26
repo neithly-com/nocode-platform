@@ -87,6 +87,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         ...(nodes.length > 0 ? [`    nodes: { ${nodes.join(", ")} },`] : []),
         ...(hooks.length > 0 ? [`    hooks: [${hooks.join(", ")}],`] : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
+        ...(locked.baseAddress ? [`    baseAddress: ${JSON.stringify(locked.baseAddress)},`] : []),
         ...(uses.length > 0 ? [`    uses: ${JSON.stringify(uses)},`] : []),
         "  },",
       ].join("\n"),

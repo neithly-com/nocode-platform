@@ -98,6 +98,7 @@
       "allowScripts": "Autoriser son script d'installation",
       "doneNotInstalled": "Ajouté à vos changements : vous les commitez quand vous voulez. Il n'a pas encore pu être installé pour l'éditeur.",
       "nothing": "Rien à changer : le paquet est déjà comme demandé.",
+      "restored": "De retour comme à la dernière validation : il ne reste rien à valider.",
       "cancel": "Annuler ce changement",
       "tag": "installation en cours",
       "adding": "Ajout dans {{where}}…",

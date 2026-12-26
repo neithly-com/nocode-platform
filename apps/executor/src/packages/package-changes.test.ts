@@ -8,6 +8,8 @@ import {
   lockedPackages,
   packagesChange,
   pnpmArguments,
+  sameManifest,
+  sameWorkspace,
   scriptDecisions,
   staleDecisions,
 } from "#src/packages/package-changes";
@@ -203,5 +205,41 @@ describe("the decisions a removal leaves behind", () => {
 
   it("does not take the everything-allowed switch for a package", () => {
     expect([...staleDecisions("dangerouslyAllowAllBuilds: true\n", lockfile)]).toEqual([]);
+  });
+});
+
+describe("sameManifest and sameWorkspace (docs/test-plan: npm packages)", () => {
+  const manifest = (fields: object) => JSON.stringify({ name: "x", ...fields });
+
+  it("reads an empty dependency field as a missing one, whatever the order", () => {
+    expect(sameManifest(manifest({}), manifest({ dependencies: {} }))).toBe(true);
+    expect(
+      sameManifest(
+        manifest({ dependencies: { b: "1", a: "2" } }),
+        manifest({ dependencies: { a: "2", b: "1" } }),
+      ),
+    ).toBe(true);
+  });
+
+  it("tells a package, a range, a kind of dependency or any other field apart (#2036)", () => {
+    const one = manifest({ dependencies: { a: "1" } });
+    expect(sameManifest(one, manifest({}))).toBe(false);
+    expect(sameManifest(one, manifest({ dependencies: { a: "2" } }))).toBe(false);
+    expect(sameManifest(one, manifest({ devDependencies: { a: "1" } }))).toBe(false);
+    // A script edited by hand is not a change that came back.
+    expect(sameManifest(manifest({}), manifest({ scripts: { test: "x" } }))).toBe(false);
+  });
+
+  it("is never the same for something that is not a JSON object", () => {
+    expect(sameManifest("{", manifest({}))).toBe(false);
+    expect(sameManifest("[]", "[]")).toBe(false);
+  });
+
+  it("compares workspace files apart from the decisions on install scripts", () => {
+    const base = "packages:\n  - apps/*\n";
+    expect(sameWorkspace(base, base + "permissions:\n  esbuild:\n    build: false\n")).toBe(true);
+    expect(sameWorkspace(null, "")).toBe(true);
+    expect(sameWorkspace(base, base + "minimumReleaseAge: 1440\n")).toBe(false);
+    expect(sameWorkspace(base, "packages: [")).toBe(false);
   });
 });

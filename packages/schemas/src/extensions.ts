@@ -316,6 +316,14 @@ export const addExtensionSchema = z.object({
   /** The booleans and choices that pick its plan; a setting left out takes its default. */
   settings: z.record(z.string(), z.union([z.boolean(), z.string()])).default({}),
   /**
+   * The address all its routes are mounted under, after the prefix of the project (`/billing`). Left
+   * out, an update keeps the one it has; an empty string takes it away.
+   */
+  baseAddress: z
+    // Same rule as `BASE_ADDRESS` of `@repo/extensions` (lock.ts): this package cannot import it.
+    .union([z.literal(""), z.string().regex(/^\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/)])
+    .optional(),
+  /**
    * What is renamed of its tables, by the name the module gives them: the name in the database, and
    * the name of columns by their key in the code. Taken on a first add; an update keeps what the project has.
    */
@@ -360,6 +368,8 @@ export const extensionPreviewSchema = z.object({
   settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
   /** The version on the branch, for an update; null when the module is not there yet. */
   installed: z.string().nullable(),
+  /** The address all its routes are mounted under, null when it has none. */
+  baseAddress: z.string().nullable(),
   /**
    * The files both the person and the new version changed on the same lines: written with
    * conflict markers, to solve in the editor before the branch is merged.
