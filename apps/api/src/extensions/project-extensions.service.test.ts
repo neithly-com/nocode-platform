@@ -184,7 +184,7 @@ function hashModule(folder: string) {
 }
 
 const eventFile = (name: string) =>
-  `import { event } from "@neithly/sdk";\nimport { z } from "zod";\n\nexport default event("${name}", { at: z.string() });\n`;
+  `import { event } from "@neithly-com/sdk";\nimport { z } from "zod";\n\nexport default event("${name}", { at: z.string() });\n`;
 
 /** A module that sends an event, `rung` (ADR 0097). */
 function bellModule(folder: string) {

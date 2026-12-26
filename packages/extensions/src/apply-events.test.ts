@@ -15,7 +15,7 @@ import { extensionSchema } from "./extension";
 // may do to them.
 
 const KEY = "acme--stripe";
-const PAID = `import { event } from "@neithly/sdk";
+const PAID = `import { event } from "@neithly-com/sdk";
 import { z } from "zod";
 
 export default event("Payment received", { orderId: z.string(), amount: z.number() });

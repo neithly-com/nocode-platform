@@ -58,7 +58,7 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 ![The window that adds a module to a project](images/en/extensions-add-module.webp)
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. The window goes by steps, each there only when it has something to ask. **Where to add it**: pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Settings**, when the module has some. **Tables**, when the module brings some: rename its tables and columns here; only the names in the database change, and an update keeps yours. **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
+2. The window goes by steps, each there only when it has something to ask. **Where to add it**: a warning comes first for an extension that is not official (its code runs in your application, with your data and secrets: add it only if you trust its author, and read its code through the link). Then pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Settings**, when the module has some. **Tables**, when the module brings some: rename its tables and columns here; only the names in the database change, and an update keeps yours. **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
 3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change. If a file it writes was saved in the meantime, from another tab for instance, nothing is written: start again.
 
 Before writing, the last step shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
@@ -120,7 +120,7 @@ An extension can say what it needs, what it does not go with, and what it adapts
 ## Write your own
 
 ```bash
-pnpm neithly-studio extension init <folder> --id <owner>/<name>
+pnpm neithly-studio extension init <folder> --id <owner>/<name> [--model screens|nodes|sign-in]
 pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```

@@ -6,8 +6,8 @@
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
 
-const FROM_SDK = String.raw`from\s*["'](?:@neithly/sdk|@repo/extension-sdk)`;
-const PUBLIC_NAME = /from\s*["']@neithly\/sdk["'/]/;
+const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`;
+const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
 const FROM_ROOT = new RegExp(`\\bimport\\s*\\{([^{}]*)\\}\\s*${FROM_SDK}["']`, "g");
 const SHORT_NAME = /\b(?:route|node|event|field|reply|error|signIn|roles|hook|check)\b/;
@@ -34,7 +34,7 @@ export function withTablePrefix(text: string, slug: string) {
   });
 }
 
-const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly\/sdk(?=["'/])/g;
+const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
  * A file of the extension `slug` as a project holds it: its tables under their whole name, and the

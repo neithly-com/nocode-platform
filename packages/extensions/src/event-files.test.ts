@@ -4,7 +4,7 @@ import { brokenEvent, eventFileProblem, eventLabel, eventName, MAX_EVENT_KB } fr
 import { expectLinear } from "./testing";
 
 const file = (content: string, { label = '"Payment received"', head = "" } = {}) =>
-  `import { event } from "@neithly/sdk";
+  `import { event } from "@neithly-com/sdk";
 import { z } from "zod";
 ${head}
 export default event(${label}, ${content});
@@ -40,7 +40,7 @@ describe("an event read from its file", () => {
       ),
     ).toBeDefined();
     expect(
-      eventFileProblem("src/a.event.ts", BEFORE.replace("@neithly/sdk", "@repo/extension-sdk")),
+      eventFileProblem("src/a.event.ts", BEFORE.replace("@neithly-com/sdk", "@repo/extension-sdk")),
     ).toBeUndefined();
   });
 });
@@ -80,7 +80,7 @@ describe("a release that changes an event", () => {
     ],
     [
       "the SDK under the name of the project",
-      BEFORE.replace("@neithly/sdk", "@repo/extension-sdk").replace(
+      BEFORE.replace("@neithly-com/sdk", "@repo/extension-sdk").replace(
         "event }",
         "event, type Nothing }",
       ),
@@ -88,7 +88,7 @@ describe("a release that changes an event", () => {
   ])("breaks nothing with %s", (_, after) => {
     // The SDK has another name in a project: both texts are compared as installed.
     const before = after.includes("@repo/")
-      ? BEFORE.replace("@neithly/sdk", "@repo/extension-sdk")
+      ? BEFORE.replace("@neithly-com/sdk", "@repo/extension-sdk")
       : BEFORE;
     expect(brokenEvent(before, after)).toBeUndefined();
   });

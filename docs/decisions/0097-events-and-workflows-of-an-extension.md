@@ -19,7 +19,7 @@ The writing was approved on 25 December 2026 and does not change here:
 
 ```ts
 // src/payment-received.event.ts
-import { event } from "@neithly/sdk";
+import { event } from "@neithly-com/sdk";
 import { z } from "zod";
 
 export default event("Payment received", { orderId: z.string(), amount: z.number() });
@@ -27,7 +27,7 @@ export default event("Payment received", { orderId: z.string(), amount: z.number
 
 ```ts
 // src/thank-customer.workflow.ts
-import { workflow } from "@neithly/sdk";
+import { workflow } from "@neithly-com/sdk";
 
 import paymentReceived from "./payment-received.event";
 import { sendReceipt } from "./send-receipt";
