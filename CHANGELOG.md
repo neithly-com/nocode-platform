@@ -2,6 +2,12 @@
 
 Each release of `main`, newest first. Its GitHub Release holds the same notes.
 
+## v2026.12.26 (2026-12-26)
+
+#### 🐛 Fixes
+
+- wait for the API quota, read less of it, sign with the App token
+
 ## v2026.12.24 (2026-12-24)
 
 Neithly Studio is a self-hosted visual builder: you draw the workflows and keep a real code repository.
