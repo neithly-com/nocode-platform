@@ -2,6 +2,7 @@ import { eventName, KEPT_IN_PACKAGE } from "../event-files";
 import { type Lock, moduleOf } from "../lock";
 import { messageText } from "../messages";
 import { eventConstant, nodeFunction, nodeName, nodesObject } from "../node-names";
+import { workflowName } from "../workflow-files";
 import type { Socket } from "./index";
 
 /**
@@ -38,12 +39,16 @@ function usedBy(lock: Lock, locked: Lock["extensions"][string], folder: string) 
 const ENGINE_MODULE = "#src/workflows/workflows.module";
 export const engineFile = (folder: string) => `apps/${folder}/src/workflows/workflows.module.ts`;
 
+/** Where the engine of the project says what may start a workflow. */
+export const ENGINE_REGISTRY = "packages/workflow/src/registry.ts";
+
 /** The list of the extensions of an application, which it hands to `ExtensionsModule`. */
 export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
   const imports: string[] = [];
   const entries: string[] = [];
   const calls: string[] = [];
   const constants: string[] = [];
+  let runs = false;
   for (const [slug, locked] of Object.entries(lock.extensions).sort(([a], [b]) =>
     a < b ? -1 : 1,
   )) {
@@ -88,6 +93,12 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       );
       return constant;
     });
+    const workflows = (locked.workflows ?? []).map(({ file }) => {
+      const name = local();
+      imports.push(`import ${name} from "${moduleOf(slug, file)}";`);
+      return `${JSON.stringify(workflowName(file))}: ${name}`;
+    });
+    runs ||= workflows.length > 0;
     if (functions.length > 0) {
       calls.push(
         "",
@@ -113,6 +124,11 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         ...(declared.length > 0
           ? [`    modules: [eventsModule([${declared.join(", ")}], ENGINE_PARTS)],`]
           : []),
+        ...(workflows.length > 0
+          ? [
+              `    workflows: (own) => workflowsModule(own, { ${workflows.join(", ")} }, WORKFLOW_PARTS),`,
+            ]
+          : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
         ...(locked.baseAddress ? [`    baseAddress: ${JSON.stringify(locked.baseAddress)},`] : []),
         ...(uses.length > 0 ? [`    uses: ${JSON.stringify(uses)},`] : []),
@@ -120,24 +136,30 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       ].join("\n"),
     );
   }
+  const bound = constants.length > 0;
+  const fromSdk = [
+    ...(bound ? ["engineEvent", "eventsModule"] : []),
+    ...(runs ? ["workflowsModule"] : []),
+  ];
+  const fromEngine = [...(bound ? ["emit"] : []), ...(runs ? ["sleep", "step", "stepInfo"] : [])];
   return [
     "// Written by the tool from neithly-studio.extensions.json (ADR 0051), again on each install, update",
     "// or removal of an extension: change the extensions from the console, not here.",
     `import { type InstalledExtension, ${calls.length > 0 ? "nodeCalls, " : ""}nodeRunner } from "@repo/extension-sdk/nestjs";`,
-    ...(constants.length > 0
+    ...(bound || runs
       ? [
-          `import { engineEvent, eventsModule } from "@repo/extension-sdk/workflow";`,
-          `import { emit } from "@repo/workflow";`,
+          `import { ${fromSdk.join(", ")} } from "@repo/extension-sdk/workflow";`,
+          `import { ${fromEngine.join(", ")} } from "@repo/workflow";`,
         ]
       : []),
     ...(hasDatabase ? [`import { DB } from "#src/database";`] : []),
-    ...(constants.length > 0
-      ? [`import { ENGINE, WorkflowsModule } from "${ENGINE_MODULE}";`]
-      : []),
+    ...(runs ? [`import { Workflow } from "#src/workflows/workflow.decorator";`] : []),
+    ...(bound ? [`import { ENGINE, WorkflowsModule } from "${ENGINE_MODULE}";`] : []),
     ...imports,
     "",
     // Before the list, whose modules declare them to the engine.
-    ...(constants.length > 0
+    ...(runs ? ["const WORKFLOW_PARTS = { Workflow, sleep, step, stepInfo };", ""] : []),
+    ...(bound
       ? ["const ENGINE_PARTS = { ENGINE, WorkflowsModule, emit };", "", ...constants, ""]
       : []),
     "export const EXTENSIONS: InstalledExtension[] = [",
@@ -183,14 +205,23 @@ export const nestjsSocket: Socket = (lock, folder, read) => {
     content: appRegistry(lock, folder, hasDatabase),
   };
   // What a kind alone cannot tell: an API may have been made without the engine, or before it.
-  const sender = Object.values(lock.extensions).find(
-    (locked) => locked.apps.includes(folder) && (locked.events ?? []).length > 0,
-  );
-  if (sender && !read(engineFile(folder))?.includes("static forFeature(")) {
+  const here = Object.values(lock.extensions).filter((locked) => locked.apps.includes(folder));
+  const sender = here.find((locked) => (locked.events ?? []).length > 0);
+  const runner = here.find((locked) => (locked.workflows ?? []).length > 0);
+  if ((sender ?? runner) && !read(engineFile(folder))?.includes("static forFeature(")) {
     return {
       files: [list],
-      problem: messageText({ code: "noEngine", folder, id: sender.id }),
+      problem: sender
+        ? messageText({ code: "noEngine", folder, id: sender.id })
+        : messageText({ code: "noEngineRuns", folder, id: runner!.id }),
     };
+  }
+  const scheduled = here.find((locked) =>
+    (locked.workflows ?? []).some(({ scheduled }) => scheduled),
+  );
+  // An engine from before ADR 0077: its type refuses `schedule`, and nothing would start it.
+  if (scheduled && !/\bschedule\?:\s*string/.test(read(ENGINE_REGISTRY) ?? "")) {
+    return { files: [list], problem: messageText({ code: "noSchedules", id: scheduled.id }) };
   }
   const path = `apps/${folder}/src/app.module.ts`;
   const module = read(path);

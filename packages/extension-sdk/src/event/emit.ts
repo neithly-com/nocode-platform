@@ -29,16 +29,24 @@ export function lendSender(sender: Sender | undefined) {
 /** The name the engine knows an event of an extension under: `acme--stripe.payment-received`. */
 export const eventKey = (extension: string, name: string) => `${extension}.${name}`;
 
+type WithEvents = { events?: Readonly<Record<string, ExtensionEvent>> };
+
+/**
+ * The name of an event of the extension, found by the object its author exported: neither the file
+ * nor a test repeats it. None for the event of another.
+ */
+export const nameOfEvent = (extension: WithEvents, event: ExtensionEvent) =>
+  Object.entries(extension.events ?? {}).find(([, own]) => own === event)?.[0];
+
 /** The `emit` of an extension, which sends its own events only (ADR 0097). */
 export function emitterOf(
-  extension: { slug: string; events?: Readonly<Record<string, ExtensionEvent>> },
+  extension: WithEvents & { slug: string },
   services: Record<string, unknown>,
 ): Emit {
   return async (event, content) => {
     const receive = (services as { [RECEIVER]?: Receiver })[RECEIVER];
     if (receive) return receive(event, content);
-    // Found by the object its author exported: neither the file nor a test repeats its name.
-    const name = Object.entries(extension.events ?? {}).find(([, own]) => own === event)?.[0];
+    const name = nameOfEvent(extension, event);
     if (name === undefined) {
       throw new Error(
         `${extension.slug} sends an event it does not have (${event.name.en}): export it by default from a *.event.ts of the extension`,

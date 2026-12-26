@@ -4,7 +4,8 @@
 // runs it as its user would: install, bootstrap, then the full check with the tests of fixtures/.
 // Before it, the small projects (ADR 0025): the core alone, then the core and the database, then
 // an API alone, to which it adds an extension, then removes it (ADR 0076). The boutique gets an
-// extension that sends an event, and a workflow that event starts (ADR 0097).
+// extension that sends an event, a workflow that event starts, and workflows of the extension itself,
+// whose applications are then killed and started again (ADR 0097).
 // Two APIs: the boutique, and shipping, which serves orders/shipping and shares with it events
 // and a block through packages.
 // Nothing of it touches the platform: the project has its own containers, on ports of its own.
@@ -26,9 +27,11 @@ import type { Documents } from "@repo/definition";
 import { type Change, planInstall, planRemove } from "@repo/extensions/apply";
 import { buildPlans } from "@repo/extensions/build";
 import { extensionSchema } from "@repo/extensions/extension";
+import { withWorkflowsPoint } from "@repo/extensions/fixtures";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
+import { checkRestarts } from "./check-restarts";
 import { projectName } from "./monorepo";
 import { ALL_PIECES, type Piece } from "./pieces";
 import { generateInto } from "./project";
@@ -418,11 +421,18 @@ const WITNESS = {
   id: "nocode/witness",
   paths: ["src/stop.hook.ts", "src/witness.hook.ts", "src/witness.module.ts"],
 };
-/** It sends an event (ADR 0097): only an application with the engine takes it. */
+/** It has events and workflows (ADR 0097): only an application with the engine takes it. */
 const TICKETS = {
   folder: "witness-events",
   id: "nocode/tickets",
-  paths: ["src/ticket-sold.event.ts", "src/sell.route.ts"],
+  paths: [
+    "src/ticket-sold.event.ts",
+    "src/ticket-printed.event.ts",
+    "src/sell.route.ts",
+    "src/print-ticket.workflow.ts",
+    "src/count-seats.workflow.ts",
+    "src/say.ts",
+  ],
 };
 
 /** The files of a witness extension, by their path in it. */
@@ -446,8 +456,12 @@ function write(project: string, { changes, problems }: { changes: Change[]; prob
   return changes.filter((change) => change.content !== null).map((change) => change.path);
 }
 
-/** Adds a witness extension to the application `api` of `project`, by what the tool uses for it. */
-function addExtension(project: string, { folder, id, paths }: typeof WITNESS) {
+/** Adds a witness extension to applications of `project`, by what the tool uses for it. */
+function addExtension(
+  project: string,
+  { folder, id, paths }: typeof WITNESS,
+  apps: readonly string[] = ["api"],
+) {
   const extensionFile = witnessFile(folder);
   const extension = extensionSchema.parse({
     manifest: 2,
@@ -466,7 +480,7 @@ function addExtension(project: string, { folder, id, paths }: typeof WITNESS) {
     extension,
     plan: built.plans[0]!.plan,
     settings: {},
-    apps: [{ folder: "api", kind: "nestjs" }],
+    apps: apps.map((each) => ({ folder: each, kind: "nestjs" })),
     source: { repository: id, folder: "", commit: "0".repeat(40) },
     extensionFile,
     projectFile: fileOf(project),
@@ -544,8 +558,11 @@ async function check(keep: boolean) {
       join(PROJECT, `apps/${app}/src/admin/contract.test.ts`),
     );
   }
-  // An extension that sends an event to the engine of the boutique, and a workflow it starts.
-  const { written } = addExtension(PROJECT, TICKETS);
+  // An extension that sends an event to the engine of the boutique, and a workflow it starts; its own
+  // workflows, in both applications.
+  const takeBack = withWorkflowsPoint();
+  const { written } = addExtension(PROJECT, TICKETS, ["api", "shipping"]);
+  takeBack();
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),
     join(PROJECT, "apps/api/src/witness-events.test.ts"),
@@ -563,6 +580,8 @@ async function check(keep: boolean) {
   run("pnpm bootstrap");
   run("pnpm format:check");
   run("pnpm turbo run lint typecheck test build");
+  console.log("\nIts applications, killed while the workflows of the extension run.");
+  await checkRestarts(PROJECT, ["api", "shipping"]);
 
   console.log("\nThe generated project passes its full check.");
   if (keep) {

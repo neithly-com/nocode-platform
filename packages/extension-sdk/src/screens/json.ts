@@ -2,8 +2,8 @@ import type { DataDocument } from "./data";
 
 /**
  * One component of a screen as the console reads it (`ui@1`). The builders make these, and
- * `@repo/extensions` is the one that validates them: the tests of this folder parse each result
- * with its schema, so a builder that drifts from the format fails there.
+ * `@repo/extensions` is the one that validates them: its `written-screens.test.ts` parses each
+ * result with its schema, so a builder that drifts from the format fails there.
  */
 export type Part = { readonly type: string; readonly [key: string]: unknown };
 

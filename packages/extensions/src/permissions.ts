@@ -2,6 +2,7 @@ import { EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan } from "./plan";
+import { workflowName } from "./workflow-files";
 
 /**
  * What a plan does that its manifest did not announce (E7), one line each. The permissions are
@@ -17,6 +18,7 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
       env?: string[];
       hooks?: string[];
       events?: string[];
+      workflows?: string[];
     };
     engines?: Parameters<typeof toolEngine>[0];
   };
@@ -33,7 +35,9 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
               ? (["hooks", operation.at] as const)
               : operation.op === "event"
                 ? (["events", eventName(operation.file)] as const)
-                : [undefined, undefined];
+                : operation.op === "workflow"
+                  ? (["workflows", workflowName(operation.file)] as const)
+                  : [undefined, undefined];
     if (list && !(permissions[list] ?? []).includes(name)) {
       problems.push(`extension.json: permissions.${list} does not name ${name}, which ${path} has`);
     }

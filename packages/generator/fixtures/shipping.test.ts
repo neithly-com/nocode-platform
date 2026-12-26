@@ -32,13 +32,19 @@ describe("the app shipping, next to the shop", () => {
     await app.close();
   });
 
-  it("knows the workflows of its modules, and the events they use", () => {
+  // The extension check-project adds to both applications has its workflows in each (ADR 0097).
+  it("knows the workflows of its modules and of its extension, and the events they use", () => {
     const catalog = app.get<WorkflowCatalog>(WORKFLOW_CATALOG);
 
-    expect([...catalog.definitions.values()].map((workflow) => workflow.slug)).toEqual([
+    const slugs: string[] = [...catalog.definitions.values()].map((workflow) => workflow.slug);
+    expect(slugs.toSorted()).toEqual([
+      "nocode--tickets--count-seats",
+      "nocode--tickets--print-ticket",
       "ship-order",
     ]);
     expect(catalog.events.map((event) => event.name).toSorted()).toEqual([
+      "nocode--tickets.ticket-printed",
+      "nocode--tickets.ticket-sold",
       "order.created",
       "order.delivered",
       "shipping.failed",

@@ -45,6 +45,9 @@ export function lendToNodes(services: Record<string, unknown>) {
   lent = services;
 }
 
+/** The same, for the workflows of the extensions, which run outside a request too. */
+export const lentServices = () => lent;
+
 /** What `src/extensions.ts` of an app exports to its workflows: its nodes, by extension and name. */
 export function nodeRunner(extensions: readonly InstalledExtension[]) {
   return (extension: string, name: string, input: unknown) =>

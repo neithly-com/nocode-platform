@@ -483,6 +483,8 @@
     "stepStillCalls": "{{path}}, step {{step}}, still calls {{call}}: it fails without the extension.",
     "stillCalls": "{{path}} still calls {{call}}: it fails without the extension.",
     "noEngine": "apps/{{folder}} has no workflow engine, which carries the events of {{id}}. Add the workflows to it, or update the code of the tool, first.",
+    "noEngineRuns": "apps/{{folder}} has no workflow engine, which runs the workflows of {{id}}. Add the workflows to it, or update the code of the tool, first.",
+    "noSchedules": "The workflow engine of the project cannot start a workflow at a set time, which {{id}} needs. Update the code of the tool first.",
     "eventField": "{{name}} {{version}} changes {{field}} in the event {{event}}. A workflow under way may still read it as it was, so this version cannot replace the one of the project.",
     "eventContent": "{{name}} {{version}} changes what the event {{event}} carries. A workflow under way may still read it as it was, so this version cannot replace the one of the project.",
     "eventKept": "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}. It stays declared, but starts nothing any more.",

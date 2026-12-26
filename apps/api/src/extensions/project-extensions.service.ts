@@ -11,6 +11,7 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
+  ENGINE_REGISTRY,
   engineFile,
   eventConstant,
   eventName,
@@ -1202,8 +1203,10 @@ export class ProjectExtensionsService {
           "src/extensions.ts",
         ].map((file) => `apps/${folder}/${file}`),
       ),
-      // Whether the application has the engine the events of an extension go to.
+      // Whether the application has the engine of the events and the workflows of an extension.
       ...[...folders].map(engineFile),
+      // Whether that engine starts a workflow at a time.
+      ENGINE_REGISTRY,
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

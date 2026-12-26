@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const FOLDER = join(import.meta.dirname, "../fixtures/author");
 const FILE = join(FOLDER, "src/typed.ts");
-const HEAD = `import { error, event, field, node, route } from "@neithly-com/sdk";
+const HEAD = `import { error, event, field, node, route, workflow } from "@neithly-com/sdk";
 import { z } from "zod";
 import "./users.table";
 `;
@@ -118,5 +118,24 @@ describe("the editor", { timeout: 30_000 }, () => {
     const sent = inRoute("{ emit }", "await emit(paid, { | });");
     const paid = `const paid = event("Paid", { orderId: z.string(), amount: z.number() });\n`;
     expect(offered(paid + sent)).toEqual(["amount", "orderId"]);
+  });
+
+  it("offers what a workflow is given, the fields of its event and the options of a step", () => {
+    const paid = `const paid = event("Paid", { orderId: z.string(), amount: z.number() });\n`;
+    const inWorkflow = (parameter: string, body = "") =>
+      `${paid}workflow("Thank", { on: paid }, async (${parameter}) => { ${body} });`;
+    expect(offered(inWorkflow("{ | }"))).toEqual(
+      ["db", "emit", "input", "settings", "sleep", "step"], //
+    );
+    expect(offered(inWorkflow("{ input }", "input.|"))).toEqual(["amount", "orderId"]);
+    expect(offered(inWorkflow("{ step }", 'await step("Send", () => 1, { | });'))).toEqual(
+      ["attempts", "key"], //
+    );
+  });
+
+  it("offers the times a workflow may start at", () => {
+    expect(offered(`workflow("Clean", { every: "|" }, () => 1);`)).toEqual(
+      expect.arrayContaining(["hour", "15 minutes"]),
+    );
   });
 });

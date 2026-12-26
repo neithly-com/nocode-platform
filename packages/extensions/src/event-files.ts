@@ -4,6 +4,8 @@
  * event that started it again each time it resumes, so an event only ever gains optional fields.
  */
 
+import { fieldsOf, importsOf, partsIn, tokensOf, sizeProblem } from "./source-tokens";
+
 /** The point of an application that takes the events of an extension. */
 export const EVENTS_POINT = "workflow.events@1";
 
@@ -16,50 +18,6 @@ export const eventName = (file: string) =>
 
 /** An event says a few fields: past this, its file is refused rather than read. */
 export const MAX_EVENT_KB = 50;
-
-/**
- * What code is made of; spaces and comments, matched first, are left out. No part is ever tried
- * twice: a comment, a string or a pattern left open goes to the end of its line or of the file,
- * rather than have each of its characters look for that end again.
- */
-const TOKEN =
-  /\s+|\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|`(?:\\[^]|[^`\\])*`?|(?<=(?:[(,=>:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]?|[^/\\\n[])+(?:\/[a-z]*)?|[\w$]+|=>|[^]/g;
-
-/** What says nothing: spaces and comments. A comment left open hides the code after it: it stays. */
-const SILENT = /^(?:\s|\/\/|\/\*[^]*\*\/$)/;
-
-/** A string between double quotes, whatever the quotes the formatter of a project prefers. */
-function sameQuotes(token: string) {
-  if (!/^'[^]*'$/.test(token)) return token;
-  return JSON.stringify(token.slice(1, -1).replace(/\\'/g, "'"));
-}
-
-/** The tokens of a code, the same whatever its formatter: no comment, no comma nor `;` at an end. */
-function tokensOf(text: string) {
-  const tokens = [...text.matchAll(TOKEN)]
-    .map(([token]) => sameQuotes(token))
-    .filter((token) => !SILENT.test(token) && token !== ";");
-  return tokens.filter(
-    (token, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1] ?? ""),
-  );
-}
-
-/** What is between the bracket at `open` and its own closing one, cut at its commas. */
-function partsIn(tokens: readonly string[], open: number) {
-  const parts: string[][] = [[]];
-  let depth = 0;
-  for (let index = open; index < tokens.length; index += 1) {
-    const token = tokens[index]!;
-    if (/^[)\]}]$/.test(token)) depth -= 1;
-    if (depth === 0 && index > open) {
-      return { parts: parts[0]!.length === 0 ? [] : parts, end: index };
-    }
-    if (token === "," && depth === 1) parts.push([]);
-    else if (depth > 0) parts.at(-1)!.push(token);
-    if (/^[([{]$/.test(token)) depth += 1;
-  }
-  return undefined;
-}
 
 /** A documentation says nothing of a value: `.describe("The order")` is left out. */
 function withoutDocs(tokens: readonly string[]) {
@@ -75,33 +33,6 @@ function withoutDocs(tokens: readonly string[]) {
     else left.push(tokens[index]!);
   }
   return left;
-}
-
-/** The names a file imports, each with where it comes from: `z` is `zod#z`. */
-function importsOf(tokens: readonly string[]) {
-  const names = new Map<string, string>();
-  const rest: string[] = [];
-  let from = -1;
-  for (let index = 0; index < tokens.length; index += 1) {
-    // Looked for once per `from`, not once per token: an event may have none.
-    if (from < index) from = tokens.indexOf("from", index);
-    if (from < 0) return { names, rest: [...rest, ...tokens.slice(index)] };
-    if (tokens[index] !== "import") {
-      rest.push(tokens[index]!);
-      continue;
-    }
-    const source = tokens[from + 1]!;
-    const words = tokens.slice(index + 1, from).filter((token) => !/^[{}]$/.test(token));
-    for (const said of words.join(" ").split(",")) {
-      const [name = "", local = name] = said
-        .replace(/\btype /, "")
-        .trim()
-        .split(" as ");
-      if (name !== "") names.set(local, `${source}#${name}`);
-    }
-    index = from + 1;
-  }
-  return { names, rest };
 }
 
 /** What a `*.event.ts` says, as far as its text tells: none when it exports no `event(…)`. */
@@ -142,9 +73,8 @@ export function eventLabel(text: string): string | undefined {
  * what a release changes of it is all in that file, and that the file can be kept alone.
  */
 export function eventFileProblem(file: string, text: string): string | undefined {
-  if (new TextEncoder().encode(text).length > MAX_EVENT_KB * 1024) {
-    return `${file}: it is larger than ${MAX_EVENT_KB} KB, the most the file of an event may be`;
-  }
+  const size = sizeProblem(file, text, MAX_EVENT_KB, "an event");
+  if (size !== undefined) return size;
   // By a path, or by the name of a package of the project: that of the extension is one.
   const own = [...text.matchAll(/\b(?:from|import)\s*(?:\(\s*)?["']([^"']*)["']/g)]
     .map(([, from]) => from!)
@@ -152,20 +82,6 @@ export function eventFileProblem(file: string, text: string): string | undefined
   return own === undefined
     ? undefined
     : `${file}: it imports ${own}, and an event says its whole content in its own file`;
-}
-
-/** The fields of a content written as `{ orderId: z.string() }`; none when it is written otherwise. */
-function fieldsOf(content: readonly string[]) {
-  if (content[0] !== "{") return undefined;
-  const object = partsIn(content, 0);
-  if (!object || object.end !== content.length - 1) return undefined;
-  const fields = new Map<string, readonly string[]>();
-  for (const part of object.parts) {
-    const [key = "", colon, ...value] = part;
-    if (colon !== ":" || value.length === 0 || !/^["\w$]/.test(key)) return undefined;
-    fields.set(key.replace(/^"(.*)"$/, "$1"), value);
-  }
-  return fields;
 }
 
 /** What `z.object({ … })` is given, when that is the whole content. */

@@ -1,7 +1,7 @@
 # 0097. Events and workflows brought by an extension
 
-Date: 26 December 2026. Status: accepted, step 1 (events) built (#1938), steps 2 and 3 not yet
-(#1939, #1940; task #1856, feature #1849).
+Date: 26 December 2026. Status: accepted, steps 1 (events, #1938) and 2 (workflows,
+#1939) built but for the lines of the preview, step 3 not yet (#1940; task #1856, feature #1849).
 
 The owner approved the writing on the author's side on 25 December 2026, and the diagram below on
 26 December 2026. This record lifts the refusal of the
@@ -84,8 +84,10 @@ workflow off then apply to them with no code of their own.
   has come in its place, it says so and gives the `key` to paste. An author who does not listen puts no
   run in danger: the change is then a breaking one, and the old code is kept (below).
 
+- `build` reads the steps written in the handler given to `workflow(…)`. Those that a function declared apart
+  does, in its file or in another, are held to the same rules as they run.
 - `build` refuses a step whose name is not a plain string, and two different names that make one
-  key. The same step met again in a loop is numbered by the engine, as today (`send-the-receipt#2`).
+  key, that of `sleep()` included. The same step met again in a loop is numbered by the engine, as today (`send-the-receipt#2`).
 
 ### Two hook points, and what the plan says
 
@@ -143,9 +145,10 @@ extension uses only its own events in this version. Those of another extension c
 - **`step`** gives its function `idempotencyKey` and `attempt`, to pass to the service called.
 - **`db`** in a workflow works inside a step only. Outside, it throws: that code runs again at each
   resume, and would write again.
-- **`every`** is a closed list, typed: `"5 minutes"` (a divisor of 60), `"hour"`, `"day at 8:00"`,
+- **`every`** is a closed list, typed: `"minute"`, `"5 minutes"` (a divisor of 60), `"hour"`, `"day at 8:00"`,
   `"monday at 8:00"`, `"month on 1 at 8:00"`. It becomes the cron expression of ADR 0077. `timezone` is `UTC`
-  when left out, and the preview shows it.
+  when left out, and the preview shows it. The type leaves the minutes of a time open (`8:75` compiles): every
+  time of a month would make a type of 44,640 members. `build`, the plan and the application refuse them.
 
 ### Updating: a run ends with the code it started with
 

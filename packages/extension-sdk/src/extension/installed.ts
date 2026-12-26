@@ -31,6 +31,8 @@ export type InstalledExtension = {
    * writes it from the lock (ADR 0103).
    */
   baseAddress?: `/${string}`;
+  /** The module of its workflows, made for the extension itself: they read its settings and events. */
+  workflows?: (extension: InstalledExtension) => NestImport;
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */
   overrides?: Record<string, RouteOverride>;
   /**

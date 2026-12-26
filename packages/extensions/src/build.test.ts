@@ -237,3 +237,53 @@ export default event("Payment received", { label: z.string() });
     ]);
   });
 });
+
+describe("the workflows of an extension", () => {
+  const FILES = {
+    "src/events/paid.event.ts": `import { event } from "@neithly-com/sdk";
+import { z } from "zod";
+export default event("Payment received", { label: z.string() });
+`,
+    "src/thank-customer.workflow.ts": `import { workflow } from "@neithly-com/sdk";
+import paid from "./events/paid.event";
+export default workflow("Thank the customer", { on: paid }, async ({ step }) => {
+  await step("Send the receipt", () => 1);
+});
+`,
+  };
+
+  it("are in the plan with what starts them", () => {
+    const { plans, problems } = buildPlans(
+      { id: "acme/stripe" },
+      {
+        ...FILES,
+        "src/clean.workflow.ts": `import { workflow } from "@neithly-com/sdk";
+export default workflow("Clean up", { every: "day at 8:00", timezone: "Europe/Paris" }, () => 1);
+`,
+      },
+    );
+    expect(problems).toEqual([]);
+    expect(plans[0]!.plan.operations.filter(({ op }) => op === "workflow")).toEqual([
+      {
+        op: "workflow",
+        file: "src/clean.workflow.ts",
+        label: "Clean up",
+        every: "day at 8:00",
+        timezone: "Europe/Paris",
+      },
+      {
+        op: "workflow",
+        file: "src/thank-customer.workflow.ts",
+        label: "Thank the customer",
+        on: "paid",
+      },
+    ]);
+  });
+
+  it("are said when the event that starts them is left out of the plan", () => {
+    const { problems } = buildPlans({ id: "acme/stripe", exclude: ["src/events/**"] }, FILES);
+    expect(problems).toEqual([
+      "src/thank-customer.workflow.ts: it starts on src/events/paid.event.ts, which is not among its files",
+    ]);
+  });
+});

@@ -11,6 +11,7 @@
     "./table": "./src/table/index.ts",
     "./table-types": "./src/table/table-types.ts",
     "./testing": "./src/testing.ts",
+    "./reading": "./src/workflow/reading.ts",
     "./workflow": "./src/workflow/index.ts"
   },
   "scripts": {
@@ -27,7 +28,6 @@
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/testing": "catalog:",
-    "@repo/extensions": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/supertest": "catalog:",
