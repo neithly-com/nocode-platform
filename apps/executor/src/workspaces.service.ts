@@ -92,6 +92,7 @@ import {
   type PackagesInput,
   packagePaths,
   packagesChange,
+  sameDependencies,
   pnpmArguments,
   scriptDecisions,
   staleDecisions,
@@ -1374,7 +1375,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
     const job = newJob(branch);
     const work = this.draftsFolder(projectId, branch);
-    return this.locks.run(`${projectId}#work`, async () => {
+    const worked = await this.locks.run(`${projectId}#work`, async () => {
       await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
       await this.useServerRegistry(work);
       const paths = packagePaths(change);
@@ -1410,6 +1411,35 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         output:
           installed.exitCode === 0 ? done.output : tail(`${done.output}\n${installed.output}`),
       };
+    });
+    return { ...worked, restored: await this.matchesBranch(projectId, branch, worked.files) };
+  }
+
+  /**
+   * Whether a change brought the packages back to what the branch asks: every manifest it wrote
+   * asks for the packages of the committed one (a package added and removed before any commit).
+   * The lockfile and the workspace file are what follows from the manifests, so the committed ones
+   * hold again: they are not compared as text, which pnpm does not write back byte for byte (an
+   * empty `dependencies`, the blocks it drops). False with no manifest among the files.
+   */
+  private async matchesBranch(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string }[],
+  ) {
+    const manifests = files.filter((file) => file.path.endsWith("package.json"));
+    if (manifests.length === 0) return false;
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      for (const file of manifests) {
+        try {
+          const held = await repository.readFile(branch, file.path, MAX_FILE_BYTES);
+          if (held.content === null || !sameDependencies(held.content, file.content)) return false;
+        } catch {
+          return false;
+        }
+      }
+      return true;
     });
   }
 

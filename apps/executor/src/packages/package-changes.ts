@@ -34,6 +34,42 @@ export type PackagesChange = {
   allowScripts: string[];
 };
 
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+] as const;
+
+/**
+ * Whether two texts of a package.json ask for the same packages: a field that is missing is a field
+ * with nothing in it, so a manifest that had a package added and removed (pnpm leaves
+ * `"dependencies": {}`) is the one it was. Text that is not a JSON object is never the same.
+ */
+export function sameDependencies(a: string, b: string) {
+  const read = (text: string) => {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const [left, right] = [read(a), read(b)];
+  if (left === undefined || right === undefined) return false;
+  const asked = (manifest: Record<string, unknown>) =>
+    JSON.stringify(DEPENDENCY_FIELDS.map((field) => sortedEntries(manifest[field])));
+  return asked(left) === asked(right);
+}
+
+function sortedEntries(value: unknown) {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? Object.entries(value).toSorted(([x], [y]) => x.localeCompare(y))
+    : [];
+}
+
 export function packagesChange(input: PackagesInput): PackagesChange {
   const target = input.target === "." ? "." : repoPath(input.target);
   if (target !== "." && !/^(apps|packages)\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(target)) {

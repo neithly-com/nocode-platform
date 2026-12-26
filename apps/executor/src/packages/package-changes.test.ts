@@ -8,6 +8,7 @@ import {
   lockedPackages,
   packagesChange,
   pnpmArguments,
+  sameDependencies,
   scriptDecisions,
   staleDecisions,
 } from "#src/packages/package-changes";
@@ -203,5 +204,31 @@ describe("the decisions a removal leaves behind", () => {
 
   it("does not take the everything-allowed switch for a package", () => {
     expect([...staleDecisions("dangerouslyAllowAllBuilds: true\n", lockfile)]).toEqual([]);
+  });
+});
+
+describe("sameDependencies (docs/test-plan: npm packages)", () => {
+  const manifest = (fields: object) => JSON.stringify({ name: "x", ...fields });
+
+  it("reads a missing field as an empty one, whatever the order", () => {
+    expect(sameDependencies(manifest({}), manifest({ dependencies: {} }))).toBe(true);
+    expect(
+      sameDependencies(
+        manifest({ dependencies: { b: "1", a: "2" } }),
+        manifest({ dependencies: { a: "2", b: "1" }, scripts: { test: "x" } }),
+      ),
+    ).toBe(true);
+  });
+
+  it("tells a package, a range or a kind of dependency apart", () => {
+    const one = manifest({ dependencies: { a: "1" } });
+    expect(sameDependencies(one, manifest({}))).toBe(false);
+    expect(sameDependencies(one, manifest({ dependencies: { a: "2" } }))).toBe(false);
+    expect(sameDependencies(one, manifest({ devDependencies: { a: "1" } }))).toBe(false);
+  });
+
+  it("is never the same for something that is not a JSON object", () => {
+    expect(sameDependencies("{", manifest({}))).toBe(false);
+    expect(sameDependencies("[]", "[]")).toBe(false);
   });
 });

@@ -165,7 +165,11 @@ const worker = mockApi(
   }),
   http.post(`*/projects/${PROJECT}/packages`, async ({ request }) => {
     sent.push(await request.json());
-    return HttpResponse.json({ drafts: [{ path: "package.json" }], installed: true });
+    return HttpResponse.json({
+      drafts: [{ path: "package.json" }],
+      installed: true,
+      restored: false,
+    });
   }),
 );
 
@@ -777,7 +781,11 @@ it("shows a package being added: ring and tag on its page, a row in the list, un
   worker.use(
     http.post(`*/projects/${PROJECT}/packages`, async () => {
       await held;
-      return HttpResponse.json({ drafts: [{ path: "package.json" }], installed: true });
+      return HttpResponse.json({
+        drafts: [{ path: "package.json" }],
+        installed: true,
+        restored: false,
+      });
     }),
   );
   const screen = await render(
@@ -821,4 +829,30 @@ it("offers to try again when the change failed, and sends the same request", asy
   await screen.getByRole("button", { name: "Réessayer" }).click();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toEqual(sent[0]);
+});
+
+it("says the files are back as committed when a package added then removed leaves nothing (#1902)", async () => {
+  worker.use(
+    http.post(`*/projects/${PROJECT}/packages`, () =>
+      HttpResponse.json({ drafts: [], installed: true, restored: true }),
+    ),
+  );
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[{ target: "apps/bot", dependencies: [dep("necord", "^7.0.0")] }]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await screen.getByRole("button", { name: "Retirer" }).click();
+  await expect
+    .element(
+      screen.getByText("De retour comme à la dernière validation : il ne reste rien à valider."),
+    )
+    .toBeVisible();
 });

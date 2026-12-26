@@ -61,10 +61,20 @@ export class PackagesService {
       ...body,
       drafts: held.map(({ path, content }) => ({ path, content })),
     });
-    if (preview.files.length === 0) return { drafts: [], installed: preview.installed };
+    if (preview.files.length === 0) {
+      return { drafts: [], installed: preview.installed, restored: false };
+    }
+    // The files are those of the branch, and no draft of a package file is left out of them: the
+    // change is undone, and its drafts go instead of being saved as copies of the commit.
+    const paths = new Set(preview.files.map((file) => file.path));
+    if (preview.restored && held.every((draft) => paths.has(draft.path))) {
+      await this.drafts.discardPackageDrafts(projectId, body.branch);
+      return { drafts: [], installed: preview.installed, restored: true };
+    }
     return {
       drafts: await this.drafts.savePackageFiles(projectId, body.branch, preview.files, held),
       installed: preview.installed,
+      restored: false,
     };
   }
 }
