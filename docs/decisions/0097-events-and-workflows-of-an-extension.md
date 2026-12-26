@@ -107,6 +107,35 @@ the code of the tool.
 - `*.event.ts` leaves the `workflow` operation, and `*.function.ts` with it: a function is free code.
 - `engines` must name the first version of the tool that has these points.
 
+### A workflow of the project called by an extension
+
+Settled on 26 December 2026 with ADR 0100 (the people of the project), which is the first to need it: Basic
+Auth and GitHub Auth run the workflow « New person » of the project, in the request and in their own
+transaction (`engine.callWorkflow(slug, input, { tx })`), and wait for its answer.
+
+```mermaid
+flowchart LR
+  subgraph before["BEFORE"]
+    direction LR
+    b1["Extension"] -->|"emits an event"| b2["Workflows of the project<br/>start later, apart"]
+  end
+  subgraph after["AFTER"]
+    direction LR
+    a1["Extension, in its transaction"] ==>|"calls by slug,<br/>waits for the answer"| a2["Workflow of the project,<br/>in the same transaction"]
+    a2 ==>|"its answer"| a1
+  end
+  before ~~~ after
+```
+
+- **A new operation `call`**, `{ "op": "call", "workflow": "new-person" }`, announced by `permissions.workflows` and
+  taken by the point `workflow.call@1`, first in the tool version 2026.12.27, so that an older tool does not offer the extension.
+- **The lock** records it in `calls` and goes to version 8, which a tool from before refuses rather than drop.
+- **The same refusal as events**: an application with no engine, or whose engine does not have `callWorkflow` yet
+  (the code of the tool is older), is refused at the add, and the message says to add the engine or to update the
+  code of the tool. An API with no engine keeps Basic Auth 1.
+- **The engine side** refuses a field the workflow does not declare, a workflow that runs one at a time, `sleep`
+  and `waitFor`; it runs the call in a savepoint, and writes nothing in `wf`.
+
 ### How they reach the engine
 
 The tool writes them in `src/extensions.ts` of the application, the file it owns whole:

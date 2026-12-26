@@ -21,6 +21,7 @@ const takes = (point: HookPoint, operation: Linked) =>
 function named(operation: Linked) {
   if (operation.op === "hook") return `the hook ${operation.at}`;
   if (operation.op === "provider") return `a provider of the kind ${operation.kind}`;
+  if (operation.op === "call") return `the call of the workflow ${operation.workflow}`;
   return `the ${operation.op} ${operation.file}`;
 }
 

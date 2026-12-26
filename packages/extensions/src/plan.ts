@@ -86,6 +86,12 @@ const operationSchema = z.discriminatedUnion("op", [
     /** The text it is shown by: its file is what names it. */
     label: z.string().min(1).max(200),
   }),
+  /**
+   * A workflow of the project the extension runs in the request, in its own transaction, and waits
+   * for (`engine.callWorkflow`): the application needs the workflow engine, and the project the
+   * workflow. By its slug.
+   */
+  z.object({ op: z.literal("call"), workflow: z.string().regex(ID) }),
   /** A check of its own rules, run in the executor with the checks of the project (ADR 0092). */
   z.object({ op: z.literal("check"), file: packagePath }),
   z.object({
@@ -193,6 +199,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
         once(`event ${name}`, `The event ${name}`);
         break;
       }
+      case "call":
+        once(`call ${operation.workflow}`, `The call of ${operation.workflow}`);
+        break;
       case "provider":
         once(
           `provider ${operation.kind} ${operation.name}`,

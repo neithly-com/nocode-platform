@@ -50,6 +50,7 @@ itself, `db.*` and `workflow.*` belong to the project.
 | `nestjs.imports@1`  | `nestjs`    | `hook`            | new                 |
 | `api.request@1`     | `nestjs`    | `hook`            | new                 |
 | `workflow.events@1` | `nestjs`    | `event`           | added by ADR 0097   |
+| `workflow.call@1`   | `nestjs`    | `call`            | added by ADR 0097   |
 
 - **`nestjs.imports@1`** takes a NestJS module, in `module` in place of `run`: its guards, interceptors and start-up code come with
   it. It can change anything in the application, and the preview says so. It gives no right that
