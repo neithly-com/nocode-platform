@@ -431,6 +431,7 @@ const previewPackagesSchema = z.object({
   drafts: z.array(draftChange).max(500),
   action: z.enum(["add", "update", "remove"]),
   name: z.string().min(1).max(214),
+  alias: z.string().min(1).max(214).optional(),
   version: z.string().max(64).optional(),
   target: z.string().min(1).max(200),
   dev: z.boolean().optional(),

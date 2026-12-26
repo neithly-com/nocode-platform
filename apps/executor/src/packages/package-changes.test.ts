@@ -44,6 +44,21 @@ describe("packagesChange (docs/test-plan: npm packages, invalid input and securi
     expect(() => packagesChange({ ...base, target })).toThrow(InvalidRequest);
   });
 
+  it("changes an alias under its own name, and keeps it standing for the registry's package (#1788)", () => {
+    const registry = "https://registry.npmjs.org";
+    const alias = { ...base, name: "typescript", alias: "@typescript/native", version: "7.0.3" };
+    expect(pnpmArguments(packagesChange({ ...alias, action: "update" }), registry)).toContain(
+      "@typescript/native@npm:typescript@7.0.3",
+    );
+    const removal = pnpmArguments(packagesChange({ ...alias, action: "remove" }), registry);
+    expect(removal.slice(0, 2)).toEqual(["remove", "@typescript/native"]);
+    // A package without an alias is changed as before.
+    expect(pnpmArguments(packagesChange({ ...base, version: "7.1.2" }), registry)).toContain(
+      "necord@7.1.2",
+    );
+    expect(() => packagesChange({ ...alias, alias: "--registry=evil" })).toThrow(InvalidRequest);
+  });
+
   it("refuses a hostile name, version or allowed script", () => {
     expect(() => packagesChange({ ...base, name: "git+https://x/y.git" })).toThrow(InvalidRequest);
     expect(() => packagesChange({ ...base, version: "^1" })).toThrow(InvalidRequest);

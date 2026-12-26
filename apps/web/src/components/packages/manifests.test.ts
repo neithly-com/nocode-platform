@@ -12,6 +12,12 @@ import {
 } from "#src/components/packages/manifests";
 
 describe("the manifests of a monorepo (docs/test-plan: npm packages)", () => {
+  it("lists a manifest once when it is both committed and drafted", () => {
+    expect(manifestsOf(["package.json", "apps/api/package.json", "apps/api/package.json"])).toEqual(
+      ["package.json", "apps/api/package.json"],
+    );
+  });
+
   it("keeps the root, the applications and the shared packages, the root first", () => {
     expect(
       manifestsOf([

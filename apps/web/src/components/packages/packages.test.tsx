@@ -347,8 +347,9 @@ it("says the downloads could not be loaded, and keeps the rest of the page (24 D
   await expect.element(screen.getByRole("heading", { name: /necord/ })).toBeVisible();
 });
 
-it("opens an installed alias by the name of the registry, and offers no change to it yet (24 Dec)", async () => {
+it("opens an installed alias by the name of the registry, and removes it under its own name (24 Dec)", async () => {
   sent.length = 0;
+  imports = [];
   const screen = await render(
     withClient(
       <PackagePage
@@ -371,12 +372,13 @@ it("opens an installed alias by the name of the registry, and offers no change t
   await expect.element(screen.getByText("Ce paquet n'existe pas.")).not.toBeInTheDocument();
   // The name the manifest gives it stays visible.
   await expect.element(screen.getByText(/Installé sous le nom native/)).toBeVisible();
-  // A change would write the name of the registry beside the alias: not offered until it is handled.
-  await expect.element(screen.getByRole("button", { name: "Retirer" })).not.toBeInTheDocument();
+  // The change is made under the alias, so it stays an alias of the registry's package (#1788).
+  await screen.getByRole("button", { name: "Retirer" }).click();
   await expect
-    .element(screen.getByRole("button", { name: /Mettre à jour|Ajouter/ }))
-    .not.toBeInTheDocument();
-  expect(sent).toEqual([]);
+    .poll(() => sent)
+    .toEqual([
+      { branch: "main", action: "remove", name: "necord", alias: "native", target: "apps/bot" },
+    ]);
 });
 
 it("takes the package itself, not its alias, when both are installed (24 Dec)", async () => {
