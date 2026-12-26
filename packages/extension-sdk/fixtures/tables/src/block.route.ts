@@ -13,7 +13,7 @@ const teams = groups.with({ channel: column("Channel", text(), { optional: true 
 export default route.post(
   "/block",
   {
-    access: { role: "admin" },
+    access: "user",
     body: { email: z.email() },
     output: { name: z.string().nullable(), channels: z.array(z.string()), rows: z.number() },
     errors: [404],

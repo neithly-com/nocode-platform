@@ -3,9 +3,9 @@ import { column, type Db, tableType, users } from "@neithly/sdk/table";
 import { text } from "drizzle-orm/pg-core";
 
 import { linked, tableTypes } from "../../../src/table/table-types";
+import { users as accounts } from "../../author/src/users.table";
 import { owned } from "./owned.type";
 import { people } from "./people";
-import { users as accounts } from "./users.table";
 
 declare const db: Db;
 
