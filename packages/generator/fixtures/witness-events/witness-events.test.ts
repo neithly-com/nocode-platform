@@ -5,13 +5,14 @@ import request from "supertest";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { z } from "zod";
 
-import { ticketsTicketSoldEvent } from "#src/extensions";
+import { ticketsTicketPrintedEvent, ticketsTicketSoldEvent } from "#src/extensions";
 import { startApp } from "#src/testing";
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
 import { ENGINE, WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
 
 type Sold = z.output<typeof ticketsTicketSoldEvent.schema>;
 const seats: string[] = [];
+const printed: string[] = [];
 
 /** As the editor writes a workflow that starts on an event, with that of the extension. */
 @Workflow({
@@ -30,7 +31,24 @@ class PrintTicketWorkflow implements WorkflowRun<Sold> {
   }
 }
 
-@Module({ providers: [PrintTicketWorkflow] })
+/** On an event that a workflow of the extension sends in a step. */
+@Workflow({
+  slug: "witness-file-ticket",
+  trigger: { type: "event", event: ticketsTicketPrintedEvent.name },
+  input: ticketsTicketPrintedEvent.schema,
+})
+class FileTicketWorkflow implements WorkflowRun<{ seat: string }> {
+  async run(input: { seat: string }) {
+    await this.file(input.seat);
+  }
+
+  @Step()
+  async file(seat: string) {
+    printed.push(seat);
+  }
+}
+
+@Module({ providers: [PrintTicketWorkflow, FileTicketWorkflow] })
 class PrintModule {}
 
 let app: INestApplication;
@@ -54,3 +72,31 @@ it("starts a workflow of the project from a route of the extension, with what it
     .expect(({ status }) => expect([200, 201]).toContain(status));
   await expect.poll(() => seats, { timeout: 15_000 }).toEqual(["B12: 9.50"]);
 });
+
+it("finds the workflows of the extension, filed under its name, with what starts them", () => {
+  const { descriptions } = app.get<WorkflowCatalog>(WORKFLOW_CATALOG);
+  const own = [...descriptions].filter(([{ slug }]) => slug.startsWith("nocode--tickets--"));
+  expect(
+    own.map(([{ slug, name, trigger }, { module }]) => ({ slug, name, trigger, module })),
+  ).toEqual(
+    //
+    expect.arrayContaining([
+      {
+        slug: "nocode--tickets--print-ticket",
+        name: "Print the ticket",
+        trigger: { type: "event", event: "nocode--tickets.ticket-sold" },
+        module: "nocode--tickets",
+      },
+      {
+        slug: "nocode--tickets--count-seats",
+        name: "Count the seats",
+        trigger: { type: "cron", schedule: "* * * * *" },
+        module: "nocode--tickets",
+      },
+    ]),
+  );
+});
+
+it("runs a workflow of the extension, whose step sends an event to the project, once", async () => {
+  await expect.poll(() => printed, { timeout: 30_000 }).toEqual(["B12"]);
+}, 35_000);

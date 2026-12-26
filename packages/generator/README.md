@@ -293,7 +293,9 @@ three times, as a user who regenerates: first with the old version of `job-versi
 merge must keep them without a conflict; last from the same definition, which must change nothing. It then
 adds what users write by hand: the block `fixtures/send-invoice.ts` in `packages/billing`, which `blocks`
 must find with its module and describe as the definition does, and the tests. The tool then adds an extension
-that sends an event (`fixtures/witness-events`, ADR 0097), and a workflow of the project starts on it.
+that sends an event (`fixtures/witness-events`, ADR 0097), and a workflow of the project starts on it. The
+extension has workflows of its own, in both applications: once built, `src/check-restarts.ts` kills them
+during a step, then during a sleep, and the run has to go on where it was; a time has to start one run, not two.
 
 Before that, it checks the small projects in `../neithly-studio-check-small`: the core alone, then the core with the
 database and one table, then an API alone. To this one it adds an extension that hooks into it
