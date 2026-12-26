@@ -1,6 +1,8 @@
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import { type PgAsyncDatabase, snakeCase } from "drizzle-orm/pg-core";
 
+// Read before it is added to: a package that takes only `./table` (`@repo/db`) would not find it.
+import type {} from "../index";
 import { privateColumn } from "./define-table";
 
 /**
