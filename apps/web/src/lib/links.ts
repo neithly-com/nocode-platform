@@ -1,6 +1,7 @@
 import { linkOptions, useParams } from "@tanstack/react-router";
 
 import type { AdminRunStatus } from "#src/api/generated/api.schemas";
+import { duplicateScope } from "#src/lib/data/filter-tree";
 
 // The places of the console, written once: each is both the props of a `<Link>` and what
 // `navigate()` takes. A route renamed is renamed here.
@@ -148,6 +149,32 @@ export const databaseLink = ({ project, environment }: EnvironmentSlugs, tab?: "
     to: "/projects/$project/environments/$environment/database",
     params: { project, environment },
     search: tab === undefined ? {} : { tab },
+  });
+
+/**
+ * The rows of a table that share their value with another, for the columns a uniqueness covers: the
+ * table opened on a filter `duplicate`, so that 2 rows and 430 are as easy to reach, and no value
+ * is in the address.
+ */
+export const duplicateRowsLink = (
+  { project, environment }: EnvironmentSlugs,
+  table: string,
+  columns: readonly string[],
+  ignoreCase: boolean,
+) =>
+  linkOptions({
+    to: "/projects/$project/environments/$environment/database",
+    params: { project, environment },
+    search: {
+      table,
+      filters: [
+        {
+          column: columns[0] ?? "",
+          op: "duplicate" as const,
+          value: duplicateScope([...columns], ignoreCase),
+        },
+      ] as unknown[],
+    },
   });
 
 /**

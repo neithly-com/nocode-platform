@@ -1,5 +1,6 @@
+import { servesFeature } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import {
   getListJobsQueryKey,
   getReadDevQueryKey,
+  useReadEnvironmentHealth,
   startMigrations,
   useTryMigrations,
 } from "#src/api/generated/api";
@@ -39,7 +41,7 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { Select } from "#src/components/ui/select";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { WritersOnly } from "#src/components/writers-only";
-import type { EnvironmentPlace } from "#src/lib/links";
+import { duplicateRowsLink, type EnvironmentPlace } from "#src/lib/links";
 
 /** The name of a migration, as its folder says it. */
 const nameOf = (path: string) => path.split("/").at(-2) ?? path;
@@ -66,6 +68,16 @@ export function FixMigration({
     place.projectId,
     { branch },
     { query: { staleTime: 0, gcTime: 0, retry: false } },
+  );
+  // Revision 29 answers the filter that opens the rows: an older project keeps the count, and no link.
+  const health = useReadEnvironmentHealth(place.projectId, place.environmentId, {
+    query: { retry: false },
+  });
+  const opensRows = (health.data?.applications ?? []).some(
+    (application) =>
+      application.state === "up" &&
+      application.features !== undefined &&
+      servesFeature({ features: application.features }, "rows.duplicates"),
   );
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
   const [sending, setSending] = useState<"fix" | "undo">();
@@ -241,14 +253,29 @@ export function FixMigration({
                                 <span className="font-mono text-xs font-medium">
                                   {blocker.column}
                                 </span>
-                                <TypeBadge type={blocker.type} />
+                                {blocker.kind === "duplicate" ? (
+                                  <span className="rounded border px-1.5 text-xs text-muted-foreground">
+                                    {t("uniqueBadge")}
+                                  </span>
+                                ) : (
+                                  <TypeBadge type={blocker.type} />
+                                )}
                               </span>
                             </td>
                             <td className="px-3 py-2 text-muted-foreground">
-                              {t(`problem.${blocker.kind}`, {
-                                count: blocker.rows,
-                                type: blocker.type,
-                              })}
+                              {blocker.kind === "duplicate"
+                                ? t(
+                                    blocker.ignoreCase
+                                      ? "problem.duplicateCase"
+                                      : "problem.duplicate",
+                                    {
+                                      count: blocker.rows,
+                                    },
+                                  )
+                                : t(`problem.${blocker.kind}`, {
+                                    count: blocker.rows,
+                                    type: blocker.type,
+                                  })}
                             </td>
                             <td className="px-3 py-2">
                               <Select
@@ -268,7 +295,7 @@ export function FixMigration({
                               </Select>
                             </td>
                             <td className="px-3 py-2">
-                              {choice.action === "value" ? (
+                              {choice.action === "value" && blocker.kind !== "duplicate" ? (
                                 <FixValueField
                                   blocker={blocker}
                                   value={choice.value}
@@ -276,9 +303,26 @@ export function FixMigration({
                                   onChange={(value) => change(blocker, { value })}
                                 />
                               ) : (
-                                <span className="text-muted-foreground">
+                                <span className="flex flex-col gap-1 text-muted-foreground">
+                                  {blocker.kind === "duplicate" && opensRows && (
+                                    <Link
+                                      {...duplicateRowsLink(
+                                        place,
+                                        blocker.table,
+                                        blocker.columns,
+                                        blocker.ignoreCase === true,
+                                      )}
+                                      className="w-fit text-foreground underline underline-offset-2"
+                                    >
+                                      {t("viewRows")}
+                                    </Link>
+                                  )}
                                   {choice.action === "undo"
-                                    ? t("effect.undone")
+                                    ? t(
+                                        blocker.kind === "duplicate"
+                                          ? "effect.uniqueUndone"
+                                          : "effect.undone",
+                                      )
                                     : blocker.kind === "reference" && blocker.rows > 0
                                       ? t("effect.optionalLoses", {
                                           count: blocker.rows,

@@ -533,7 +533,15 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people", "test.as"];
+    const newer = [
+      "rows.in",
+      "rows.batch",
+      "tables.onDelete",
+      "rows.groups",
+      "rows.duplicates",
+      "people",
+      "test.as",
+    ];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -3710,6 +3718,39 @@ describe("the projects of the platform and their environments", () => {
       expect(body).toEqual(rows);
       const asked = received.find((call) => call.path === "/r2/api/admin/v1/tables/orders/rows");
       expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
+    });
+
+    it("relays a filter duplicate (revision 29) as it is, and says to regenerate a project before it", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      const filter = JSON.stringify([
+        { column: "status", op: "duplicate", value: { with: ["id"], ignoreCase: true } },
+      ]);
+
+      const { body } = await api()
+        .get(`${orders}?filter=${encodeURIComponent(filter)}`)
+        .expect(200);
+      expect(body).toEqual(rows);
+      const asked = received.find((call) => call.path === "/r2/api/admin/v1/tables/orders/rows");
+      expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
+    });
+
+    it("says to regenerate a project before revision 29 asked a filter duplicate, and asks it nothing", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      mode = "before-15";
+      const filter = JSON.stringify([{ column: "status", op: "duplicate" }]);
+
+      const { body } = await api()
+        .get(`${orders}?filter=${encodeURIComponent(filter)}`)
+        .expect(424);
+
+      expect(body).toMatchObject({ problem: "outdated" });
+      expect(received.filter((call) => call.path.endsWith("/rows"))).toEqual([]);
     });
 
     it("says to regenerate a project before revision 15 asked rows by the hundred or a filter by a list, and asks it neither", async () => {

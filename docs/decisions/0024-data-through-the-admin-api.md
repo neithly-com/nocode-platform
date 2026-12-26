@@ -107,6 +107,13 @@ and come with stage 10 of the roadmap.
   gives Basic Auth's `passwordHash` by the tool's own knowledge of that module, so no project has
   to add it again. If the executor cannot be reached the rows are refused (503) rather than given.
   The project's own routes and workflows still read the column.
+- **Rows that share their value (revision 29, `rows.duplicates`).** The filter `duplicate` keeps the
+  rows whose value in its column, or in its column and those of `value.with`, another row holds
+  too: `{ "column": "email", "op": "duplicate", "value": { "with": ["city"], "ignoreCase": true } }`.
+  Empty values are shared with none, as a unique index reads them; `ignoreCase` lowers the text
+  columns. The condition is a subquery in the database: no value of a row comes out, and `with`
+  columns count as read by a filter, so a reader kept from a private column cannot use it. The
+  platform asks for `rows.duplicates` only when a request holds it (#1957, ADR 0087).
 - **Grouped filters (revision 24, `rows.groups`).** An item of the `filter` list is a filter or a
   group, `{ "any": [...] }` (a row meets one) or `{ "all": [...] }` (all), as the condition of an If
   is built; the list itself is an `all`. At most 5 levels (the 4 of the conditions of an If, and one for a list joined by "or"), 20 items a group. Additive: a list of

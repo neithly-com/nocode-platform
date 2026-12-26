@@ -7,6 +7,10 @@ import {
 } from "@repo/element-index";
 
 import { type Fix, FixRefused } from "#src/migrations/migration-fix";
+import type { Blocker } from "#src/migrations/migration-trial";
+
+/** A blocker that is a uniqueness rows break: its undo takes the uniqueness off, not a column back. */
+export type Duplicate = Extract<Blocker, { kind: "duplicate" }>;
 
 // The table files a fix changes (ADR 0087): a column made optional, a column put back as the last
 // version Dev ran had it. What else the file says, and its other columns, stays as it is.
@@ -71,6 +75,54 @@ function syncTableImports(before: string, text: string, previous: string | null)
 }
 
 /**
+ * Takes off the uniqueness a duplicate names: its index of the table, or the `.unique()` of its
+ * column. A column that Dev had unique, case-sensitively, goes back to that. Which row stays is
+ * never decided here: the rows are corrected by a person, where the uniqueness comes back later.
+ */
+function undoDuplicate(path: string, text: string, previous: string | null, one: Duplicate) {
+  const tables = tablesOf(path, text);
+  const owner = tables.findIndex((table) => table.name === one.table);
+  const table = tables[owner];
+  if (!table) return text;
+  const same = (names: string[]) =>
+    names.length === one.columns.length &&
+    names.every((name) => one.columns.includes(snakeCased(name)) || one.columns.includes(name));
+  let result = text;
+  // Every uniqueness over these columns, with or without case: they may be refused as one choice.
+  for (let again = true; again;) {
+    const current = tablesOf(path, result)[owner];
+    const index = current?.indexes?.find((each) => each.kind === "unique" && same(each.columns));
+    again = index !== undefined;
+    if (index) {
+      result = edited(path, result, { kind: "index-remove", table: owner, at: index.at.from });
+    }
+  }
+  const [name] = one.columns;
+  const column = find(tablesOf(path, result), one.table, name!).found;
+  if (one.columns.length === 1 && column) {
+    const before =
+      previous === null ? undefined : find(tablesOf(path, previous), one.table, name!).found;
+    if (column.unique) {
+      // Its own `.unique()`: off, or back to the case-sensitive one Dev had.
+      result = edited(path, result, {
+        kind: "column-unique",
+        table: owner,
+        column: column.name,
+        unique: before?.unique === true && !one.ignoreCase,
+      });
+    } else if (before?.unique === true && one.ignoreCase) {
+      result = edited(path, result, {
+        kind: "column-unique",
+        table: owner,
+        column: column.name,
+        unique: true,
+      });
+    }
+  }
+  return result;
+}
+
+/**
  * The text of a table file once the fixes of its tables are made. `previous` is the file as the
  * last version Dev ran had it, none when the file was not there: a column cannot be put back then.
  */
@@ -79,10 +131,13 @@ export function fixTableFile(
   current: string,
   previous: string | null,
   fixes: Fix[],
+  duplicates: Duplicate[] = [],
 ): string {
   let text = current;
+  for (const one of duplicates) text = undoDuplicate(path, text, previous, one);
+  const named = new Set(duplicates.map((one) => `${one.table}.${one.column}`));
   for (const fix of fixes) {
-    if (fix.action === "value") continue;
+    if (fix.action === "value" || named.has(`${fix.table}.${fix.column}`)) continue;
     const { found } = find(tablesOf(path, text), fix.table, fix.column);
     if (!found) continue;
     if (fix.action === "optional") {
@@ -105,7 +160,7 @@ export function fixTableFile(
   // the run is closed here, only where the file had none before.
   if (!/\n{3,}/.test(current)) text = text.replace(/\n{3,}/g, "\n\n");
   for (const fix of fixes) {
-    if (fix.action !== "undo") continue;
+    if (fix.action !== "undo" || named.has(`${fix.table}.${fix.column}`)) continue;
     // The type it had may need an import that is not by name from a module the file knows: the
     // index says so.
     if (readFile(path, text).problems.length > readFile(path, current).problems.length) {

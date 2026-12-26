@@ -22,8 +22,14 @@
     "reference_other": "{{count, number}} rows point to a row that does not exist",
     "type_one": "1 value cannot become {{type}}: no value can fix it",
     "type_other": "{{count, number}} values cannot become {{type}}: no value can fix it",
+    "duplicate_one": "1 row shares its value with another row, and this column must be unique",
+    "duplicate_other": "{{count, number}} rows share their value with another row, and this column must be unique",
+    "duplicateCase_one": "1 row shares its value with another row, without regard to letter case, and this column must be unique",
+    "duplicateCase_other": "{{count, number}} rows share their value with another row, without regard to letter case, and this column must be unique",
     "other": "Refused: {{message}}"
   },
+  "uniqueBadge": "Unique",
+  "viewRows": "See the rows",
   "action": {
     "value": "Give a value",
     "optional": "Make optional",
@@ -36,6 +42,7 @@
     "optionalLoses_one": "1 row loses its {{column}}",
     "optionalLoses_other": "{{count, number}} rows lose their {{column}}",
     "undone": "The column goes back as it was",
+    "uniqueUndone": "The uniqueness goes back as it was",
     "generated": "generated for each row",
     "yes": "Yes",
     "no": "No",

@@ -5,7 +5,7 @@ import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { MigrationTrial } from "#src/api/generated/api.schemas";
-import { project, signedIn } from "#src/test-fixtures";
+import { health, project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 // The page that fixes the migrations Dev would refuse (H4, ADR 0087): what it shows of the trial,
@@ -273,6 +273,116 @@ describe("the page that fixes the migrations Dev would refuse", () => {
   it("says when Dev would accept the migrations", async () => {
     const screen = await open({ pending: [], heldBy: null, trial: { state: "none" } });
     await expect.element(screen.getByText("Rien à corriger"), SOON).toBeVisible();
+  });
+});
+
+describe("the uniqueness that rows already break (#1957)", () => {
+  const duplicates: MigrationTrial = {
+    pending: ["20261223100000_customers_and_orders"],
+    heldBy: null,
+    trial: {
+      state: "blocked",
+      blockers: [
+        {
+          kind: "duplicate",
+          migration: FILE,
+          table: "clients",
+          column: "email",
+          columns: ["email"],
+          ignoreCase: true,
+          tableRows: 430,
+          rows: 430,
+        },
+        {
+          kind: "duplicate",
+          migration: FILE,
+          table: "orders",
+          column: "city, code",
+          columns: ["city", "code"],
+          tableRows: 50,
+          rows: 2,
+        },
+      ],
+    },
+  };
+  /** An API of Dev that answers, with the features it lists. */
+  const apiWith = (features: string[]) =>
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        HttpResponse.json({
+          ...health,
+          applications: [
+            {
+              applicationId: project.applications[0]!.id,
+              state: "up",
+              self: null,
+              revision: features.length > 0 ? 29 : 28,
+              features,
+              http: { status: 200 },
+              figures: null,
+            },
+          ],
+        }),
+      ),
+    );
+
+  it("says how many rows share a value, never a value, with a link to those rows and one way out", async () => {
+    apiWith(["explicit", "rows.duplicates"]);
+    const screen = await open(duplicates);
+    const table = screen.getByRole("table");
+    await expect
+      .element(
+        table.getByText(
+          "430 lignes partagent leur valeur avec une autre ligne, sans tenir compte des majuscules, et cette colonne doit être unique",
+        ),
+        SOON,
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        table.getByText(
+          "2 lignes partagent leur valeur avec une autre ligne, et cette colonne doit être unique",
+        ),
+      )
+      .toBeVisible();
+    // The tool never picks which row stays: undoing the change is the only fix.
+    await expect
+      .element(screen.getByRole("combobox", { name: "Que faire de email" }))
+      .toBeDisabled();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Que faire de email" }))
+      .toHaveValue("undo");
+    const links = screen.getByRole("link", { name: "Voir les lignes" });
+    await expect.element(links.first(), SOON).toBeVisible();
+    const hrefs = links.elements().map((one) => decodeURIComponent(one.getAttribute("href") ?? ""));
+    expect(hrefs[0]).toContain("/environments/dev/database");
+    expect(hrefs[0]).toContain("table=clients");
+    expect(hrefs[0]).toContain('"op":"duplicate"');
+    // The scope names columns, not rows: the same link for 2 rows as for 430.
+    expect(hrefs[1]).toContain("with");
+    await screen.getByRole("button", { name: "Enregistrer les corrections" }).click();
+    await expect.element(screen.getByText(/Les corrections sont enregistrées/), SOON).toBeVisible();
+    expect(sent).toEqual([
+      {
+        branch: "add-customers",
+        fix: {
+          undoAll: false,
+          fixes: [
+            { table: "clients", column: "email", action: "undo" },
+            { table: "orders", column: "city, code", action: "undo" },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("keeps the count and shows no link when the API of the project is older than revision 29", async () => {
+    apiWith([]);
+    const screen = await open(duplicates);
+    await expect.element(screen.getByText(/430 lignes partagent leur valeur/), SOON).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Voir les lignes" }))
+      .not.toBeInTheDocument();
   });
 });
 

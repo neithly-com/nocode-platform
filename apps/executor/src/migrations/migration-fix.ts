@@ -118,7 +118,7 @@ const FOREIGN_KEY = new RegExp(
 /** What of the migration SQL a fix changes, for the column a blocker names. */
 export function fixStatements(
   sql: string,
-  blocker: Extract<Blocker, { column: string }>,
+  blocker: Extract<Blocker, { type: string }>,
   fix: Fix,
 ): string {
   const { table, column } = blocker;

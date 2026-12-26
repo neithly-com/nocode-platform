@@ -67,7 +67,7 @@ import { TypeBadge } from "#src/components/ui/type-badge";
 import { ValueChip } from "#src/components/ui/value-chip";
 import { i18n } from "#src/i18n/i18n";
 import { answerLost, writeFailure } from "#src/lib/data/data-writes";
-import { type DataFilterNode, pruned } from "#src/lib/data/filter-tree";
+import { type DataFilterNode, forTheApi, pruned } from "#src/lib/data/filter-tree";
 import {
   clampWidth,
   columnMove,
@@ -305,7 +305,7 @@ function TableRows({
       limit: PAGE_ROWS,
       offset: (page - 1) * PAGE_ROWS,
       ...(sort !== undefined && { sort, order }),
-      ...(active.length > 0 && { filter: JSON.stringify(active) }),
+      ...(active.length > 0 && { filter: JSON.stringify(forTheApi(active)) }),
     },
     { query: { placeholderData: keepPreviousData, retry: retryUnlessEnvironment } },
   );

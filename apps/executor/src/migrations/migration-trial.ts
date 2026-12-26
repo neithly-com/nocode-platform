@@ -42,6 +42,23 @@ export type Blocker =
       tableRows: number;
       rows: number;
     }
+  /**
+   * A unique column, or group of columns, that rows already break (ADR 0087 and the duplicates of
+   * #1957). `rows` counts the rows that hold a value another holds too, compared as the index does;
+   * no value of a row is read out. The tool never picks which of them stays: only undoing settles it.
+   */
+  | {
+      kind: "duplicate";
+      migration: string;
+      table: string;
+      /** The columns of the uniqueness, joined by ", ": what a fix names it by. */
+      column: string;
+      columns: string[];
+      /** The index takes `Ann` and `ann` for one value. */
+      ignoreCase?: true;
+      tableRows: number;
+      rows: number;
+    }
   /** Refused for a reason none of the fixes settles: it says what Postgres said. */
   | { kind: "other"; migration: string; table: string | null; message: string };
 
@@ -74,10 +91,46 @@ const CHANGE_TYPE = new RegExp(
   String.raw`^\s*ALTER TABLE ${TABLE} ALTER COLUMN ${NAME} SET DATA TYPE ([^;]+?)(?: USING .*)?$`,
   "is",
 );
+const ADD_UNIQUE = new RegExp(
+  String.raw`^\s*ALTER TABLE ${TABLE} ADD CONSTRAINT ${NAME} UNIQUE( NULLS NOT DISTINCT)? ?\(([^)]*)\)`,
+  "i",
+);
+const UNIQUE_INDEX = new RegExp(
+  String.raw`^\s*CREATE UNIQUE INDEX (?:IF NOT EXISTS )?${NAME} ON ${TABLE}(?: USING btree)? ?\((.*)\)\s*(?:(NULLS NOT DISTINCT)\s*)?$`,
+  "is",
+);
 const FOREIGN_KEY = new RegExp(
   String.raw`^\s*ALTER TABLE ${TABLE} ADD CONSTRAINT ${NAME} FOREIGN KEY \(${NAME}\) REFERENCES (?:"((?:[^"]|"")+)"\.)?${NAME} ?\(${NAME}\)`,
   "i",
 );
+
+/** The columns a unique index lists, `lower("x")` taking its case away; none when it is another kind. */
+function indexed(list: string) {
+  const columns: { name: string; lowered: boolean }[] = [];
+  for (const part of list.split(",")) {
+    const found = new RegExp(String.raw`^\s*(?:(lower)\()?${NAME}\)?\s*$`, "i").exec(part);
+    if (!found || (found[1] === undefined) === part.includes("(")) return null;
+    columns.push({ name: unquote(found[2]!), lowered: found[1] !== undefined });
+  }
+  return columns.length === 0 ? null : columns;
+}
+
+/** A uniqueness a statement adds, with the columns it covers; `null` when it adds none. */
+function uniqueIn(statement: string) {
+  const constraint = ADD_UNIQUE.exec(statement);
+  if (constraint) {
+    const columns = indexed(constraint[4]!);
+    if (!columns) return null;
+    return { table: unquote(constraint[1]!), columns, nullsEqual: constraint[3] !== undefined };
+  }
+  const index = UNIQUE_INDEX.exec(statement);
+  if (index) {
+    const columns = indexed(index[3]!);
+    if (!columns) return null;
+    return { table: unquote(index[2]!), columns, nullsEqual: index[4] !== undefined };
+  }
+  return null;
+}
 
 /** drizzle-kit says so on a migration it wrote empty for a person to fill in. */
 const CUSTOM = /Custom SQL migration file/i;
@@ -157,6 +210,28 @@ async function count(client: pg.Client, table: string, where: string) {
   return Number(rows[0]!.n);
 }
 
+/**
+ * How many rows hold a value another row holds too, compared as the index does: a row with an
+ * empty value is shared with none (unless the index takes empties for equal). Only a number comes
+ * out of the database, never a value.
+ */
+async function duplicates(
+  client: pg.Client,
+  table: string,
+  columns: { name: string; lowered: boolean }[],
+  nullsEqual: boolean,
+) {
+  const keys = columns.map((one) => (one.lowered ? `lower(${quote(one.name)})` : quote(one.name)));
+  const where = nullsEqual
+    ? "true"
+    : columns.map((one) => `${quote(one.name)} IS NOT NULL`).join(" AND ");
+  const { rows } = await client.query<{ n: string }>(
+    `SELECT coalesce(sum(n), 0) AS n FROM (SELECT count(*) AS n FROM ${quote(table)}
+      WHERE ${where} GROUP BY ${keys.join(", ")} HAVING count(*) > 1) shared`,
+  );
+  return Number(rows[0]!.n);
+}
+
 /** The type of a column as Postgres holds it, and its values when it is a list. */
 async function describe(client: pg.Client, table: string, column: string, added: string | null) {
   const { rows } = await client.query<{ type: string; enum: string | null }>(
@@ -210,6 +285,30 @@ const statementsOf = (migrations: Migration[]) =>
   );
 
 /**
+ * One line for each uniqueness over the same columns: a `UNIQUE(email)` and a `lower(email)` index
+ * both refused are one choice (undoing takes off both), counted by the larger of the two.
+ */
+function mergeDuplicates(blockers: Blocker[]): Blocker[] {
+  const out: Blocker[] = [];
+  for (const one of blockers) {
+    const twin =
+      one.kind === "duplicate"
+        ? out.find(
+            (each) =>
+              each.kind === "duplicate" && each.table === one.table && each.column === one.column,
+          )
+        : undefined;
+    if (twin?.kind !== "duplicate" || one.kind !== "duplicate") {
+      out.push(one);
+      continue;
+    }
+    twin.rows = Math.max(twin.rows, one.rows);
+    if (one.ignoreCase) twin.ignoreCase = true;
+  }
+  return out;
+}
+
+/**
  * Tries the migrations of `pending`, in the order of their names, on the database of `client`
  * as a deploy would, then undoes all of it. A migration written by hand, or that holds a statement
  * a transaction cannot hold, is not tried: nothing of it runs (`untried`).
@@ -249,7 +348,21 @@ export async function tryMigrations(client: pg.Client, pending: Migration[]): Pr
           return { state: "untried", reason: "too_long", migration };
         await client.query(`ROLLBACK TO ${savepoint}`);
         const found = foundIn(statement, error);
-        if (found) {
+        const unique = error.code === "23505" ? uniqueIn(statement) : null;
+        if (unique) {
+          const names = unique.columns.map((one) => one.name);
+          const lowered = unique.columns.some((one) => one.lowered);
+          blockers.push({
+            kind: "duplicate",
+            migration,
+            table: unique.table,
+            column: names.join(", "),
+            columns: names,
+            ...(lowered ? { ignoreCase: true as const } : {}),
+            tableRows: await count(client, unique.table, "true"),
+            rows: await duplicates(client, unique.table, unique.columns, unique.nullsEqual),
+          });
+        } else if (found) {
           const known = await describe(client, found.table, found.column, found.type);
           const [tableRows, rows] = await Promise.all([
             count(client, found.table, "true"),
@@ -295,5 +408,6 @@ export async function tryMigrations(client: pg.Client, pending: Migration[]): Pr
       // The connection is gone: Postgres undid the transaction with it.
     });
   }
-  return blockers.length === 0 ? { state: "passed" } : { state: "blocked", blockers };
+  const merged = mergeDuplicates(blockers);
+  return merged.length === 0 ? { state: "passed" } : { state: "blocked", blockers: merged };
 }

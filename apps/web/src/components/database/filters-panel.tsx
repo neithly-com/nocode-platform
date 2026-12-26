@@ -42,7 +42,7 @@ import {
 export const OP_SAID = wordsOf<FilterOp>(FILTER_OPS, (op) => i18n.t(`database:filters.ops.${op}`));
 
 /** The operators that compare with no value. */
-export const NO_VALUE = new Set<FilterOp>(["null", "notNull"]);
+export const NO_VALUE = new Set<FilterOp>(["null", "notNull", "duplicate"]);
 
 /** What the browser's field of a date, a date and time or a time is. */
 const CLOCK_INPUT: Record<ClockKind, string> = {
@@ -249,6 +249,9 @@ function FilterFields({
           ))}
         </Select>
       </div>
+      {filter.op === "duplicate" && filter.value !== undefined && (
+        <p className="text-xs text-muted-foreground">{t("filters.duplicateScope")}</p>
+      )}
       {!NO_VALUE.has(filter.op) && (
         <div className="flex flex-col gap-1">
           <FilterValue

@@ -1,7 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { type ColumnBlocker, valueKindOf } from "#src/components/migration-fix/fix-choices";
+import { type ValueBlocker, valueKindOf } from "#src/components/migration-fix/fix-choices";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
@@ -18,7 +18,7 @@ export function FixValueField({
   onChange,
   invalid,
 }: {
-  blocker: ColumnBlocker;
+  blocker: ValueBlocker;
   value: string;
   onChange: (value: string) => void;
   invalid: boolean;

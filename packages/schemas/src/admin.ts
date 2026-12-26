@@ -103,6 +103,9 @@ export const ADMIN_FEATURES = [
   // why the last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
   // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
   "calls",
+  // Revision 29: the filter `duplicate` keeps the rows whose value, or values over several columns,
+  // another row holds too; no value of a row comes out (`rows.duplicates`).
+  "rows.duplicates",
   // Revision 26: the role of a person who signs in to the APIs, and whether they are blocked, changed
   // by a route of its own (ADR 0069). Only an app whose project has such people lists it.
   "people",
@@ -534,6 +537,9 @@ export const ROW_FILTER_OPS = [
   "notNull",
   // Revision 15: one of a list of values (`rows.in`).
   "in",
+  // Revision 29: the rows whose value another row holds too (`rows.duplicates`); `value` may be
+  // `{ with: [other columns of the same uniqueness], ignoreCase: true }`.
+  "duplicate",
 ] as const;
 export type RowFilterOp = (typeof ROW_FILTER_OPS)[number];
 
@@ -671,6 +677,19 @@ function parsedFilters(text: string | undefined) {
   }
 }
 
+/** Whether a list of filters in JSON uses `duplicate`, which only revision 29 reads (`rows.duplicates`). */
+export function filtersUseDuplicate(text: string | undefined) {
+  const leaves = (nodes: readonly RowFilterNode[]): RowFilterNode[] =>
+    nodes.flatMap((node) =>
+      "all" in node ? leaves(node.all) : "any" in node ? leaves(node.any) : [node],
+    );
+  const parsed = parsedFilters(text);
+  return (
+    parsed !== undefined &&
+    leaves(parsed).some((filter) => "op" in filter && filter.op === "duplicate")
+  );
+}
+
 /**
  * Whether a list of filters in JSON holds a group, which only revision 24 reads (`rows.groups`): the
  * platform asks for it first, as for `in`.
@@ -679,11 +698,25 @@ export function filtersUseGroups(text: string | undefined) {
   return parsedFilters(text)?.some((node) => "all" in node || "any" in node) ?? false;
 }
 
+/** The other columns a filter `duplicate` reads with its own (`value.with`). */
+function otherColumnsOf(filter: z.infer<typeof rowFilterLeafSchema>): string[] {
+  const { value } = filter;
+  if (filter.op !== "duplicate" || typeof value !== "object" || value === null) return [];
+  const { with: others } = value as { with?: unknown };
+  return Array.isArray(others)
+    ? others.filter((name): name is string => typeof name === "string")
+    : [];
+}
+
 /** The columns a list of filters in JSON reads, those of its groups included. */
 export function filteredColumns(text: string | undefined) {
   const columns = (nodes: readonly RowFilterNode[]): string[] =>
     nodes.flatMap((node) =>
-      "all" in node ? columns(node.all) : "any" in node ? columns(node.any) : [node.column],
+      "all" in node
+        ? columns(node.all)
+        : "any" in node
+          ? columns(node.any)
+          : [node.column, ...otherColumnsOf(node)],
     );
   return columns(parsedFilters(text) ?? []);
 }

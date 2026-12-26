@@ -13,6 +13,9 @@ export type MigrationBlocker = Extract<
 /** A blocker that names a column: the others only say what Postgres said. */
 export type ColumnBlocker = Exclude<MigrationBlocker, { kind: "other" }>;
 
+/** A column given a value or a type: not a uniqueness rows break, which has neither. */
+export type ValueBlocker = Exclude<ColumnBlocker, { kind: "duplicate" }>;
+
 export type Action = "value" | "optional" | "undo";
 
 export interface Choice {
@@ -35,6 +38,8 @@ export function actionsOf(blocker: ColumnBlocker): Action[] {
     case "reference":
       return ["optional", "undo"];
     case "type":
+    case "duplicate":
+      // The tool never picks which row stays: the rows are corrected by a person.
       return ["undo"];
   }
 }
@@ -59,7 +64,7 @@ export type ValueKind =
   | "other";
 
 /** How a value is typed for a column of this type. */
-export function valueKindOf(blocker: ColumnBlocker): ValueKind {
+export function valueKindOf(blocker: ValueBlocker): ValueKind {
   if (blocker.choices) return "choice";
   switch (baseOf(blocker.type)) {
     case "text":
@@ -113,6 +118,7 @@ const DEFAULTS: Record<ValueKind, string> = {
  * other way empties the rows that name nothing, which loses a datum, so it is never the default.
  */
 export function defaultChoice(blocker: ColumnBlocker): Choice {
+  if (blocker.kind === "duplicate") return { action: "undo", value: "" };
   const kind = valueKindOf(blocker);
   const value = kind === "choice" ? (blocker.choices?.[0] ?? "") : DEFAULTS[kind];
   if (blocker.kind === "required" && !blocker.references && kind !== "other")
@@ -126,6 +132,7 @@ const MOMENT = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?$/;
 
 /** Why a value cannot be written for the column, as the server will refuse it; none when it can. */
 export function valueProblem(blocker: ColumnBlocker, value: string): string | undefined {
+  if (blocker.kind === "duplicate") return undefined;
   switch (valueKindOf(blocker)) {
     case "integer":
       return INTEGER.test(value) ? undefined : "whole";

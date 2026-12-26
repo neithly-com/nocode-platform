@@ -115,3 +115,100 @@ export const ordersTable = snakeCase.table("orders", {
     expect(text).toBe(before);
   });
 });
+
+describe("the uniqueness that rows break, undone", () => {
+  const people = (
+    columns: string,
+    extras = "",
+  ) => `import { snakeCase, text, uniqueIndex, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+export const peopleTable = snakeCase.table("people", {
+  id: uuid().primaryKey(),
+  ${columns}
+}${extras});
+`;
+  const duplicate = (columns: string[], ignoreCase?: true) => ({
+    kind: "duplicate" as const,
+    migration: "packages/db/migrations/20261201_x/migration.sql",
+    table: "people",
+    column: columns.join(", "),
+    columns,
+    ...(ignoreCase ? { ignoreCase } : {}),
+    tableRows: 10,
+    rows: 4,
+  });
+  const undo = (columns: string[]) => ({
+    table: "people",
+    column: columns.join(", "),
+    action: "undo" as const,
+  });
+  const path = "packages/db/src/tables/people.table.ts";
+
+  it("takes the .unique() off a column Dev had without it", () => {
+    const text = fixTableFile(
+      path,
+      people("email: text().unique(),\n  city: text(),"),
+      people("email: text(),\n  city: text(),"),
+      [undo(["email"])],
+      [duplicate(["email"])],
+    );
+    expect(text).toContain("email: text(),");
+    expect(text).toContain("city: text(),");
+  });
+
+  it("takes off the unique group over several columns, and no other index", () => {
+    const text = fixTableFile(
+      path,
+      people(
+        "city: text(),\n  code: text(),",
+        ', (table) => [unique("people_city_code_unique").on(table.city, table.code)]',
+      ),
+      people("city: text(),\n  code: text(),"),
+      [undo(["city", "code"])],
+      [duplicate(["city", "code"])],
+    );
+    expect(text).not.toContain("people_city_code_unique");
+    expect(text).toContain("code: text(),");
+  });
+
+  it("takes off both a .unique() and a lower() index over one column, refused as one choice", () => {
+    const both = people(
+      "email: text().unique(),",
+      ', (table) => [uniqueIndex("people_email_lower_unique").on(sql`lower(${table.email})`)]',
+    );
+    const text = fixTableFile(
+      path,
+      both,
+      people("email: text(),"),
+      [undo(["email"])],
+      [duplicate(["email"], true)],
+    );
+    expect(text).not.toContain("lower");
+    expect(text).toContain("email: text(),");
+  });
+
+  it("takes off an index that ignores letter case, or puts back the case-sensitive one Dev had", () => {
+    const lowered = people(
+      "email: text(),",
+      ', (table) => [uniqueIndex("people_email_lower_unique").on(sql`lower(${table.email})`)]',
+    );
+    const off = fixTableFile(
+      path,
+      lowered,
+      people("email: text(),"),
+      [undo(["email"])],
+      [duplicate(["email"], true)],
+    );
+    expect(off).not.toContain("lower");
+    const back = fixTableFile(
+      path,
+      lowered,
+      people("email: text().unique(),"),
+      [undo(["email"])],
+      [duplicate(["email"], true)],
+    );
+    expect(back).not.toContain("lower");
+    expect(back).toContain("email: text().unique(),");
+  });
+});

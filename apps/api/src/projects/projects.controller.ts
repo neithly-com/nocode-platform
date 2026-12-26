@@ -73,6 +73,7 @@ import {
   environmentVariablesSchema,
   environmentSchema,
   filteredColumns,
+  filtersUseDuplicate,
   filtersUseGroups,
   filtersUseIn,
   insertRowSchema,
@@ -814,6 +815,7 @@ export class ProjectsController {
       await this.admin.require(target, "tables");
       if (filtersUseIn(query.filter)) await this.admin.require(target, "rows.in");
       if (filtersUseGroups(query.filter)) await this.admin.require(target, "rows.groups");
+      if (filtersUseDuplicate(query.filter)) await this.admin.require(target, "rows.duplicates");
       // The secret columns go to nobody; a reader is kept from the private ones too.
       const hidden = new Set([
         ...((await this.secrets.of(params)).get(params.table) ?? []),
