@@ -107,6 +107,7 @@ import {
   valueStart,
 } from "#src/components/organigram/expression-completion";
 import { routesOf } from "#src/components/organigram/http-routes";
+import { missingRequired } from "#src/components/organigram/missing-columns";
 import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
 import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
 import { type OpenFor } from "#src/components/organigram/node-menu";
@@ -1469,6 +1470,19 @@ export function FilePane({
             )
           : {};
       },
+      missingColumns: (node) => {
+        if (node.kind !== "step" || !node.database) return [];
+        const table = tableOf(path, node.database.table, elements);
+        if (table?.kind !== "table") return [];
+        const facts = Object.fromEntries(
+          table.columns.map((column) => [column.name, { required: column.required }]),
+        );
+        return missingRequired(
+          node.database,
+          table.columns.map((column) => column.name),
+          facts,
+        );
+      },
       // What a value of one of them is: a yes or no, one of its values, a moment (P15).
       columnType: (node, name) => {
         const table =
@@ -2373,6 +2387,7 @@ export function FilePane({
           view={organigram ? "organigram" : "pile"}
           nodes={nodes}
           problems={elementFile?.problems ?? []}
+          missingColumns={values?.missingColumns}
           constants={named}
           moves={moves}
           writes={readOnly === undefined}

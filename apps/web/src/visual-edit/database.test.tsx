@@ -485,6 +485,14 @@ type Input = z.output<typeof chargeInput>;
     await expect
       .element(values)
       .toMatchTextContent("Les autres colonnes prennent leur valeur par défaut, ou null.");
+    // The step wears a mark that names each of them, since TypeScript names the first one only.
+    await expect
+      .element(
+        screen.getByRole("img", {
+          name: "Erreur : Colonnes obligatoires sans valeur : client, total_cents. Le tiroir les ajoute.",
+        }),
+      )
+      .toBeVisible();
     // The columns it must give and does not are said in a block of their own, as loud as a dialog's.
     const missing = drawer.getByRole("alert");
     await expect.element(missing).toMatchTextContent(/2 colonnes obligatoires sans valeur/);

@@ -1,10 +1,29 @@
+import type { DbOperation } from "@repo/element-index";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Consequence } from "#src/components/confirmation";
 import type { MakeEdit, PartAt } from "#src/components/organigram/part-settings";
+import type { ColumnFacts } from "#src/components/organigram/part-values";
 import { Button } from "#src/components/ui/button";
 import { InlineCode } from "#src/components/ui/inline-code";
+
+/**
+ * The required columns an insert does not give yet: those its table refuses a row without, which
+ * neither a default nor the database fills, and the step does not write.
+ */
+export function missingRequired(
+  database: DbOperation,
+  columns: readonly string[],
+  facts: Readonly<Record<string, ColumnFacts>>,
+): string[] {
+  if (database.operation !== "insert") return [];
+  const written =
+    database.values && "fields" in database.values
+      ? database.values.fields.map((field) => field.name)
+      : [];
+  return columns.filter((column) => facts[column]?.required && !written.includes(column));
+}
 
 /**
  * In the drawer of an insert: the required columns the row does not give, in a block as loud as
