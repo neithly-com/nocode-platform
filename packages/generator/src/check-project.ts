@@ -6,6 +6,7 @@
 // an API alone, to which it adds an extension, then removes it (ADR 0076). The boutique gets an
 // extension that sends an event, a workflow that event starts, and workflows of the extension itself,
 // whose applications are then killed and started again (ADR 0097).
+// The API with a database gets one that works on tables of the project, on PostgreSQL (ADR 0100).
 // Two APIs: the boutique, and shipping, which serves orders/shipping and shares with it events
 // and a block through packages.
 // Nothing of it touches the platform: the project has its own containers, on ports of its own.
@@ -412,6 +413,7 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
   run("pnpm format:check", SMALL);
   run("pnpm turbo run lint typecheck test build", SMALL);
   if (api && pieces.length === 0) checkExtension();
+  if (api && pieces.includes("database")) checkTables();
   removeProject(SMALL);
 }
 
@@ -433,6 +435,13 @@ const TICKETS = {
     "src/count-seats.workflow.ts",
     "src/say.ts",
   ],
+};
+
+/** It works on tables of the project, matched as the tool writes it (ADR 0100). */
+const TEAMS = {
+  folder: "witness-tables",
+  id: "nocode/teams",
+  paths: ["src/people.ts", "src/groups.type.ts", "src/members.table.ts"],
 };
 
 /** The files of a witness extension, by their path in it. */
@@ -512,6 +521,34 @@ function checkExtension() {
   write(SMALL, planRemove({ slug, deleteTables: false, projectFile: fileOf(SMALL), sdkFiles }));
   install();
   run("pnpm turbo run typecheck", SMALL);
+}
+
+/**
+ * An extension that works on two tables of the project: what it declares passes the check of the
+ * project, its tables point at those of the project, and it reads and writes them on PostgreSQL. The
+ * matches are written as the tool does, which a test of `@repo/element-index` holds to.
+ */
+function checkTables() {
+  console.log("\nThe same project, with an extension that works on its tables.");
+  const fixtures = join(FIXTURES, TEAMS.folder);
+  mkdirSync(join(SMALL, "packages/db/src/tables"), { recursive: true });
+  for (const [from, to] of [
+    ["project/clients.table.ts", "packages/db/src/tables/clients.table.ts"],
+    ["project/teams.table.ts", "packages/db/src/tables/teams.table.ts"],
+    ["project/table-types.ts", "packages/db/src/table-types.ts"],
+    ["witness-tables.test.ts", "apps/api/src/witness-tables.test.ts"],
+  ] as const) {
+    cpSync(join(fixtures, from), join(SMALL, to));
+  }
+  const schema = join(SMALL, "packages/db/src/schema.ts");
+  const exports = ["clients", "teams"].map((name) => `export * from "./tables/${name}.table";\n`);
+  // The first tables of the project: its schema exported nothing.
+  writeFileSync(schema, exports.join(""));
+  addExtension(SMALL, TEAMS);
+  run("pnpm install --no-frozen-lockfile", SMALL);
+  run("pnpm format", SMALL);
+  run("pnpm --filter @repo/db db:generate", SMALL);
+  run("pnpm turbo run lint typecheck test build", SMALL);
 }
 
 async function check(keep: boolean) {
