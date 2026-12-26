@@ -241,6 +241,12 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   ADR 0063): a review whose text starts with `Approved by reviewer`, or an approval of GitHub. Any
   commit pushed after it, a merge of `dev` included, needs a second pass of the reviewer agent.
   Never write that verdict without the review, nor set the status by hand.
+- A pull request does not merge while a review thread is open (the rule of dev, "resolve conversations
+  before merging"): each inline comment of the reviewer is dealt with, then resolved, before the
+  auto-merge is switched on. Fix what is right, or answer why not; then resolve the thread
+  (`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/comments/{comment_id}/resolve`, the ids from
+  `GET .../pulls/{n}/ccr/review_threads`). A pull request left with an open thread leaves the merge
+  queue with `BRANCH_PROTECTIONS` and holds the ones behind it.
 - Merge `dev` into a pull request only to settle a conflict: the merge queue tests each one with the
   latest `dev` anyway, and a merge costs a run of the CI and a review. The queue leaves out the e2e:
   they run on `staging`, after each promotion. It merges with a merge commit, whatever `--rebase` asks.

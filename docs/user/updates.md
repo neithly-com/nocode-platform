@@ -174,7 +174,7 @@ without what it can make again:
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='node_modules' --exclude='.pnpm-store' --exclude='.store-view' --exclude='.shared-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
 docker start neithly-studio
 ```
 

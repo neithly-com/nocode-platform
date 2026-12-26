@@ -113,6 +113,28 @@ export class MarketplaceService {
     }
   }
 
+  /**
+   * Where the registry says the extension `id` lives (ADR 0101): the id is fixed at its first
+   * publication and only this link moves, whoever owns the account behind it today. `unlisted` is
+   * an extension the registry does not know, `unknown` is a registry that does not answer.
+   */
+  async listingOf(
+    id: string,
+  ): Promise<
+    { state: "listed"; repository: string; path: string } | { state: "unlisted" | "unknown" }
+  > {
+    let extensions: Listed[];
+    try {
+      ({ extensions } = await this.listed());
+    } catch {
+      return { state: "unknown" };
+    }
+    const found = extensions.find((each) => each.id.toLowerCase() === id.toLowerCase());
+    return found
+      ? { state: "listed", repository: found.repository, path: found.path }
+      : { state: "unlisted" };
+  }
+
   async list() {
     const { at, extensions, stale } = await this.listed();
     return {
@@ -124,11 +146,12 @@ export class MarketplaceService {
 
   private itemOf(listed: Listed, all: Listed[]): MarketplaceItem {
     const installed = this.store.find(listed.key);
-    // Installed from the folder this listing names: another of the same key is not this one.
+    // A repository other than the listed one is not compared by folder: it is the id that counts. The key is that of the id, so one of the same key is this extension, even if its repository
+    // was another before the registry moved the id (ADR 0101): its update brings it to the new one.
     const fromHere =
       installed !== undefined &&
-      sameRepository(installed.source.repository, listed.repository) &&
-      installed.source.folder === listed.path;
+      (!sameRepository(installed.source.repository, listed.repository) ||
+        installed.source.folder === listed.path);
     const offered = listed.versions.find(
       (version) =>
         !version.revoked && toolAccepts(toolEngine(version.engines), this.env.TOOL_VERSION),
