@@ -2,10 +2,11 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import type { WorkflowContext } from "../context";
 import { WorkflowError } from "../errors";
-import { defineWorkflow } from "../registry";
+import { defineWorkflow, type WorkflowDefinition } from "../registry";
 import { step, stepAwareDb, transaction } from "../steps";
-import { recordEffect } from "../testing/fixtures";
+import { recordEffect, testEvent } from "../testing/fixtures";
 import { useHarness } from "../testing/harness";
 
 // An extension runs a workflow of the project in its own transaction and waits for the answer
@@ -30,7 +31,7 @@ const newPerson = (
     },
   });
 
-async function engineWith(workflow = newPerson()) {
+async function engineWith(workflow: WorkflowDefinition<unknown> = newPerson()) {
   return t.engine({ workflows: [workflow], roles: false });
 }
 
@@ -143,6 +144,67 @@ describe("a workflow of the project called by an extension", () => {
       expect(rows[0]?.n, table_name).toBe(0);
     }
     expect(await t.allRuns()).toEqual([]);
+  });
+
+  describe("what a workflow of the project may not do while the extension waits", () => {
+    const calling = (slug: string, run: (ctx: WorkflowContext) => Promise<unknown>) =>
+      defineWorkflow({ slug, trigger: { type: "http" }, input: z.object({}), run });
+
+    it("refuses to sleep or to wait for an event: a request cannot wait", async () => {
+      for (const [slug, wait] of [
+        ["sleeps", (ctx: WorkflowContext) => ctx.sleep("s", "1s")],
+        ["waits", (ctx: WorkflowContext) => ctx.waitFor("w", "x", { timeout: "1s" })],
+      ] as const) {
+        const engine = await engineWith(calling(slug, wait));
+
+        await expect(
+          t.db.transaction((tx) => engine.callWorkflow(slug, {}, { tx })),
+        ).rejects.toThrow("needs a durable workflow");
+      }
+    });
+
+    it("rolls back an emission and a launch with the transaction", async () => {
+      const engine = await t.engine({
+        workflows: [
+          calling("starter", async (ctx) => {
+            await ctx.emit("person.added", { id: 1 });
+            await ctx.launch("other", {});
+          }),
+          calling("other", async () => undefined),
+        ],
+        events: [testEvent("person.added")],
+        roles: false,
+      });
+
+      await expect(
+        t.db.transaction(async (tx) => {
+          await engine.callWorkflow("starter", {}, { tx });
+          throw new Error("password refused");
+        }),
+      ).rejects.toThrow("password refused");
+
+      expect(await t.occurrencesOf("person.added")).toHaveLength(0);
+      expect(await t.allRuns()).toEqual([]);
+    });
+
+    it("keeps them when the transaction commits", async () => {
+      const engine = await t.engine({
+        workflows: [
+          calling("starter", async (ctx) => {
+            await ctx.emit("person.added", { id: 1 });
+            await ctx.launch("other", {});
+          }),
+          calling("other", async () => undefined),
+        ],
+        events: [testEvent("person.added")],
+        roles: false,
+      });
+
+      await t.db.transaction((tx) => engine.callWorkflow("starter", {}, { tx }));
+
+      expect(await t.occurrencesOf("person.added")).toHaveLength(1);
+      expect(await t.allRuns()).toHaveLength(1);
+    });
   });
 
   it("fails for an unknown workflow", async () => {
