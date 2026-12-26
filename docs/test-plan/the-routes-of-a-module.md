@@ -19,4 +19,4 @@ What the project sets for all its routes reaches those of its extensions (ADR 01
 | I     | Every refusal of the runtime (400, 401, 403, 429) has the form of the errors of the project and a stable `code`.                                        | covered: `extension-sdk/src/nestjs/nestjs.test.ts` |
 | S     | A global guard of the project that refuses (`false` or an exception) answers before the route runs, with the status it gave.                            | covered: `extension-sdk/src/nestjs/nestjs.test.ts` |
 | E     | A global interceptor of the project sees the answer of an extension route and may change its body, not its status.                                      | covered: `extension-sdk/src/nestjs/nestjs.test.ts` |
-| D     | The pipes, the filters and what is scoped to a request are not applied to these routes.                                                                 | not covered: limit stated in ADR 0102              |
+| D     | The pipes and the filters are not applied; a guard scoped to the request stops the start. A guard reads the route access on its handler.                | `nestjs.test.ts`: the routes follow the project    |

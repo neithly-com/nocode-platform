@@ -74,10 +74,35 @@ export function answerOf(error: HttpException): RouteResult {
   };
 }
 
-/** A context of `http` for the guards and the interceptors: no controller, no handler to read. */
+/**
+ * What a guard of the project reads, with its `Reflector`, on the handler of an extension route
+ * (`reflector.get(EXTENSION_ROUTE, context.getHandler())`), as it reads its own decorators on a
+ * controller: who the route lets in. A project that lets its public routes through reads it to let
+ * those of the extensions through too.
+ */
+export const EXTENSION_ROUTE = Symbol.for("neithly.extension-route");
+
+export type ExtensionRouteInfo = {
+  extension: string;
+  method: string;
+  path: string;
+  access: "public" | "user" | "key" | { role: string };
+};
+
+/** A handler for the guards to read the route on: one per route, since the metadata is its own. */
+export function handlerOf(info: ExtensionRouteInfo): () => void {
+  const handler = function extensionRoute() {};
+  Reflect.defineMetadata(EXTENSION_ROUTE, info, handler);
+  return handler;
+}
+
+/** A context of `http` for the guards and the interceptors: no controller class to read. */
 class Extensions {}
-function handle() {}
-function contextOf(request: IncomingMessage, response: ServerResponse): ExecutionContext {
+function contextOf(
+  request: IncomingMessage,
+  response: ServerResponse,
+  handle: () => void,
+): ExecutionContext {
   return {
     getType: () => "http",
     getClass: () => Extensions,
@@ -107,9 +132,10 @@ export async function behindProject(
   config: ApplicationConfig,
   request: IncomingMessage,
   response: ServerResponse,
+  handler: () => void,
   answer: () => Promise<RouteResult>,
 ): Promise<RouteResult> {
-  const context = contextOf(request, response);
+  const context = contextOf(request, response, handler);
   try {
     for (const guard of config.getGlobalGuards() as CanActivate[]) {
       const asked = guard.canActivate(context);

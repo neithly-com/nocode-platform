@@ -7,9 +7,11 @@ import {
   Controller,
   type DynamicModule,
   type CallHandler,
+  type CanActivate,
   type ExecutionContext,
   Get,
   HttpException,
+  Injectable,
   type INestApplication,
   Logger,
   type MiddlewareConsumer,
@@ -18,6 +20,7 @@ import {
   type Provider,
   Put,
   RequestMethod,
+  Scope,
 } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -37,6 +40,7 @@ import { z } from "zod";
 
 import { defineCheck, defineHook, defineNode, defineProvider, defineRoute } from "../index";
 import {
+  EXTENSION_ROUTE,
   EXTENSION_SERVICES,
   EXTENSION_USERS,
   ExtensionsModule,
@@ -1072,6 +1076,60 @@ describe("the routes of an extension follow the project (#1967)", () => {
     const answer = await request(nest.getHttpServer()).post("/hello").send({});
     expect(answer.status).toBe(403);
     expect(answer.body.code).toBe("forbidden");
+  });
+
+  it("lets a guard that opens the public routes of the project read that of an extension route", async () => {
+    // As a project that protects all its routes writes it: a guard of its own that lets through
+    // what is marked public, which reads that mark with a Reflector.
+    const reads: unknown[] = [];
+    const closed: CanActivate = {
+      canActivate(context: ExecutionContext) {
+        const info = Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler()) as
+          | { access: string }
+          | undefined;
+        reads.push(info);
+        return info?.access === "public";
+      },
+    };
+    const nest = await app([demo()], (each) => each.useGlobalGuards(closed));
+    const server = nest.getHttpServer();
+    expect((await request(server).post("/hello").send({ name: "Ada" })).status).toBe(200);
+    expect((await request(server).get("/me").set("authorization", "Bearer a:user")).status).toBe(
+      403,
+    );
+    expect(reads[0]).toEqual({
+      extension: "demo",
+      method: "POST",
+      path: "/hello",
+      access: "public",
+    });
+  });
+
+  it("does not start when a guard of the project is scoped to the request, and says which", async () => {
+    class PerRequestGuard implements CanActivate {
+      canActivate() {
+        return false;
+      }
+    }
+    // As a decorator would: this package compiles without them.
+    Injectable({ scope: Scope.REQUEST })(PerRequestGuard);
+    await expect(
+      app([demo()], () => {}, [{ provide: APP_GUARD, useClass: PerRequestGuard }]),
+    ).rejects.toThrow(/PerRequestGuard is scoped to the request/);
+  });
+
+  it("starts with a request-scoped guard when no extension has a route", async () => {
+    class PerRequestGuard implements CanActivate {
+      canActivate() {
+        return true;
+      }
+    }
+    // As a decorator would: this package compiles without them.
+    Injectable({ scope: Scope.REQUEST })(PerRequestGuard);
+    const nest = await app([demo({ routes: [] })], () => {}, [
+      { provide: APP_GUARD, useClass: PerRequestGuard },
+    ]);
+    expect(nest).toBeDefined();
   });
 
   it("runs the interceptors of the project around the answer", async () => {

@@ -25,7 +25,7 @@ import { openApiPathsOf } from "../route/openapi";
 import { RateLimiter } from "../route/rate-limit";
 import { type MountedRoute, type RawRequest, routesToMount, runRoute } from "../route/run-route";
 import { loggable } from "./loggable";
-import { behindProject, prefixed } from "./project-rules";
+import { behindProject, handlerOf, prefixed } from "./project-rules";
 
 export type Request = IncomingMessage & {
   body?: unknown;
@@ -116,8 +116,27 @@ export class ExtensionRoutes implements OnModuleInit {
         `The application does not start: a service that another extension reads could not be built (${missing.join(", ")})`,
       );
     }
-    for (const mounted of routesToMount(this.extensions)) {
+    const mountedRoutes = routesToMount(this.extensions);
+    const config = this.config();
+    // A guard or an interceptor scoped to the request is built for each request, by Nest: it cannot
+    // stand before routes mounted outside its router. Said at the start, not left to let them through.
+    const perRequest = [
+      ...config.getGlobalRequestGuards(),
+      ...config.getGlobalRequestInterceptors(),
+    ].map((wrapper) => wrapper.name ?? "a provider");
+    if (mountedRoutes.length > 0 && perRequest.length > 0) {
+      throw new Error(
+        `The application does not start: ${perRequest.join(", ")} is scoped to the request (Scope.REQUEST) and cannot stand before the routes of the extensions. Make it a singleton guard or interceptor, or remove the extensions that have routes`,
+      );
+    }
+    for (const mounted of mountedRoutes) {
       const address = this.addressOf(mounted);
+      const handler = handlerOf({
+        extension: mounted.extension.slug,
+        method: mounted.route.method,
+        path: address,
+        access: mounted.access,
+      });
       const method = mounted.route.method.toLowerCase() as
         | "get"
         | "post"
@@ -133,7 +152,7 @@ export class ExtensionRoutes implements OnModuleInit {
               body: errorBody(404, message, "not_found"),
             });
           }
-          const result = await behindProject(this.config(), request, response, () =>
+          const result = await behindProject(this.config(), request, response, handler, () =>
             runRoute(
               mounted,
               rawOf(request),
