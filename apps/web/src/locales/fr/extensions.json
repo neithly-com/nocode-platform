@@ -212,6 +212,7 @@
     "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous.",
     "steps": {
       "where": "Où l'ajouter",
+      "settings": "Réglages",
       "tables": "Tables",
       "brings": "Ce qu'elle apporte"
     },

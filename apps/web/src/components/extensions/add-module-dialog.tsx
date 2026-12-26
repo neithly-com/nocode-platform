@@ -374,10 +374,13 @@ function Choices({
   if (shown !== undefined && shown.renamable.length > 0 && shown.renamable !== known) {
     setKnown(shown.renamable);
   }
-  // A step is there only when it has something to ask: the tables, when the module has some to name
+  // A step is there only when it has something to ask: the settings, the tables, when the module has some to name
   // (a first add; an update keeps the names its files have).
   const steps = [
     { id: "where", label: t("add.steps.where") },
+    ...(extension.planSettings.length > 0
+      ? [{ id: "settings", label: t("add.steps.settings") }]
+      : []),
     ...(installed === undefined && known.length > 0
       ? [{ id: "tables", label: t("add.steps.tables") }]
       : []),
@@ -442,8 +445,32 @@ function Choices({
               )}
             </Group>
 
+            {/* What cannot be read of the plan is said where the applications are picked. */}
+            {apps.length > 0 && shown === undefined && (
+              <>
+                {preview.isError && isBrokenExtension(preview.error) ? (
+                  <BrokenExtension error={preview.error} />
+                ) : (
+                  <p
+                    className="text-sm text-muted-foreground"
+                    role={preview.isError ? "alert" : undefined}
+                  >
+                    {preview.isError
+                      ? t("add.previewFailed", {
+                          reason: repositoryRefusal(preview.error as Error),
+                        })
+                      : t("add.previewing")}
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        {here === "settings" && (
+          <>
             {extension.planSettings.length > 0 && (
-              <Group title={t("add.settings")}>
+              <>
                 <ul className="flex flex-col gap-2">
                   {extension.planSettings.map((setting) => {
                     const label =
@@ -486,26 +513,6 @@ function Choices({
                     );
                   })}
                 </ul>
-              </Group>
-            )}
-
-            {/* What cannot be read of the plan is said where the applications are picked. */}
-            {apps.length > 0 && shown === undefined && (
-              <>
-                {preview.isError && isBrokenExtension(preview.error) ? (
-                  <BrokenExtension error={preview.error} />
-                ) : (
-                  <p
-                    className="text-sm text-muted-foreground"
-                    role={preview.isError ? "alert" : undefined}
-                  >
-                    {preview.isError
-                      ? t("add.previewFailed", {
-                          reason: repositoryRefusal(preview.error as Error),
-                        })
-                      : t("add.previewing")}
-                  </p>
-                )}
               </>
             )}
           </>

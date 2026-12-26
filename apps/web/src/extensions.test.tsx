@@ -957,8 +957,13 @@ describe("adding a module to a project", () => {
   beforeEach(() => {
     worker.use(getGetRepositoryMockHandler(localRepository));
   });
-  // The dialog goes by steps (where, the tables when there are some to name, what it brings).
-  const goOn = (dialog: Locator) => dialog.getByRole("button", { name: "Continuer" }).click();
+  // The dialog goes by steps (where, the settings, the tables when there are some to name, what it
+  // brings): by default, from the first to the last of a module with settings and no table.
+  const goOn = async (dialog: Locator, times = 2) => {
+    for (let step = 0; step < times; step++) {
+      await dialog.getByRole("button", { name: "Continuer" }).click();
+    }
+  };
   const WEB = "0198f0b2-0000-7000-8000-0000000000aa";
   const read = {
     branch: "main",
@@ -1141,8 +1146,9 @@ describe("adding a module to a project", () => {
     await apps.click();
     await screen.getByRole("option", { name: /API principale/ }).click();
     await userEvent.keyboard("{Escape}");
+    await goOn(dialog, 1);
     await dialog.getByRole("switch", { name: "Inscription" }).click();
-    await goOn(dialog);
+    await goOn(dialog, 1);
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
     await expect.element(dialog.getByText("POST /auth/login")).toBeVisible();
     await expect
@@ -1227,7 +1233,7 @@ describe("adding a module to a project", () => {
     answer = preview;
     await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("switch", { name: "Inscription" }).click();
-    await goOn(dialog);
+    await goOn(dialog, 1);
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
     await expect.element(dialog.getByText("POST /auth/login")).toBeVisible();
     await expect.element(dialog.getByText("BASIC_AUTH_SECRET")).toBeVisible();
@@ -1390,7 +1396,7 @@ describe("adding a module to a project", () => {
       .poll(() => asked.at(-1)?.tables)
       .toEqual({ basic_auth_users: { name: "members", columns: { email: "mail" } } });
 
-    await goOn(dialog);
+    await goOn(dialog, 1);
     await dialog.getByRole("button", { name: "Ajouter en brouillons" }).click();
     await expect.poll(() => added.length).toBe(1);
     expect(added[0]?.tables).toEqual({
@@ -1534,6 +1540,7 @@ describe("adding a module to a project", () => {
     });
 
     // No application left: nothing to add, and the sentence that asks for one is said once.
+    await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("button", { name: "Retirer API principale" }).click();
     await expect.element(dialog.getByRole("button", { name: "Continuer" })).toBeDisabled();
