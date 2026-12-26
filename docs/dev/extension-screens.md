@@ -211,7 +211,13 @@ the signed files of its version (`hidden[].version`, from the lock) as drafts of
 a commit, and marks the extra signed-kind files deleted. The bytes come from the copy of the
 extension the tool holds (`EXTENSIONS_DIR`), and a file is written only if its hash is the one the
 registry signs: the registry decides what is official, the store only carries the files. Without a
-registry, a copy of that version or a matching file, it answers 404 and writes nothing.
+registry, a copy of that version or a matching file, it answers 404 and writes nothing. A registry
+past its `validUntil` still vouches for what is shown, but not for a restore: that waits for a fresh
+one. The highest `sequence` accepted is kept in `extension-registry-sequence`, beside the
+extensions directory (`/data` in the image), so that a restart does not let an older signed registry
+back; if the file cannot be written the tool says so in its log and keeps the number in memory. The
+registry, the lock and the files are read by their own keys, so a folder or version named
+`constructor` is unknown, not an error.
 
 ## Layout and project options
 

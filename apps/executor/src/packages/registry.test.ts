@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { gzipSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
@@ -10,9 +11,14 @@ import { NotFound } from "#src/repository";
 const PACKUMENT = {
   description: "Discord bots using NestJS",
   readme: "# Necord",
-  maintainers: [{ name: "a" }, { name: "b" }],
+  maintainers: [{ name: "a", email: "a@example.com" }, { name: "b" }],
   "dist-tags": { latest: "7.1.2", next: "8.0.0-beta.1" },
-  time: { "7.1.1": "2026-11-01T00:00:00.000Z", "7.1.2": "2026-12-23T00:00:00.000Z" },
+  time: {
+    created: "2026-10-01T00:00:00.000Z",
+    modified: "2026-12-24T00:00:00.000Z",
+    "7.1.1": "2026-11-01T00:00:00.000Z",
+    "7.1.2": "2026-12-23T00:00:00.000Z",
+  },
   versions: {
     "7.1.1": { license: "MIT" },
     "7.1.2": {
@@ -55,13 +61,62 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
       installScripts: { postinstall: "opencollective" },
       types: "included",
       repository: "https://github.com/necordjs/necord",
-      maintainers: 2,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      // The newest version's date, not `modified`, which moves for any change of the package.
+      lastPublishedAt: "2026-12-23T00:00:00.000Z",
+      // Their names only: the address of a collaborator never leaves the server.
+      maintainers: [{ name: "a" }, { name: "b" }],
       readme: "# Necord",
       peerDependencies: { rxjs: "^7", "reflect-metadata": "^0.2" },
       // Only the peers of the package, and only those it marks optional.
       optionalPeers: ["rxjs"],
     });
     expect(manifest.versions.map((entry) => entry.version)).toEqual(["7.1.2", "7.1.1"]);
+  });
+
+  it("keeps the address of each collaborator for their picture, an hour", async () => {
+    const { client, asked } = registry(() => json(PACKUMENT));
+    expect([...(await client.maintainerAddresses("necord"))]).toEqual([["a", "a@example.com"]]);
+    await client.maintainerAddresses("necord");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("reads the document once for pictures asked at the same time", async () => {
+    const { client, asked } = registry(() => json(PACKUMENT));
+    await Promise.all(Array.from({ length: 10 }, () => client.maintainerAddresses("necord")));
+    expect(asked).toHaveLength(1);
+  });
+
+  it("reads the readme from the archive of the version when the document has none, only from its own host (#1897)", async () => {
+    const withoutReadme = {
+      ...PACKUMENT,
+      readme: "",
+      versions: {
+        ...PACKUMENT.versions,
+        "7.1.2": {
+          ...PACKUMENT.versions["7.1.2"],
+          dist: { tarball: "https://registry.test/necord/-/necord-7.1.2.tgz" },
+        },
+      },
+    };
+    const header = Buffer.alloc(512);
+    header.write("package/README.md");
+    header.write("00000000005\0", 124, "ascii");
+    header.write("0", 156, "ascii");
+    const archive = gzipSync(
+      Buffer.concat([header, Buffer.from("# Hey"), Buffer.alloc(507), Buffer.alloc(1024)]),
+    );
+    const { client, asked } = registry((url) =>
+      url.endsWith(".tgz") ? new Response(archive) : json(withoutReadme),
+    );
+    expect((await client.manifest("necord")).readme).toBe("# Hey");
+    expect(asked).toContain("https://registry.test/necord/-/necord-7.1.2.tgz");
+    // An archive on another host is not asked: no readme.
+    const elsewhere = structuredClone(withoutReadme);
+    elsewhere.versions["7.1.2"].dist.tarball = "https://elsewhere.test/necord.tgz";
+    const other = registry(() => json(elsewhere));
+    expect((await other.client.manifest("necord")).readme).toBeNull();
+    expect(other.asked).toEqual(["https://registry.test/necord"]);
   });
 
   it("encodes a scoped name and resolves an exact version", async () => {

@@ -15,6 +15,10 @@ What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the 
 | `defineCheck`     | `*.check.ts`    | A check of the rules the extension keeps in the project, run with the checks of the project and shown with its problems                        |
 | `privateColumn`   |                 | A column the console hides by default                                                                                                          |
 
+## npm packages
+
+The `dependencies` of your `package.json` are the packages your code needs in a project: `"nodemailer": "^7.0.0"`. `build` writes them in the plans, and an install adds them to the project, which keeps its own version of a package it already has. Write the versions as `^7.0.0`, `~7.1.0` or `7.1.2`. What only you use, the SDK included, stays in `devDependencies`.
+
 ## Settings asked at install
 
 | Function                            | Asks for                                     |
@@ -81,7 +85,8 @@ export default route.get(
 ```
 
 - The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`.
-- `throw error(status, message, { code })` answers `{ message, code }`. Without `code`, it is that of the status: `not_found`.
+- `throw error(status, message, { code })` answers `{ statusCode, error, message, code }`, the form of the errors of the project plus a `code` that stays when the message changes. Without `code`, it is that of the status: `not_found`. The refusals of the tool have one too: `invalid_input` (400, with `issues`), `sign_in_required`, `api_key_required` (401), `role_required` (403), `too_many_requests` (429).
+- The routes of an extension follow the project: under its global prefix (`/api/orders` where the project serves everything under `/api`), behind the guards and the interceptors it gave to all its routes, and listed at their real address in the document of the API. A guard of the project reads who a route lets in on its handler: `Reflect.getMetadata(EXTENSION_ROUTE, context.getHandler())` (from `@repo/extension-sdk/nestjs`) gives `{ extension, method, path, access }`. A guard or an interceptor scoped to the request (`Scope.REQUEST`) stops the application from starting when an extension has routes. The pipes and the filters of the project do not apply to them.
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.

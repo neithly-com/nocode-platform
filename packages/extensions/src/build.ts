@@ -1,7 +1,15 @@
 import { matchesGlob } from "node:path";
 
 import { slugOf } from "./extension";
-import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import {
+  HOOK_POINT,
+  npmName,
+  npmRange,
+  type Plan,
+  PLAN_VERSION,
+  type PlanOperation,
+  planKey,
+} from "./plan";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
 
@@ -191,6 +199,37 @@ function shortHook(text: string) {
   return { at: SHORT_HOOKS[call[1]!], own: options ? ownKeys(text, call[0]) : "" };
 }
 
+/** The names the SDK has: a project holds its own copy, which an install links by itself. */
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@neithly/sdk", "@repo/extension-sdk"]);
+
+/**
+ * The npm packages the code of an extension needs in a project: the `dependencies` of its author's
+ * `package.json`. What only the author uses is in the `devDependencies`.
+ */
+function neededPackages(text: string | undefined, problems: string[]) {
+  if (text === undefined) return {};
+  let dependencies: unknown;
+  try {
+    ({ dependencies } = JSON.parse(text) as { dependencies?: unknown });
+  } catch {
+    problems.push("package.json cannot be read");
+    return {};
+  }
+  const needed = Object.entries((dependencies ?? {}) as Record<string, unknown>)
+    .filter(([name]) => !SDK_PACKAGES.has(name))
+    .sort(([a], [b]) => byPath(a, b));
+  for (const [name, asked] of needed) {
+    if (!npmName.safeParse(name).success) {
+      problems.push(`package.json: ${name} is not the name of an npm package`);
+    } else if (!npmRange.safeParse(asked).success) {
+      problems.push(
+        `package.json: ${name} is asked as ${JSON.stringify(asked)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
+      );
+    }
+  }
+  return Object.fromEntries(needed.map(([name, asked]) => [name, String(asked)]));
+}
+
 /** A licence file at the root of a module, whatever its extension. */
 const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 
@@ -216,6 +255,7 @@ export function buildPlans(
     }
   }
 
+  const catalog = neededPackages(files["package.json"], problems);
   const plans = planCombinations(definition.settings).map((combination): BuiltPlan => {
     const settings = settingsFor(definition.settings, combination);
     const copied = sources.filter((path) =>
@@ -228,6 +268,7 @@ export function buildPlans(
     );
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
+    if (Object.keys(catalog).length > 0) operations.push({ op: "dependency", catalog });
     for (const file of of(".table.ts")) {
       const name = tableName(withTablePrefix(files[file]!, slug));
       if (name === undefined) problems.push(`${file}: no table name written as a string`);

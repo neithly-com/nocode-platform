@@ -67,7 +67,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
   // executor to remove the tools of those gone.
-  exports: [ApplicationsService, DraftsService, ExecutorClient, RepositoryService],
+  exports: [ApplicationsService, BranchCommits, DraftsService, ExecutorClient, RepositoryService],
   providers: [
     ProjectsService,
     ApplicationsService,
