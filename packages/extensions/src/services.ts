@@ -1,4 +1,4 @@
-import { importsOf, tokensOf } from "./event-files";
+import { importsOf, placedTokens, tokensOf } from "./event-files";
 import type { Lock } from "./lock";
 
 /**
@@ -30,8 +30,43 @@ function importedIn(text: string) {
 
 /** The service a `*.answer.ts` answers: that of `export default email.answer(…)`. */
 export function serviceAnswered(text: string): string | undefined {
-  const local = /\bexport\s+default\s+([\w$]+)\s*\.\s*answer\s*\(/.exec(text)?.[1];
-  return importedIn(text).find((each) => each.local === local)?.service;
+  const tokens = tokensOf(text);
+  const at = tokens.findIndex(
+    (token, index) =>
+      token === "export" &&
+      tokens[index + 1] === "default" &&
+      tokens.slice(index + 3, index + 6).join("") === ".answer(",
+  );
+  return at < 0
+    ? undefined
+    : importedIn(text).find((each) => each.local === tokens[at + 2])?.service;
+}
+
+const SDK_NAME = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)"$/;
+
+/**
+ * What is wrong with how a file takes the SDK, if anything: written otherwise than
+ * `import { files } from "@neithly-com/sdk"`, what it asks for would not be seen, and its files would
+ * not be set apart.
+ */
+export function sdkImportProblem(file: string, text: string): string | undefined {
+  if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) return undefined;
+  const tokens = tokensOf(text);
+  const hidden = tokens.some((token, index) => {
+    if (!SDK_NAME.test(token)) return false;
+    const [two, one] = [tokens[index - 2], tokens[index - 1]];
+    // `import("…")`, `require("…")`.
+    if (one === "(") return two === "import" || two === "require";
+    if (one !== "from") return false;
+    // `* as sdk from`, `export * from`.
+    if (two === "*" || tokens[index - 4] === "*") return true;
+    const open = tokens.lastIndexOf("{", index);
+    const names = tokens.slice(open, index);
+    return tokens[open - 1] === "export" && SERVICES.some((service) => names.includes(service));
+  });
+  return hidden
+    ? `${file}: it takes the SDK whole or hands a service on; write import { email } from "@neithly-com/sdk" in each file that uses it`
+    : undefined;
 }
 
 /** The services a file asks for: those it imports, but the one it answers. */
@@ -43,9 +78,6 @@ export function servicesAsked(file: string, text: string): string[] {
     .filter((service) => service !== answered);
 }
 
-/** The `import` statements at the start of a line, with what ends them. */
-const IMPORT = /^import\b[^;"']*(?:\bfrom\s*)?(["'])[^"'\n]+\1[^\S\n]*;?[^\S\n]*(?:\/\/.*)?$/gm;
-
 /**
  * A file of the extension `key` that keeps files, as a project holds it: `files` is made of `filesOf`
  * with its key, so that the files of two extensions never meet. As the start of the name of a table,
@@ -53,20 +85,47 @@ const IMPORT = /^import\b[^;"']*(?:\bfrom\s*)?(["'])[^"'\n]+\1[^\S\n]*;?[^\S\n]*
  */
 export function withOwnFiles(text: string, key: string) {
   const kept = importedIn(text).find((each) => each.service === "files");
-  if (!kept) return text;
   // An answer is given for everybody: it is the service itself that it needs.
-  if (serviceAnswered(text) === "files") return text;
-  const said = kept.local === "files" ? "files" : `files\\s+as\\s+${RegExp.escape(kept.local)}`;
-  let end = 0;
-  const renamed = text.replace(IMPORT, (statement) =>
-    /["'](?:@neithly-com\/sdk|@repo\/extension-sdk)["']/.test(statement)
-      ? statement.replace(new RegExp(`(?<=[{,]\\s*)${said}(?=\\s*[,}])`), "filesOf")
-      : statement,
+  if (!kept || serviceAnswered(text) === "files") return text;
+  const tokens = placedTokens(text);
+  const source = tokens.findIndex(
+    ({ token }, index) =>
+      SDK_NAME.test(token) &&
+      tokens[index - 1]?.token === "from" &&
+      importsOf(tokensOf(statementTo(text, tokens, index))).names.has(kept.local),
   );
-  if (renamed === text) return text;
-  for (const found of renamed.matchAll(IMPORT)) end = found.index + found[0].length;
-  const own = `\n\n// The files of this extension, apart from those of the others.\nconst ${kept.local} = filesOf(${JSON.stringify(key)});`;
-  return `${renamed.slice(0, end)}${own}${renamed.slice(end)}`;
+  const from = tokens.findLastIndex(({ token }, index) => index < source && token === "import");
+  const name = tokens.findIndex(({ token }, index) => index > from && token === "files");
+  if (from < 0 || name < 0 || name > source) return text;
+  // `files as kept` is two words more, that `filesOf` takes the place of.
+  const last = tokens[name + 1]?.token === "as" ? tokens[name + 2]! : tokens[name]!;
+  const start = tokens[name]!.at;
+  const imported = text.slice(0, start) + "filesOf" + text.slice(last.at + last.length);
+  const end = endOfImports(imported);
+  const own = `\n\n// The files of this extension, apart from those of the others.\nconst ${kept.local} = filesOf(${JSON.stringify(key)});\n`;
+  return `${imported.slice(0, end)}${own}${imported.slice(end).replace(/^\n/, "")}`;
+}
+
+type Placed = ReturnType<typeof placedTokens>;
+
+/** The statement whose source is the token `source`: from its `import` to it. */
+function statementTo(text: string, tokens: Placed, source: number) {
+  const from = tokens.findLastIndex(({ token }, index) => index < source && token === "import");
+  return from < 0 ? "" : text.slice(tokens[from]!.at, tokens[source]!.at + tokens[source]!.length);
+}
+
+/** Where the imports of a file end: after the last one, what closes it and the comment of its line. */
+function endOfImports(text: string) {
+  const tokens = placedTokens(text);
+  let end = 0;
+  for (const [index, { token, at, length }] of tokens.entries()) {
+    const before = tokens[index - 1]?.token;
+    if (!token.startsWith('"') || (before !== "from" && before !== "import")) continue;
+    // `export { x } from "./x"` is not one.
+    const open = tokens.findLast((each, i) => i < index && /^(?:import|export)$/.test(each.token));
+    if (open?.token === "import") end = at + length;
+  }
+  return end + /^(?:[^\S\n]*;)?(?:[^\S\n]*\/\/.*)?/.exec(text.slice(end))![0].length;
 }
 
 /** Whether `key` answers a service in the application `folder`. */

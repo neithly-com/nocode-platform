@@ -3,7 +3,7 @@ import { matchesGlob } from "node:path";
 import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
-import { serviceAnswered, servicesAsked } from "./services";
+import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
 import { withTablePrefix } from "./short-writing";
 
 /**
@@ -245,6 +245,10 @@ export function buildPlans(
       if (label === undefined || label === "") {
         problems.push(`${file}: no export default event("…", …), its text written as a string`);
       } else operations.push({ op: "event", file, label });
+      if (problem !== undefined) problems.push(problem);
+    }
+    for (const file of copied) {
+      const problem = sdkImportProblem(file, files[file]!);
       if (problem !== undefined) problems.push(problem);
     }
     const asked = new Set(copied.flatMap((file) => servicesAsked(file, files[file]!)));

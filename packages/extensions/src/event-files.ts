@@ -24,11 +24,17 @@ function sameQuotes(token: string) {
   return JSON.stringify(token.slice(1, -1).replace(/\\'/g, "'"));
 }
 
+/** The tokens of a code as they are written, each with where it is; neither space nor comment. */
+export const placedTokens = (text: string) =>
+  [...text.matchAll(TOKEN)]
+    .filter(([token]) => !/^(?:\s|\/\/|\/\*)/.test(token))
+    .map((found) => ({ token: sameQuotes(found[0]), at: found.index, length: found[0].length }));
+
 /** The tokens of a code, the same whatever its formatter: no comment, no comma nor `;` at an end. */
 export function tokensOf(text: string) {
-  const tokens = [...text.matchAll(TOKEN)]
-    .map(([token]) => sameQuotes(token))
-    .filter((token) => !/^(?:\s|\/\/|\/\*)/.test(token) && token !== ";");
+  const tokens = placedTokens(text)
+    .map(({ token }) => token)
+    .filter((token) => token !== ";");
   return tokens.filter(
     (token, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1] ?? ""),
   );

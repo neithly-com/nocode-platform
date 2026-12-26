@@ -115,6 +115,22 @@ describe("the text of an extension", () => {
     expect(serviceAnswered("export default other.answer({});")).toBeUndefined();
   });
 
+  it.each([
+    `import * as sdk from "@neithly-com/sdk";`,
+    `export { files } from "@neithly-com/sdk";`,
+    `export * from "@repo/extension-sdk";`,
+    `export * as sdk from "@neithly-com/sdk";`,
+    `const { files } = await import("@neithly-com/sdk");`,
+  ])("is refused when a service cannot be read in it: %s", (text) => {
+    const { problems } = buildPlans({ id: "acme/stripe" }, { "src/sdk.ts": text });
+    expect(problems).toEqual([expect.stringMatching(/^src\/sdk\.ts: it takes the SDK whole/)]);
+  });
+
+  it("may hand on what is no service, and use the other parts of the SDK", () => {
+    const text = `export { error } from "@neithly-com/sdk";\nimport { files, reply } from "@neithly-com/sdk";\nimport * as all from "./files";\n`;
+    expect(buildPlans({ id: "acme/stripe" }, { "src/a.ts": text }).problems).toEqual([]);
+  });
+
   it("makes a plan, and names an answer that says no service", () => {
     const { plans, problems } = buildPlans(
       { id: "acme/stripe" },
@@ -159,6 +175,26 @@ describe("the files of an extension", () => {
     );
   });
 
+  it.each([
+    [
+      `import { /* those of the shop */ files } from "@neithly-com/sdk";`,
+      `import { /* those of the shop */ filesOf } from "@neithly-com/sdk";`,
+    ],
+    [
+      `import { z } from "zod"; import { route, files } from "@neithly-com/sdk"; // both`,
+      `import { z } from "zod"; import { route, filesOf } from "@neithly-com/sdk"; // both`,
+    ],
+    [
+      `import { files } from "@neithly-com/sdk";\n// Not export default files.answer(…)`,
+      `import { filesOf } from "@neithly-com/sdk";`,
+      "// Not export default files.answer(…)",
+    ],
+  ])("carry its key however the import is written: %j", (text, imports, rest = "") => {
+    expect(withOwnFiles(text, "acme--stripe")).toBe(
+      `${imports}\n\n// The files of this extension, apart from those of the others.\nconst files = filesOf("acme--stripe");\n${rest}`,
+    );
+  });
+
   it("are left alone in the answer of who keeps them, and where there is none", () => {
     const answer = `import { files } from "@neithly-com/sdk";\n\nexport default files.answer({});\n`;
     expect(withOwnFiles(answer, "acme--s3")).toBe(answer);
@@ -187,6 +223,11 @@ describe("who answers a service", () => {
     const second = add(first.after, "acme/resend", ANSWERS);
     expect(servicesOf(second.after)).toEqual({ email: "acme--smtp" });
     expect(second.after[LIST]).not.toContain("@repo/acme--resend/src/smtp.answer");
+
+    // Nobody, chosen: the next version of one that could answer already does not undo it.
+    const nobody = choose(second.after, { email: null });
+    const updated = add(nobody.after, "acme/smtp", { ...ANSWERS, "src/more.ts": "export {};\n" });
+    expect(servicesOf(updated.after)).toBeUndefined();
 
     const { after } = choose(second.after, { email: "acme--resend" });
     expect(after[LIST]).toContain("@repo/acme--resend/src/smtp.answer");

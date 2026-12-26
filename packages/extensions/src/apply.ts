@@ -824,9 +824,10 @@ export function planInstall(input: InstallInput): InstallResult {
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
   forgetAnswers(lock);
-  // The first that can answer does: a service nobody answers has no choice to undo.
+  // The first that can answer does. One that could already was left out by a choice of the project.
   for (const { service } of answers) {
     if (lock.services?.[service] !== undefined) continue;
+    if (previous?.answers?.some((before) => before.service === service)) continue;
     lock.services = { ...lock.services, [service]: slug };
     if (previous) {
       warnings.push(messageText({ code: "serviceTaken", name: extension.name, service }));
