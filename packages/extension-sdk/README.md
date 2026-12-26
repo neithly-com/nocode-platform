@@ -9,9 +9,11 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
-- `@repo/extension-sdk/workflow`: what gives the events of an extension to the engine of the application
+- `@repo/extension-sdk/workflow`: what gives the events and the workflows of an extension to the engine of the application
   (ADR 0097). The list the tool writes, `src/extensions.ts`, is the only one to import it, and hands it the
   parts of the engine: this package never depends on `@repo/workflow`, which a project may not have.
+- `@repo/extension-sdk/reading`: what the text of a workflow means, the time of `every` and the key of a
+  step, for the application that runs it and for the tool that only reads it.
 - `@repo/extension-sdk/table`: `table` and `secret`, apart because they need Drizzle.
 
 `src` has a folder per subject (`route`, `node`, `event`, `table`, `settings`, `provider`, `hook`, `check`,
@@ -111,6 +113,34 @@ export default route.post("/webhook", { access: "public", body }, async ({ body,
   return { received: true };
 });
 ```
+
+## Bringing a workflow
+
+`workflow(name, { on }, handler)` in a `*.workflow.ts` file is a workflow of the extension, which the engine of
+the application runs (ADR 0097): `run-workflow.ts` makes it a class with the `@Workflow` of the application, known as
+`acme--stripe--thank-customer`. The tool refuses to install one yet: an update has to keep the code
+of the runs under way first (#1940).
+
+```ts
+import paymentReceived from "./payment-received.event";
+
+export default workflow(
+  "Thank the customer",
+  { on: paymentReceived },
+  async ({ input, step, sleep }) => {
+    await step("Send the receipt", () => sendReceipt(input.orderId), { attempts: 3 });
+    await sleep("7d");
+  },
+);
+```
+
+- `{ every: "day at 8:00", timezone: "Europe/Paris" }` in place of `on` starts it at a time, in UTC without
+  `timezone`. Also `"minute"`, `"15 minutes"` (a divisor of 60), `"hour"`, `"monday at 8:00"`, `"month on 1 at 8:00"`.
+- A run goes on after a restart: its code runs again from the top, past the steps already done. So `db` works
+  in a step only, and throws elsewhere.
+- A step is known by a key made from its name. To change that name later, keep the former key beside it:
+  `{ key: "send-the-receipt" }`. Two names that make one key are refused.
+- The work of a step is given `idempotencyKey`, the same at each attempt, to pass to the service it calls.
 
 ## Hooking into the application
 
