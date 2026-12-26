@@ -14,6 +14,7 @@ import {
   servesOperations,
 } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -221,6 +222,7 @@ export function NewRouteInFolderDialog({
           route: `/${link.route}`,
           access: link.access,
           ...(link.status === undefined ? {} : { status: link.status as NewRouteStatus }),
+          ...(link.summary === undefined ? {} : { summary: link.summary }),
         },
         { path: modulePath, text: moduleText },
         { ...place, listed: true, text: controllerText },
@@ -259,9 +261,9 @@ export function NewRouteInFolderDialog({
           ...controllers.map((place) => ({
             value: place.path,
             label: fileName(place.path),
-            description: folderOf(place.path),
+            hint: folderOf(place.path),
           })),
-          { value: NEW_CONTROLLER, label: t("flows.new.newController") },
+          { value: NEW_CONTROLLER, label: t("flows.new.newController"), icon: <Plus /> },
         ]}
         value={making ? NEW_CONTROLLER : (chosen?.path ?? "")}
         onValueChange={setPicked}
@@ -338,6 +340,7 @@ export function NewRouteInFolderDialog({
           }}
           onCreated={onCreated}
           route={{
+            prefix: making ? prefix : undefined,
             lead: (
               <>
                 <RouteKinds workflow onChange={(workflow) => !workflow && backToRoute(false)} />

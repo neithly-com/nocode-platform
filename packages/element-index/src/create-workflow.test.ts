@@ -809,6 +809,30 @@ import { OrdersController } from "#src/orders/orders.controller";
     ).toHaveProperty("refused");
   });
 
+  it("writes the summary of a route to a workflow that exists, on that route alone", () => {
+    const link = (documented: boolean) =>
+      routeToWorkflow(
+        {
+          path: "apps/api/src/orders/workflows/checkout.workflow.ts",
+          method: "POST",
+          route: "/pay",
+          summary: "Pay an order",
+        },
+        { path: ORDERS, text: ordersModule },
+        listed,
+        { documented, keyed: false },
+      );
+    const plain = link(false);
+    if ("refused" in plain) throw new Error(plain.refused);
+    expect(plain.controller.text).toContain('@ApiOperation({ summary: "Pay an order" })');
+    expect(plain.controller.text).toContain("import { ApiOperation");
+    const documented = link(true);
+    if ("refused" in documented) throw new Error(documented.refused);
+    expect(documented.controller.text).toContain(
+      '@ApiOperation({ ...operationOf(CheckoutWorkflow), summary: "Pay an order" })',
+    );
+  });
+
   it("is refused when the module declares it itself, or does not write its list", () => {
     expect(controllerOf(module("OrdersController"))).toEqual({
       refused:

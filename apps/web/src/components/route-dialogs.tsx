@@ -1,4 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { pathParametersOf } from "@repo/element-index";
 import type {
   ControllerEdit,
   Edit,
@@ -12,6 +13,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
+import { Consequence } from "#src/components/confirmation";
 import { ChoiceChips } from "#src/components/database/choice-chips";
 import { saveCreation } from "#src/components/new-element";
 import {
@@ -44,6 +46,7 @@ export interface WorkflowLink {
   route: string;
   status?: number;
   access: "public" | "key";
+  summary?: string;
 }
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -175,6 +178,7 @@ export function NewRouteDialog({
   const [linkPath, setLinkPath] = useState("");
   const [linkStatus, setLinkStatus] = useState(200);
   const [linkAccess, setLinkAccess] = useState<"public" | "key">("key");
+  const [linkSummary, setLinkSummary] = useState("");
   const workflowId = useId();
   const ids = {
     method: useId(),
@@ -229,6 +233,7 @@ export function NewRouteDialog({
       route: linkPath.trim().replace(/^\//, ""),
       ...(linkStatus === (linkMethod === "POST" ? 201 : 200) ? {} : { status: linkStatus }),
       access: linkAccess,
+      ...(linkSummary.trim() === "" ? {} : { summary: linkSummary }),
     });
     setPreparing(false);
     if (why === undefined) onOpenChange(false);
@@ -313,6 +318,7 @@ export function NewRouteDialog({
               path: ids.path,
               status: ids.status,
               access: ids.access,
+              summary: ids.summary,
             }}
             value={{
               workflow: linked,
@@ -320,6 +326,7 @@ export function NewRouteDialog({
               path: linkPath,
               status: linkStatus,
               access: linkAccess,
+              summary: linkSummary,
             }}
             onChange={{
               workflow: setLinked,
@@ -327,6 +334,7 @@ export function NewRouteDialog({
               path: setLinkPath,
               status: setLinkStatus,
               access: setLinkAccess,
+              summary: setLinkSummary,
             }}
           />
         ) : (
@@ -665,6 +673,13 @@ export function RouteKinds({
   );
 }
 
+/** The name of the module a workflow is in, as its folder says it: `orders` for `…/orders/workflows/x.workflow.ts`. */
+const moduleNameOf = (path: string) => {
+  const folders = path.split("/").slice(0, -1);
+  if (folders.at(-1) === "workflows") folders.pop();
+  return folders.at(-1) ?? "";
+};
+
 /** The choice of a route with a workflow: one that exists, or a new one. */
 export function WorkflowChoice({
   value,
@@ -704,13 +719,21 @@ function LinkFields({
   workflows: readonly IndexedWorkflow[];
   onNewWorkflow: (() => void) | undefined;
   close: () => void;
-  ids: { workflow: string; method: string; path: string; status: string; access: string };
+  ids: {
+    workflow: string;
+    method: string;
+    path: string;
+    status: string;
+    access: string;
+    summary: string;
+  };
   value: {
     workflow: string;
     method: (typeof METHODS)[number];
     path: string;
     status: number;
     access: "public" | "key";
+    summary: string;
   };
   onChange: {
     workflow: (path: string) => void;
@@ -718,6 +741,7 @@ function LinkFields({
     path: (path: string) => void;
     status: (status: number) => void;
     access: (access: "public" | "key") => void;
+    summary: (summary: string) => void;
   };
 }) {
   const { t } = useTranslation("editor");
@@ -727,6 +751,7 @@ function LinkFields({
       : undefined;
   const chosen = workflows.find((workflow) => workflow.path === value.workflow);
   const already = chosen ? routeOf(chosen) : undefined;
+  const parameters = pathParametersOf(`/${value.path}`);
   return (
     <>
       {onNewWorkflow && (
@@ -746,17 +771,39 @@ function LinkFields({
           options={workflows.map((workflow) => ({
             value: workflow.path,
             label: workflow.name ?? workflow.slug ?? workflow.path,
-            description: routeOf(workflow) ?? t("flows.new.noRoute"),
+            hint: `${moduleNameOf(workflow.path)} · ${routeOf(workflow) ?? t(workflow.trigger.type === "cron" ? "flows.new.scheduled" : "flows.new.noRoute")}`,
           }))}
           value={value.workflow}
+          placeholder={t("flows.new.searchWorkflow")}
           onValueChange={onChange.workflow}
         />
-        {already !== undefined && (
-          <p className="text-xs text-amber-500">
-            {t("flows.new.alreadyRouted", { route: already })}
-          </p>
-        )}
       </Field>
+      {already !== undefined && (
+        <Consequence tone="warning">{t("flows.new.alreadyRouted", { route: already })}</Consequence>
+      )}
+      {chosen?.input && chosen.input.fields.length > 0 && (
+        <div className="flex flex-col gap-1.5 rounded-lg border px-3 py-2.5">
+          <span className="text-sm font-medium">{t("flows.new.inputs")}</span>
+          <ul className="flex flex-col gap-0.5 text-xs">
+            {chosen.input.fields
+              .filter((field) => field.parent === undefined)
+              .map((field) => (
+                <li key={field.name} className="grid grid-cols-[minmax(0,12rem)_1fr] gap-3">
+                  <span className="font-mono">{field.name}</span>
+                  <span className="text-muted-foreground">
+                    {parameters.includes(field.name)
+                      ? t("flows.new.inputPath", { name: field.name })
+                      : t(
+                          value.method === "GET" || value.method === "DELETE"
+                            ? "flows.new.inputQuery"
+                            : "flows.new.inputBody",
+                        )}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
       <div className="grid grid-cols-[8rem_minmax(0,1fr)_10rem] gap-4">
         <Field>
           <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
@@ -796,17 +843,27 @@ function LinkFields({
           </Select>
         </Field>
       </div>
-      <Field>
-        <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
-        <Select
-          id={ids.access}
-          value={value.access}
-          onChange={(event) => onChange.access(event.target.value as "public" | "key")}
-        >
-          <option value="public">{t("flows.new.accesses.public")}</option>
-          <option value="key">{t("flows.new.accesses.key")}</option>
-        </Select>
-      </Field>
+      <div className="grid grid-cols-2 items-start gap-4">
+        <Field>
+          <FieldLabel htmlFor={ids.summary}>{t("flows.doc.summary")}</FieldLabel>
+          <Input
+            id={ids.summary}
+            value={value.summary}
+            onChange={(event) => onChange.summary(event.target.value)}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
+          <Select
+            id={ids.access}
+            value={value.access}
+            onChange={(event) => onChange.access(event.target.value as "public" | "key")}
+          >
+            <option value="public">{t("flows.new.accesses.public")}</option>
+            <option value="key">{t("flows.new.accesses.key")}</option>
+          </Select>
+        </Field>
+      </div>
     </>
   );
 }

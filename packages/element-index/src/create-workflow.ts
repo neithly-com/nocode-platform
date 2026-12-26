@@ -762,7 +762,7 @@ export function addRoute(
  * tool writes it). The workflow keeps its own trigger: a second route runs it too, the first stays.
  */
 export function routeToWorkflow(
-  workflow: { path: string; method: NewRouteMethod; route: string } & Pick<
+  workflow: { path: string; method: NewRouteMethod; route: string; summary?: string } & Pick<
     Extract<NewTrigger, { type: "http" }>,
     "status" | "access"
   >,
@@ -772,8 +772,8 @@ export function routeToWorkflow(
 ): { moduleText: string; controller: WrittenFile } | { refused: string } {
   const named = /^(.*)\/([^/]+)\.workflow\.ts$/.exec(workflow.path);
   if (!named) return { refused: say("create.notInApplication", { path: workflow.path }) };
-  const { method, route, status, access } = workflow;
-  return addRoute(
+  const { method, route, status, access, summary } = workflow;
+  const made = addRoute(
     {
       folder: named[1]!,
       slug: named[2]!,
@@ -790,6 +790,36 @@ export function routeToWorkflow(
     controller,
     { ...options, again: true },
   );
+  const said = summary?.trim();
+  if ("refused" in made || !said) return made;
+  // The summary of this route alone: the workflow's own documentation stays for the others. The
+  // route just written is the last of its class.
+  const { className } = namesOf(named[2]!);
+  const text = made.controller.text;
+  const documented = `@ApiOperation(operationOf(${className}))`;
+  const at = text.lastIndexOf(documented);
+  if (at >= 0) {
+    const own = `@ApiOperation({ ...operationOf(${className}), summary: ${quoted(said)} })`;
+    return {
+      ...made,
+      controller: {
+        ...made.controller,
+        text: text.slice(0, at) + own + text.slice(at + documented.length),
+      },
+    };
+  }
+  const verb = `@${method[0]}${method.slice(1).toLowerCase()}(`;
+  const lastRoute = text.lastIndexOf(verb);
+  if (lastRoute < 0) return made;
+  const lineStart = text.lastIndexOf("\n", lastRoute) + 1;
+  const indent = text.slice(lineStart, lastRoute);
+  let [withSummary] = [
+    `${text.slice(0, lineStart)}${indent}@ApiOperation({ summary: ${quoted(said)} })\n${text.slice(lineStart)}`,
+  ];
+  [withSummary] = edited(made.controller.path, withSummary, (writer) =>
+    syncImports(writer, [], ["ApiOperation"], "@nestjs/swagger"),
+  );
+  return { ...made, controller: { ...made.controller, text: withSummary } };
 }
 
 /**

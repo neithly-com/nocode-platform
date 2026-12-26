@@ -32,7 +32,7 @@ import {
   useListProjects,
 } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { useElementFolder } from "#src/components/element-folder";
+import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
 import { FolderElementDialog } from "#src/components/folder-element-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
@@ -111,6 +111,8 @@ export function NewWorkflowDialog({
   route?: {
     lead: ReactNode;
     controller: (module: { path: string; text: string }) => ReturnType<typeof controllerOf>;
+    /** The path every route of a controller made here starts with. */
+    prefix?: string;
   };
 }) {
   const { t } = useTranslation(["creating", "common"]);
@@ -393,6 +395,18 @@ export function NewWorkflowDialog({
         setFailure(created.refused);
         return;
       }
+      // A controller made here is written without a prefix: the one asked is put in its decorator.
+      const prefix = route?.prefix?.trim().replaceAll(/^\/+|\/+$/g, "");
+      if (prefix && place) {
+        created.files = created.files.map((made) =>
+          made.added && made.path === place.path
+            ? {
+                ...made,
+                text: made.text.replace("@Controller()", `@Controller(${JSON.stringify(prefix)})`),
+              }
+            : made,
+        );
+      }
       const made = await missingRoles({ projectId, branch }, forUser ? roles : []);
       if ("failure" in made) {
         setFailure(made.failure);
@@ -450,7 +464,9 @@ export function NewWorkflowDialog({
         onOpenChange(next);
       }}
       place={
-        bringsApi ? (
+        route && !bringsApi ? (
+          <></>
+        ) : bringsApi ? (
           <div className="grid grid-cols-2 items-start gap-x-3">
             <Field>
               <RequiredLabel htmlFor={ids.apiName}>{t("workflow.apiName")}</RequiredLabel>
@@ -485,33 +501,36 @@ export function NewWorkflowDialog({
       disabled={takenBy !== undefined || placeProblem !== undefined || (!bringsApi && !module.data)}
       onSubmit={() => void submit()}
     >
-      <Field>
-        <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
-        <Input
-          id={ids.name}
-          ref={nameRef}
-          value={name}
-          required
-          autoComplete="off"
-          placeholder={t("workflow.example")}
-          onChange={(changed) => setName(changed.target.value)}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={ids.slug}>{t("slug")}</FieldLabel>
-        <Input
-          id={ids.slug}
-          value={slug}
-          className="font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={takenBy !== undefined}
-          onChange={(changed) => setTypedSlug(changed.target.value)}
-        />
-        {takenBy && (
-          <FieldError>{t("workflow.slugOf", { file: fileName(takenBy.path) })}</FieldError>
-        )}
-      </Field>
+      <div className={route ? "grid grid-cols-2 items-start gap-x-3" : "contents"}>
+        <Field>
+          <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
+          <Input
+            id={ids.name}
+            ref={nameRef}
+            value={name}
+            required
+            autoComplete="off"
+            placeholder={t("workflow.example")}
+            onChange={(changed) => setName(changed.target.value)}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={ids.slug}>{t("slug")}</FieldLabel>
+          <Input
+            id={ids.slug}
+            value={slug}
+            className="font-mono"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={takenBy !== undefined}
+            onChange={(changed) => setTypedSlug(changed.target.value)}
+          />
+          {takenBy && (
+            <FieldError>{t("workflow.slugOf", { file: fileName(takenBy.path) })}</FieldError>
+          )}
+        </Field>
+      </div>
+      {route && !bringsApi && <ElementFolderField folder={elementFolder} disabled={sending} />}
       {!route && (
         <div className="flex flex-col gap-2">
           {/* The group says its own name: this one is for the eye. */}
@@ -550,7 +569,11 @@ export function NewWorkflowDialog({
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor={ids.path}>{t("workflow.path")}</FieldLabel>
+            {route ? (
+              <RequiredLabel htmlFor={ids.path}>{t("workflow.path")}</RequiredLabel>
+            ) : (
+              <FieldLabel htmlFor={ids.path}>{t("workflow.path")}</FieldLabel>
+            )}
             <Input
               id={ids.path}
               value={routePath}
