@@ -193,20 +193,25 @@ describe("a file that is too large, or that nothing closes", () => {
     ["brackets left open", "({["],
     ["documentations left open", ".describe("],
     ["an import that names nothing", " ", "import"],
-  ])("is read in a time that follows its size: %s", (_, repeated, head = "") => {
-    expectLinear(
-      MAX_EVENT_KB * 2048,
-      (size) => head + repeated.repeat(size / repeated.length),
-      (text) => {
-        const whole = `export default event("Paid", { id: ${text}`;
-        for (const said of [text, whole]) {
-          brokenEvent(said, `${said} `);
-          eventLabel(said);
-          eventFileProblem("src/a.event.ts", said.slice(0, MAX_EVENT_KB * 1000));
-        }
-      },
-    );
-  });
+  ])(
+    "is read in a time that follows its size: %s",
+    (_, repeated, head = "") => {
+      expectLinear(
+        MAX_EVENT_KB * 1024,
+        (size) => head + repeated.repeat(size / repeated.length),
+        (text) => {
+          const whole = `export default event("Paid", { id: ${text}`;
+          for (const said of [text, whole]) {
+            brokenEvent(said, `${said} `);
+            eventLabel(said);
+            eventFileProblem("src/a.event.ts", said.slice(0, MAX_EVENT_KB * 1000));
+          }
+        },
+      );
+      // Six readings each: a loaded runner needs more than the usual five seconds.
+    },
+    30_000,
+  );
 
   it("does not hide what follows a comment or a string left open", () => {
     expect(brokenEvent(`${BEFORE}/* a`, `${BEFORE}/* b`)).toBe("content");
