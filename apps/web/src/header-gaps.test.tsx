@@ -112,7 +112,6 @@ describe("the bar of the editor", () => {
     }
     await expect.poll(() => gapsOfBar().length, SOON).toBeGreaterThan(2);
     const gaps = gapsOfBar();
-    console.log(`GAPS ${width} ${linked} ${errors}: ${gaps.map((g) => g.toFixed(1)).join(" ")}`);
     for (const one of gaps) expect(Math.abs(one - gap())).toBeLessThan(0.6);
   });
 });
