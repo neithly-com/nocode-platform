@@ -2,6 +2,9 @@ import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { Logger } from "@nestjs/common";
+
+import { isMissing, messageOf } from "#src/failures";
 import type { Job } from "#src/jobs";
 import { Locks } from "#src/locks";
 import { InvalidRequest, PROJECT_ID } from "#src/names";
@@ -86,6 +89,7 @@ const UNWRITTEN = ".json.migrations";
  * user could change them.
  */
 export class DevStore {
+  private readonly logger = new Logger(DevStore.name);
   private readonly dir: string;
   /** One change of the store at a time: the ports of a project depend on those of the others. */
   private readonly locks = new Locks();
@@ -183,7 +187,8 @@ export class DevStore {
   private async names() {
     try {
       return await readdir(this.dir);
-    } catch {
+    } catch (error) {
+      if (!isMissing(error)) this.logger.warn(`The folder of Dev is not read: ${messageOf(error)}`);
       return [];
     }
   }

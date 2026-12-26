@@ -1,8 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { request } from "undici";
 import { z } from "zod";
 
 import { type ApiEnv, ENV } from "#src/env";
+import { messageOf } from "#src/projects/background";
 
 /** Who GitHub says signed in: its number, its login, and a verified address if it has one. */
 export type GithubIdentity = {
@@ -27,6 +28,7 @@ export class GithubFailed extends Error {}
  */
 @Injectable()
 export class GithubClient {
+  private readonly logger = new Logger(GithubClient.name);
   constructor(@Inject(ENV) private readonly env: ApiEnv) {}
 
   enabled() {
@@ -89,7 +91,10 @@ export class GithubClient {
     const user = await this.json(userSchema, "https://api.github.com/user", { headers: auth });
     const emails = await this.json(emailsSchema, "https://api.github.com/user/emails", {
       headers: auth,
-    }).catch(() => []);
+    }).catch((error: unknown) => {
+      this.logger.warn(`The emails of a GitHub account are not read: ${messageOf(error)}`);
+      return [];
+    });
     const address = emails.find((one) => one.primary && one.verified);
     return {
       id: user.id,

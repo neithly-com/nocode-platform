@@ -113,6 +113,20 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   except `.env.example`, which holds names and dummy values only.
 - Never destroy data or history without asking: Docker volumes, the dev database (tests have
   their own), `git reset --hard`, `git push --force`, deleting a branch.
+- Size and types: a source file holds 300 lines at most, tests included, and a file holds no forced
+  type (`!`, `as X`; `as const` is fine, and tests are left out). The files already over a ceiling
+  are listed in `scripts/code-limits.json` with their count, which can only go down: CI
+  (`pnpm code-limits`) fails on a file that grows, a new one over 300 lines or a forced type added; a count that went
+  down is only a notice, and `pnpm code-limits --update` lowers it. Never raise an
+  entry, never add one: split the file, or write the type so that it needs no cast. A file that
+  moves carries its entry in the same commit, by hand.
+- Caught errors: an error that is caught keeps its cause in the log (`logger.warn` with the
+  message, never a secret), unless it is an expected case that a comment says so: a file that may
+  not exist, a process already gone, input that may not parse. `catch {}` and `.catch(() => undefined)`
+  on a call that can fail for a reason that matters (the network, the executor, the database, a
+  secret that no longer opens, a cleanup that leaves something behind) are not allowed. In the API,
+  `messageOf` and `bestEffort` (`projects/background.ts`); in the executor, `messageOf` and `logged`
+  (`failures.ts`).
 - Imports have no file extension. App-internal imports use `#src/*` (package.json `imports`;
   React apps mirror it in `vite.config.ts`), scripts use `#scripts/*`: Node runs them as they
   are. Non-TS files (CSS) are imported relatively.

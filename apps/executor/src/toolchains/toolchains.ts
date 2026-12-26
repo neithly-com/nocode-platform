@@ -3,9 +3,11 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { delimiter, join, sep } from "node:path";
 
+import { Logger } from "@nestjs/common";
 import { type AppKind, kindOfManifest, type Tool } from "@repo/extensions";
 
 import { runCommand } from "#src/command";
+import { isMissing, messageOf } from "#src/failures";
 
 /** The platform a tool is downloaded for: `linux-x64`, `darwin-arm64`… */
 export const PLATFORM = `${process.platform}-${process.arch}`;
@@ -31,6 +33,7 @@ const DONE = ".installed";
  * kept for every project. A guest's language costs nothing to an instance that runs none.
  */
 export class Toolchains {
+  private readonly logger = new Logger(Toolchains.name);
   private readonly installing = new Map<string, Promise<string>>();
 
   constructor(
@@ -81,7 +84,8 @@ export class Toolchains {
     let entries;
     try {
       entries = await readdir(this.dir, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      if (!isMissing(error)) this.logger.warn(`The tools are not listed: ${messageOf(error)}`);
       return [];
     }
     const removed: string[] = [];

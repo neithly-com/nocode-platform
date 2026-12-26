@@ -6,6 +6,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
+  Logger,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 import { type RawData, WebSocket, WebSocketServer } from "ws";
@@ -14,6 +15,7 @@ import { ProjectAccess } from "#src/accounts/project-access";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { type ApiEnv, ENV } from "#src/env";
 import { isAllowedHost } from "#src/host-check";
+import { messageOf } from "#src/projects/background";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -75,6 +77,7 @@ function refuse(socket: Duplex, status: number, title: string) {
  */
 @Injectable()
 export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(LanguageServerRelay.name);
   private readonly sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE });
 
   constructor(
@@ -167,7 +170,8 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     void (async () => {
       try {
         await this.repositories.existing(projectId);
-      } catch {
+      } catch (error) {
+        this.logger.warn(`The repository of ${projectId} is not read: ${messageOf(error)}`);
         close(RELAY_CLOSE.noRepository, "no_repository");
         return;
       }

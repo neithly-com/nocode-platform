@@ -7,7 +7,6 @@ import { SDK_FOLDER } from "@repo/extensions/apply";
 import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import {
   type BlockingMigrations,
-  type MigrationFix,
   type MigrationTrial,
   type commitDraftsSchema,
   commitTitleProblem,
@@ -16,7 +15,6 @@ import {
   draftConflicts,
   findSecrets,
   MAX_DRAFT_LENGTH,
-  type MigrationHint,
   type deleteFileSchema,
   type moveDraftSchema,
   type RepositorySearch,
@@ -31,9 +29,14 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
-import { inBackground } from "#src/projects/background";
+import { inBackground, messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
+import {
+  fixMessage,
+  migrationMessage,
+  removalMessage,
+} from "#src/projects/branches/draft-messages";
 import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
@@ -157,7 +160,10 @@ export class DraftsService {
         ...paths.filter((path) => !gone.has(path)),
         ...touched.filter((row) => row.content !== null).map((row) => row.path),
       ].filter((path) => !path.endsWith("/.gitkeep"));
-    } catch {
+    } catch (error) {
+      this.logger.warn(
+        `The files of ${branch} in ${projectId} are not listed: ${messageOf(error)}`,
+      );
       left = undefined;
     }
     const goes = (folder: string) => {
@@ -215,7 +221,10 @@ export class DraftsService {
     let paths: readonly string[];
     try {
       ({ paths } = await this.executor.fileList(projectId, branch));
-    } catch {
+    } catch (error) {
+      this.logger.warn(
+        `The files of ${branch} in ${projectId} are not listed: ${messageOf(error)}`,
+      );
       return [];
     }
     const said = new Set([...rows.map((row) => row.path), ...decided.map((change) => change.path)]);
@@ -1650,50 +1659,6 @@ export class DraftsService {
     this.dev.inBackground(projectId, () => this.dev.redeploy(projectId, { branch }));
   }
 }
-
-/** A thing of the schema as a sentence names it: its table and its name, the schema if not public. */
-const schemaName = (entity: string[]) => entity.join(".").replace(/^public\./, "");
-
-/** The message of a migration written with answers: what was renamed, what is new. */
-function migrationMessage(hints: MigrationHint[]) {
-  const renamed = hints.flatMap((hint) =>
-    hint.type === "rename" ? [`${schemaName(hint.from)} → ${schemaName(hint.to)}`] : [],
-  );
-  const created = hints.flatMap((hint) =>
-    hint.type === "create" ? [schemaName(hint.entity)] : [],
-  );
-  return [
-    "chore: database migration",
-    ...(hints.length > 0 ? [""] : []),
-    ...(renamed.length > 0 ? [`Renamed: ${renamed.join(", ")}`] : []),
-    ...(created.length > 0 ? [`Added: ${created.join(", ")}`] : []),
-  ].join("\n");
-}
-
-/** The message of the commit that corrects the columns Dev refuses: what each fix does. */
-const fixMessage = (fixes: MigrationFix[], undoAll: boolean | undefined) =>
-  undoAll
-    ? "fix: undo the changes of the tables that Dev refuses"
-    : [
-        "fix: correct the columns that Dev refuses",
-        "",
-        ...fixes.map((fix) =>
-          fix.action === "value"
-            ? `- ${fix.table}.${fix.column}: rows there take a value`
-            : fix.action === "optional"
-              ? `- ${fix.table}.${fix.column}: made optional`
-              : `- ${fix.table}.${fix.column}: put back as it was`,
-        ),
-      ].join("\n");
-
-/** The message of the commit that removes migrations: which ones. */
-const removalMessage = (names: string[]) =>
-  [
-    "chore: remove the migrations that block Dev",
-    "",
-    "No environment applied them:",
-    ...names.map((name) => `- ${name}`),
-  ].join("\n");
 
 /**
  * Whether `row` adds the empty `.gitkeep` of a folder that another file added by the same commit

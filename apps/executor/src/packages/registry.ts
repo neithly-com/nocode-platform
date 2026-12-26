@@ -1,5 +1,9 @@
+import { Logger } from "@nestjs/common";
+
+import { messageOf } from "#src/failures";
 import { InvalidRequest } from "#src/names";
 import { packageName, packageVersion } from "#src/packages/package-rules";
+import { licenseOf, type Packument, urlOf, type Version } from "#src/packages/packument";
 import { PackumentScanner } from "#src/packages/packument-scan";
 import { readmeOfTarball } from "#src/packages/tarball-readme";
 import { NotFound } from "#src/repository";
@@ -93,6 +97,7 @@ export class RegistryUnavailable extends Error {}
 const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall"] as const;
 
 export class Registry {
+  private readonly logger = new Logger(Registry.name);
   /** The address of the registry, with no slash at its end. */
   private readonly base: string;
 
@@ -251,7 +256,9 @@ export class Registry {
             "application/vnd.npm.install-v1+json",
           )) as { versions?: Record<string, { hasInstallScript?: unknown }> };
           if (document.versions?.[entry.version]?.hasInstallScript === true) found.push(entry.name);
-        } catch {
+        } catch (error) {
+          // Taken as one that has scripts: a package that cannot be checked is not let through.
+          this.logger.warn(`The scripts of ${entry.name} are not read: ${messageOf(error)}`);
           found.push(entry.name);
         }
       }
@@ -294,7 +301,8 @@ export class Registry {
           },
         ];
       });
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The advisories are not read: ${messageOf(error)}`);
       return null;
     }
   }
@@ -491,58 +499,4 @@ function lastPublishedOf(times: Record<string, string>, versions: readonly strin
   return dates.length === 0
     ? null
     : dates.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
-}
-
-type Packument = {
-  description?: string;
-  license?: unknown;
-  repository?: unknown;
-  readme?: unknown;
-  maintainers?: unknown;
-  time?: Record<string, string>;
-  "dist-tags"?: Record<string, string>;
-  versions?: Record<string, Version>;
-};
-
-type Version = {
-  description?: string;
-  license?: unknown;
-  deprecated?: unknown;
-  scripts?: Record<string, unknown>;
-  types?: unknown;
-  typings?: unknown;
-  exports?: unknown;
-  dependencies?: Record<string, string>;
-  peerDependencies?: Record<string, string>;
-  peerDependenciesMeta?: Record<string, { optional?: boolean } | undefined>;
-  repository?: unknown;
-  homepage?: unknown;
-  readme?: unknown;
-  dist?: { tarball?: unknown };
-};
-
-/** The old forms of a licence field: a string, or `{ type }`. */
-function licenseOf(value: unknown) {
-  if (typeof value === "string") return value;
-  if (value && typeof value === "object" && "type" in value) {
-    return typeof value.type === "string" ? value.type : null;
-  }
-  return null;
-}
-
-/** An https address to show, from the string or the object a manifest holds. */
-function urlOf(value: unknown) {
-  const raw =
-    typeof value === "string"
-      ? value
-      : value && typeof value === "object" && "url" in value && typeof value.url === "string"
-        ? value.url
-        : null;
-  if (!raw) return null;
-  const cleaned = raw
-    .replace(/^git\+/, "")
-    .replace(/^git:\/\//, "https://")
-    .replace(/\.git$/, "");
-  // Only an https address is given back: a link in the console is never a script or a file.
-  return cleaned.startsWith("https://") ? cleaned : null;
 }

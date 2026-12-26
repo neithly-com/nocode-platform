@@ -1,7 +1,8 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { TOOL_UPDATE_OUTCOMES, TOOL_UPDATE_STEPS, type ToolUpdate } from "@repo/schemas";
 
 import { type ApiEnv, ENV } from "#src/env";
+import { messageOf } from "#src/projects/background";
 import { refuse } from "#src/refusals";
 import { TOOL_FETCH } from "#src/tool/tool-version.service";
 
@@ -35,6 +36,7 @@ const text = (value: unknown) => (typeof value === "string" ? value : null);
  */
 @Injectable()
 export class ToolUpdateService {
+  private readonly logger = new Logger(ToolUpdateService.name);
   constructor(
     @Inject(ENV) private readonly env: ApiEnv,
     @Inject(TOOL_FETCH) private readonly get: Fetch,
@@ -77,7 +79,8 @@ export class ToolUpdateService {
     try {
       const response = await this.call("GET", "/status");
       return response.ok ? this.shaped(await response.json()) : NOTHING;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The updater's status is not read: ${messageOf(error)}`);
       return NOTHING;
     }
   }
@@ -90,7 +93,8 @@ export class ToolUpdateService {
     let response: Response;
     try {
       response = await this.call("POST", "/update");
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The updater does not answer: ${messageOf(error)}`);
       throw refuse.unavailable("updater_silent", "The updater does not answer");
     }
     if (response.status === 409) {

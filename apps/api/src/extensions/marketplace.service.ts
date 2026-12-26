@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { type ApiEnv, ENV } from "#src/env";
 import type { Fetch } from "#src/extensions/github";
+import { messageOf } from "#src/projects/background";
 import { refuse } from "#src/refusals";
 
 /** How long the index of the registry is kept before it is read again: it is rebuilt hourly. */
@@ -108,7 +109,8 @@ export class MarketplaceService {
   async entries(): Promise<readonly Listed[]> {
     try {
       return (await this.listed()).extensions;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The registry's extensions are not listed: ${messageOf(error)}`);
       return [];
     }
   }
@@ -210,7 +212,8 @@ export class MarketplaceService {
         signal: AbortSignal.timeout(20_000),
       });
       return response.ok ? await response.text() : undefined;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`${url} not read: ${messageOf(error)}`);
       return undefined;
     }
   }

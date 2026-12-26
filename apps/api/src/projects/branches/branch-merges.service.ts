@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { LOCK_FILE } from "@repo/extensions/apply";
-import { lockBreaks, lockProblems } from "@repo/extensions/dependencies";
-import { type Lock, readLock } from "@repo/extensions/lock";
+import { lockProblems } from "@repo/extensions/dependencies";
+import { readLock } from "@repo/extensions/lock";
 import {
   hasConflictMarks,
   type mergeMergeRequestSchema,
@@ -9,9 +9,10 @@ import {
 } from "@repo/schemas";
 import type { z } from "zod";
 
-import { bestEffort, inBackground } from "#src/projects/background";
+import { bestEffort, inBackground, messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { lockFixes } from "#src/projects/branches/lock-fixes";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
@@ -73,7 +74,14 @@ export class BranchMergesService {
     );
     if (rewritten.length === 0) return comparison;
     // What Dev says is a help: when it cannot be read, the warning stays, as before.
-    const blocking = await this.drafts.blockingMigrations(projectId, target).catch(() => undefined);
+    const blocking = await this.drafts
+      .blockingMigrations(projectId, target)
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `The migrations Dev holds are not read for ${projectId}: ${messageOf(error)}`,
+        );
+        return undefined;
+      });
     if (blocking === undefined) return comparison;
     if (blocking.heldBy !== null || blocking.migrations.length === 0) return comparison;
     const never = new Set(
@@ -253,7 +261,7 @@ export class BranchMergesService {
       return {
         problems: lockProblems(lock),
         conflict: false,
-        fixes: this.fixes(lock, ancestor, theirs),
+        fixes: lockFixes(lock, ancestor, theirs),
       };
     } catch (error) {
       // A lock a person broke by hand, or one a newer tool wrote: said, not a failure of the dialog.
@@ -264,37 +272,6 @@ export class BranchMergesService {
         fixes: [],
       };
     }
-  }
-
-  /**
-   * What the dialog can offer for each requirement a missing extension breaks: put back the
-   * extension the source branch removed since the last commit in common, when it gives what is
-   * lacking. Removing the one that needs it is offered whatever the case.
-   */
-  private fixes(merged: Lock, ancestor: string, theirs: string) {
-    const was = readLock(ancestor === "" ? undefined : ancestor).extensions;
-    const source = readLock(theirs === "" ? undefined : theirs).extensions;
-    const removed = Object.entries(was).filter(([key]) => !(key in source));
-    return lockBreaks(merged).map(({ broken, lacks }) => {
-      const given = removed.find(([key, locked]) =>
-        "extension" in lacks
-          ? key === lacks.extension.replace("/", "--")
-          : (locked.provides ?? []).includes(lacks.capability),
-      );
-      const slugOf = (id: string) => id.split("/").pop() ?? id;
-      return {
-        broken: { key: broken, name: broken.replace("--", "/") },
-        lacks: "extension" in lacks ? lacks.extension : lacks.capability,
-        keep: given
-          ? {
-              id: given[1].id,
-              slug: slugOf(given[1].id),
-              name: given[1].id,
-              apps: given[1].apps,
-            }
-          : null,
-      };
-    });
   }
 
   private async refetchAfter(projectId: string, error: unknown) {

@@ -14,7 +14,8 @@ import { and, eq, TransactionRollbackError } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
-import { bestEffort, inBackground } from "#src/projects/background";
+import { bestEffort, inBackground, messageOf } from "#src/projects/background";
+import type { DevEnvironment, DevPlan } from "#src/projects/dev/dev-plan";
 import { storedVariables } from "#src/projects/dev/stored-variables";
 import {
   type EnvironmentKey,
@@ -39,19 +40,6 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** The branch of Dev when its environment names none (ADR 0020). */
 export const DEV_BRANCH = "dev";
-
-/** An environment that Dev may be: its id, its project, its branch. */
-type DevEnvironment = { id: string; projectId: string; branch: string | null };
-
-/** What a deploy of Dev asks of the executor: each API, and the key they share. */
-interface DevPlan {
-  environment: DevEnvironment;
-  apis: { id: string; slug: string }[];
-  key: string;
-  keySetAt: Date;
-  /** The variables given to it (ADR 0084). */
-  variables: Record<string, string>;
-}
 
 /**
  * Dev (ADR 0020, 0021): the environment the executor deploys at each commit on its branch. The
@@ -96,7 +84,10 @@ export class DevService {
     let kept: EnvironmentKey | null;
     try {
       kept = await environmentKey(tx, this.vault, environment.id);
-    } catch {
+    } catch (error) {
+      this.logger.warn(
+        `The key of ${environment.id} does not open, a new one is made: ${messageOf(error)}`,
+      );
       kept = null;
     }
     return {

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
 import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
@@ -32,7 +32,7 @@ import {
   type Resolution,
   resolveInstall,
 } from "@repo/extensions/dependencies";
-import { type Extension, extensionSchema } from "@repo/extensions/extension";
+import { extensionSchema } from "@repo/extensions/extension";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
@@ -57,13 +57,17 @@ import type {
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
+import { planDefaultOf, planSettingsOf } from "#src/extensions/plan-settings";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
+import { messageOf } from "#src/projects/background";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
+
+export { planDefaultOf, planSettingsOf };
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -114,6 +118,7 @@ type Shown = { head: string; read: ReadShown };
  */
 @Injectable()
 export class ProjectExtensionsService {
+  private readonly logger = new Logger(ProjectExtensionsService.name);
   constructor(
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
@@ -583,7 +588,10 @@ export class ProjectExtensionsService {
             wholeWord: false,
             regex: false,
           })
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            this.logger.warn(`The search for ${name} failed: ${messageOf(error)}`);
+            return undefined;
+          });
         if (search === undefined || search.timedOut || search.truncated) return;
         const lines = search.files.flatMap(({ path, lines: hits }) =>
           hits.map(({ text }) => ({ path, text })),
@@ -977,7 +985,8 @@ export class ProjectExtensionsService {
     try {
       const read = await files;
       return (path: string) => read.get(path);
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The release ${release} is not read: ${messageOf(error)}`);
       this.releases.delete(release);
       return undefined;
     }
@@ -1131,33 +1140,6 @@ export class ProjectExtensionsService {
     const file = await this.executor.file(projectId, branch, path).catch(ifMissing);
     return file?.content ?? undefined;
   }
-}
-
-/** What a setting that picks a plan takes when nothing is given. */
-export function planDefaultOf(
-  setting: Extract<NonNullable<Extension["settings"]>[string], { type: "boolean" | "choice" }>,
-) {
-  return setting.type === "boolean"
-    ? (setting.default ?? false)
-    : (setting.default ?? setting.options[0]!);
-}
-
-/** The values of the settings that pick a plan: those given, else their defaults. */
-export function planSettingsOf(extension: Extension, given: Record<string, boolean | string>) {
-  const settings: Record<string, boolean | string> = {};
-  for (const [name, setting] of Object.entries(extension.settings ?? {})) {
-    if (setting.type === "boolean") {
-      const value = given[name];
-      settings[name] = typeof value === "boolean" ? value : planDefaultOf(setting);
-    } else if (setting.type === "choice") {
-      const value = given[name];
-      settings[name] =
-        typeof value === "string" && setting.options.includes(value)
-          ? value
-          : planDefaultOf(setting);
-    }
-  }
-  return settings;
 }
 
 /** A version the instance does not hold yet, and where to import it from. */
