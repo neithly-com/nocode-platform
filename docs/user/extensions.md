@@ -58,10 +58,10 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 ![The window that adds a module to a project](images/en/extensions-add-module.webp)
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. Pick the branch, the applications and the settings. You can rename its tables and columns here: only the names in the database change, and an update keeps yours.
+2. The window goes by steps, each there only when it has something to ask. **Where to add it**: pick the branch, the applications and the settings. **Tables**, when the module brings some: rename its tables and columns here; only the names in the database change, and an update keeps yours. **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
 3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change. If a file it writes was saved in the meantime, from another tab for instance, nothing is written: start again.
 
-Before writing, the dialog shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
+Before writing, the last step shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
 
 | It plugs into                | What it can do                                        |
 | ---------------------------- | ----------------------------------------------------- |
