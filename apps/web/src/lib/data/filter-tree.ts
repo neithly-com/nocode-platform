@@ -16,6 +16,8 @@ export const FILTER_OPS = [
   "contains",
   "null",
   "notNull",
+  // Revision 29: the rows whose value, or values over several columns, another row holds too.
+  "duplicate",
 ] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 
@@ -35,6 +37,35 @@ export const MAX_FILTER_DEPTH = 5;
 
 /** At most this many filters and groups in a list or a group, as the admin API reads. */
 export const MAX_FILTER_ITEMS = 20;
+
+/**
+ * What a filter `duplicate` keeps of a uniqueness besides its own column: the other columns it
+ * covers, and whether it takes `Ann` and `ann` for one value. The value of the filter in the
+ * address is this as JSON; none when it is a single column compared as written.
+ */
+export function duplicateScope(columns: string[], ignoreCase: boolean): string | undefined {
+  const others = columns.slice(1);
+  if (others.length === 0 && !ignoreCase) return undefined;
+  return JSON.stringify({
+    ...(others.length > 0 && { with: others }),
+    ...(ignoreCase && { ignoreCase: true }),
+  });
+}
+
+/** The list as the admin API reads it: the scope of a `duplicate` is an object, not its JSON. */
+export function forTheApi(nodes: readonly DataFilterNode[]): unknown[] {
+  return nodes.map((node): unknown => {
+    if ("all" in node) return { all: forTheApi(node.all) };
+    if ("any" in node) return { any: forTheApi(node.any) };
+    if (node.op !== "duplicate") return node;
+    try {
+      const value: unknown = node.value === undefined ? undefined : JSON.parse(node.value);
+      return { column: node.column, op: node.op, ...(value === undefined ? {} : { value }) };
+    } catch {
+      return { column: node.column, op: node.op };
+    }
+  });
+}
 
 const isAll = (node: DataFilterNode): node is { all: DataFilterNode[] } => "all" in node;
 const isAny = (node: DataFilterNode): node is { any: DataFilterNode[] } => "any" in node;

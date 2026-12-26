@@ -115,8 +115,10 @@
       "gte": "est supérieur ou égal à",
       "contains": "contient",
       "null": "est vide",
-      "notNull": "n'est pas vide"
+      "notNull": "n'est pas vide",
+      "duplicate": "est partagé avec une autre ligne"
     },
+    "duplicateScope": "Comparé avec les autres colonnes de l'unicité, comme le fait son index.",
     "zone": "À l'heure de {{zone}}",
     "title": "Filtres de {{name}}",
     "filter": "Filtre {{number}}"

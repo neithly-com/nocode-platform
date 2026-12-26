@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   type DataFilterNode,
   dataFilterNodeSchema,
+  duplicateScope,
   filterDepth,
+  forTheApi,
   leavesOf,
   MAX_FILTER_DEPTH,
   nodesOf,
@@ -83,5 +85,35 @@ describe("the limits of the filters", () => {
     expect(
       dataFilterNodeSchema.safeParse({ any: Array.from({ length: 21 }, () => status) }).success,
     ).toBe(false);
+  });
+});
+
+describe("the filter of the rows that another row shares (revision 29)", () => {
+  it("keeps the other columns of a uniqueness and its case in the value, none for one column as written", () => {
+    expect(duplicateScope(["email"], false)).toBeUndefined();
+    expect(JSON.parse(duplicateScope(["email"], true)!)).toEqual({ ignoreCase: true });
+    expect(JSON.parse(duplicateScope(["city", "code"], false)!)).toEqual({ with: ["code"] });
+    expect(JSON.parse(duplicateScope(["city", "code", "kind"], true)!)).toEqual({
+      with: ["code", "kind"],
+      ignoreCase: true,
+    });
+  });
+
+  it("is kept by the address, and the API reads its scope as an object", () => {
+    const filter = {
+      column: "city",
+      op: "duplicate" as const,
+      value: duplicateScope(["city", "code"], true),
+    };
+    expect(dataFilterNodeSchema.safeParse(filter).success).toBe(true);
+    expect(forTheApi([status, { any: [filter, { column: "id", op: "duplicate" }] }])).toEqual([
+      status,
+      {
+        any: [
+          { column: "city", op: "duplicate", value: { with: ["code"], ignoreCase: true } },
+          { column: "id", op: "duplicate" },
+        ],
+      },
+    ]);
   });
 });
