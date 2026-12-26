@@ -135,3 +135,27 @@ export function versionInRange(text: string, rangeText: string) {
 export function hasUpperBound(range: Range) {
   return range.comparators.some(({ op }) => op === "<" || op === "<=" || op === "=");
 }
+
+/** The lowest version of a range: the bound it starts at. */
+const lowest = (range: Range) =>
+  range.comparators.find(({ op }) => op === ">=" || op === ">" || op === "=")?.version;
+
+/** Whether a version can be in both ranges; true when one of them is not one this tool reads. */
+export function rangesMeet(a: string, b: string) {
+  const [left, right] = [parseRange(a), parseRange(b)];
+  if (left === undefined || right === undefined) return true;
+  const [low, other] = [lowest(left), lowest(right)];
+  if (low === undefined || other === undefined) return true;
+  // Two spans meet when the higher of their starts is in the other.
+  return satisfies(low, right) || satisfies(other, left);
+}
+
+/** Whether two ranges start in one major; before 1.0 a minor counts as one, as SemVer has it. */
+export function sameMajor(a: string, b: string) {
+  const [low, other] = [a, b].map((text) => {
+    const range = parseRange(text);
+    return range && lowest(range);
+  });
+  if (!low || !other) return true;
+  return low.major === other.major && (low.major > 0 || low.minor === other.minor);
+}

@@ -57,7 +57,7 @@ export type ColumnComponent = {
         title: string;
         badge?: string | undefined;
         badges?: { when: string; text: Words }[] | undefined;
-        bypass?: { when: string; text: Words } | undefined;
+        bypass?: { when: string; text: Words; with?: string | undefined } | undefined;
       }
     | undefined;
   title?: Words | undefined;
@@ -418,8 +418,18 @@ const column = z.object({
         .array(z.object({ when: z.string().min(1).max(100), text }))
         .max(5)
         .optional(),
-      /** Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). */
-      bypass: z.object({ when: z.string().min(1).max(100), text }).optional(),
+      /**
+       * Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). With
+       * `with`, only while the root of the same document also holds `true` there: an option that can
+       * be switched off (`adminBypass`) must not leave the text saying a role still passes.
+       */
+      bypass: z
+        .object({
+          when: z.string().min(1).max(100),
+          text,
+          with: z.string().min(1).max(100).optional(),
+        })
+        .optional(),
     })
     .optional(),
   title: text.optional(),

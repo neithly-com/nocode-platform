@@ -508,6 +508,32 @@ describe("the icon and the banner an author gives", () => {
     expect(other.element().querySelector("svg")).not.toBeNull();
   });
 
+  it("takes the icon of its listing when the installed version brings none", async () => {
+    // A version published before icons were allowed: the card and the page keep the face the
+    // marketplace gives it (the installed one has `icon: null`).
+    const listedIcon = "https://raw.example/fastapi/icon.svg";
+    worker.use(
+      http.get("*/marketplace", () =>
+        HttpResponse.json({
+          ...market,
+          extensions: market.extensions.map((item) =>
+            item.key === "fastapi" ? { ...item, icon: listedIcon } : item,
+          ),
+        }),
+      ),
+      http.get(
+        listedIcon,
+        () => new HttpResponse(drawing, { headers: { "Content-Type": "image/svg+xml" } }),
+      ),
+    );
+    const screen = await renderApp("/extensions");
+
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.poll(() => imageOf(card)?.getAttribute("src")).toBe(listedIcon);
+    // Django is not listed: nothing to take, it keeps the mark of its type.
+    expect(imageOf(screen.getByRole("listitem").filter({ hasText: "Django" }))).toBeNull();
+  });
+
   it("falls back to the mark of its type when the tool refuses the file", async () => {
     worker.use(
       // Another address than the other tests, whose image the browser keeps and would not ask again.

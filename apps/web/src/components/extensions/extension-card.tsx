@@ -11,7 +11,7 @@ import {
   TierBadge,
   UnlistedTag,
 } from "#src/components/extensions/extension-look";
-import type { listingOf } from "#src/components/extensions/listing";
+import { type listingOf, withListedIcon } from "#src/components/extensions/listing";
 import { MaintenanceChips } from "#src/components/extensions/maintenance";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
@@ -53,7 +53,7 @@ export function ExtensionCard({
       <div aria-hidden className={cn("h-1.5 shrink-0", color.swatch)} />
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div className="flex min-w-0 items-start gap-3">
-          <ExtensionMark extension={extension} />
+          <ExtensionMark extension={withListedIcon(extension, listing)} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Heading className="min-w-0 text-base font-semibold">
               {/* The whole card is its target, its name what a screen reader hears. */}

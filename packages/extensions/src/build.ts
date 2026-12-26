@@ -2,7 +2,7 @@ import { matchesGlob } from "node:path";
 
 import { slugOf } from "./extension";
 import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
-import { withTablePrefix } from "./short-writing";
+import { providerName, withTablePrefix } from "./short-writing";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -156,6 +156,40 @@ function categoryOf(text: string, slug: string) {
     : (given(ownKeys(text, short), "category") ?? slug);
 }
 
+/**
+ * What `export default signIn("Email and password", …)` (or `roles(…)`) says: the kind of provider
+ * and its name.
+ */
+function shortSignIn(text: string) {
+  const name = /\bexport\s+default\s+(signIn|roles)\s*\(\s*(?:["'`]([^"'`]+)["'`])?/.exec(text);
+  return name
+    ? {
+        kind: name[1] === "roles" ? "roles" : "auth",
+        name: name[2] === undefined ? undefined : providerName(name[2]),
+      }
+    : undefined;
+}
+
+/** The hook point each function of `hook` is for. */
+const SHORT_HOOKS: Record<string, string> = {
+  beforeRequest: "api.request@1",
+  personCreated: "api.person-created@1",
+  nestModule: "nestjs.imports@1",
+};
+
+/**
+ * What `export default hook.beforeRequest({ order: "first" }, …)` says: its point, and the object of
+ * its own keys, the one the call is given (not what its handler holds).
+ */
+function shortHook(text: string) {
+  const call = /\bexport\s+default\s+hook\s*\.\s*(\w+)\s*\(/.exec(text);
+  if (!call) return undefined;
+  // A handler as the only argument is no options object: its body would be read as one.
+  const rest = text.slice(call.index + call[0].length);
+  const options = call[1] === "nestModule" || /^\s*\{/.test(rest);
+  return { at: SHORT_HOOKS[call[1]!], own: options ? ownKeys(text, call[0]) : "" };
+}
+
 /** A licence file at the root of a module, whatever its extension. */
 const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 
@@ -208,8 +242,9 @@ export function buildPlans(
       }
     }
     for (const file of of(".provider.ts")) {
-      const kind = given(files[file]!, "kind");
-      const name = given(files[file]!, "name");
+      const short = shortSignIn(files[file]!);
+      const kind = short ? short.kind : given(files[file]!, "kind");
+      const name = short ? short.name : given(files[file]!, "name");
       if (kind === undefined || name === undefined) {
         problems.push(`${file}: its kind and its name are not written as strings`);
       } else operations.push({ op: "provider", kind, name, file });
@@ -232,8 +267,9 @@ export function buildPlans(
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {
-      const text = ownKeys(files[file]!, "defineHook(");
-      const at = given(text, "at");
+      const short = shortHook(files[file]!);
+      const text = short ? short.own : ownKeys(files[file]!, "defineHook(");
+      const at = short ? short.at : given(text, "at");
       const order = given(text, "order");
       if (at === undefined || !HOOK_POINT.test(at)) {
         problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);
