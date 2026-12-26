@@ -152,9 +152,11 @@ export function scopeOf(run: { event: string; pull_requests?: { number: number }
 
 async function main() {
   const repository = process.env.GITHUB_REPOSITORY!;
-  // The token of the workflow reads; only the App's posts, and only reviews.
-  const read = process.env.GITHUB_TOKEN!;
+  // The token of the App reads as well as posts: the one of the workflow has 1 000 requests an hour
+  // for the whole repository, all runs together, and this job asked for far more than that (#2031).
+  // The App's own quota is apart. It reads what it needs of a pull request, and only posts reviews.
   const write = process.env.SIGNER_TOKEN!;
+  const read = write;
   const { workflow_run: run } = JSON.parse(
     readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"),
   ) as {

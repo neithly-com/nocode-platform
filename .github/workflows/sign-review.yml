@@ -50,9 +50,9 @@ jobs:
           private-key: ${{ secrets.EUNBI_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
+          permission-metadata: read
 
       - name: Sign the verdicts
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           SIGNER_TOKEN: ${{ steps.app.outputs.token }}
         run: node scripts/sign-review.ts
