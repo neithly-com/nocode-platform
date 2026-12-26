@@ -1,7 +1,7 @@
 /**
  * Leaves out of a tar stream what a backup does not need: the packages of the projects. The links
  * of `node_modules` and of the shared store are rebuilt from the lockfiles, and they are the most
- * of the volume; an archive of them is large, and links in it would point at a store that is not
+ * of the volume, with the caches of the tools in the home of each project; an archive of them is large, and links in it would point at a store that is not
  * there. Docker's archive call cannot exclude, so the stream is read as it comes (no file of it is
  * kept) and the entries of those folders, with their data, are dropped. Nothing else changes.
  * No dependency: the updater has none.
@@ -10,8 +10,23 @@
 /** The folders of a project's data a backup does not keep, by their name in any path. */
 const CACHES = new Set(["node_modules", ".pnpm-store", ".store-view", ".shared-store"]);
 
-/** Whether a path of the archive is, or is under, a folder a backup leaves out. */
-export const isCache = (path: string) => path.split("/").some((part) => CACHES.has(part));
+/**
+ * The folders a project's system user fills under its own folder, `workspaces/<id>/`: the tools'
+ * caches and the pnpm store of its home. Only there, so that no other `.cache` of the volume is lost.
+ */
+const HOME_CACHES = new Set([".cache", ".local"]);
+
+/**
+ * Whether a path of the archive is, or is under, a folder a backup leaves out. The guide's `tar`
+ * command (`docs/user/updates.md`) leaves out the same folders: change both together.
+ */
+export const isCache = (path: string) => {
+  const parts = path.split("/");
+  if (parts.some((part) => CACHES.has(part))) return true;
+  const workspaces = parts.indexOf("workspaces");
+  const home = parts[workspaces + 2];
+  return workspaces !== -1 && home !== undefined && HOME_CACHES.has(home);
+};
 
 const BLOCK = 512;
 
