@@ -166,7 +166,7 @@ To test the whole extension, with no project, `testExtension` finds its routes b
 tool does (from the folder the tests run in, or `root`), and answers calls to them:
 
 ```ts
-import { testExtension } from "@neithly/sdk/testing";
+import { testExtension } from "@repo/extension-sdk/testing";
 
 import extension from "./extension";
 

@@ -58,4 +58,30 @@ describe("testing an extension without a project", () => {
     expect(await app.get("/nothing")).toMatchObject({ status: 404 });
     expect(await app.get("/auth/login")).toMatchObject({ status: 404 });
   });
+
+  it("calls as a given user, with the rate limit of the application", async () => {
+    const app = await testExtension(extension, { root, services: { db } });
+    expect(await app.get("/auth/me")).toMatchObject({ status: 401 });
+    const admin = app.as({ id: "u1", roles: ["admin"] });
+    expect(await admin.get("/auth/me")).toMatchObject({ status: 200 });
+    // Still unsigned from the application it was made from.
+    expect(await app.get("/auth/me")).toMatchObject({ status: 401 });
+    for (let call = 0; call < 10; call++) await admin.post("/auth/login", login);
+    expect(await app.post("/auth/login", login)).toMatchObject({ status: 429 });
+  });
+
+  it("leaves out the files the extension excludes", async () => {
+    const app = await testExtension({ ...extension, exclude: ["src/me.route.ts"] }, { root });
+    expect(await app.get("/auth/me")).toMatchObject({ status: 404 });
+  });
+
+  it("reads a secret from the variables given, else a fixed value of its length", async () => {
+    const fixed = await testExtension(extension, { root });
+    expect((await fixed.get("/auth/key")).body).toEqual({ key: "x".repeat(32) });
+    const given = await testExtension(extension, {
+      root,
+      env: { BASIC_AUTH_SECRET: "s".repeat(40) },
+    });
+    expect((await given.get("/auth/key")).body).toEqual({ key: "s".repeat(40) });
+  });
 });
