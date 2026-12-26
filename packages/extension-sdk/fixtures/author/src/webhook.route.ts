@@ -1,4 +1,4 @@
-import { route } from "@neithly/sdk";
+import { route } from "@neithly-com/sdk";
 import { z } from "zod";
 
 import paymentReceived from "./payment-received.event";

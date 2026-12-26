@@ -1,5 +1,5 @@
-import { error, route } from "@neithly/sdk";
-import { column } from "@neithly/sdk/table";
+import { error, route } from "@neithly-com/sdk";
+import { column } from "@neithly-com/sdk/table";
 import { text } from "drizzle-orm/pg-core";
 import { z } from "zod";
 

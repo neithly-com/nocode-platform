@@ -171,7 +171,7 @@ describe("building the plans of a module", () => {
 
 describe("the events of an extension", () => {
   const built = (text: string) => buildPlans({ id: "acme/stripe" }, { "src/paid.event.ts": text });
-  const PAID = `import { event } from "@neithly/sdk";
+  const PAID = `import { event } from "@neithly-com/sdk";
 import { z } from "zod";
 export default event("Payment received", { label: z.string() });
 `;

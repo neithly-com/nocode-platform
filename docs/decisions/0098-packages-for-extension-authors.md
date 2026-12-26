@@ -27,7 +27,7 @@ give their extension away.
 
 ## Rejected
 
-- `@neithly/sdk`, the first name: the scope `@neithly` belongs to somebody else on npm. A name we do not
+- `@neithly-com/sdk`, the first name: the scope `@neithly` belongs to somebody else on npm. A name we do not
   hold could be published by them, and installed in the place of ours.
 - One package for both: an extension would install the command and its page (1.4 MB) to have types.
 - `npm create neithly-extension`: a third package, to do what the command does.
