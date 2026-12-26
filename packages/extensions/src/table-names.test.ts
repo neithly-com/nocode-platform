@@ -64,8 +64,8 @@ describe("the names of what a table file exports", () => {
   it("start with the name of the extension, a type as a type", () => {
     expect(tableExports("src/users.table.ts", USERS, "basic-auth")).toEqual([
       { name: "status", type: false, as: "basicAuthStatus" },
-      { name: "User", type: true, as: "BasicAuthUser" },
       { name: "users", type: false, as: "basicAuthUsers" },
+      { name: "User", type: true, as: "BasicAuthUser" },
     ]);
   });
 
@@ -82,6 +82,26 @@ describe("the names of what a table file exports", () => {
       "basicAuthA",
       "basicAuthC",
       "basicAuthD",
+    ]);
+  });
+
+  it("are read past a string that looks like a comment, and in a list of variables", () => {
+    const text = `export const files = table("files", { type: text().default("image/*") });
+/* Its folders. */
+export const folders = table("folders", { a: b, c: d }), kinds: Kind<A, B> = [1, 2];
+export const { on, off: none } = states;
+export const last = 1
+export const one = last === 1, two = "a, b = 1";
+`;
+    expect(tableExports("src/files.table.ts", text, "shop").map(({ name }) => name)).toEqual([
+      "files",
+      "folders",
+      "kinds",
+      "on",
+      "none",
+      "last",
+      "one",
+      "two",
     ]);
   });
 
@@ -114,8 +134,8 @@ describe("installing two extensions that name their tables alike", () => {
       .toBe(`// Written by the tool from neithly-studio.extensions.json (ADR 0051): the tables of the extensions.
 export {
   status as shopStatus,
-  type User as ShopUser,
   users as shopUsers,
+  type User as ShopUser,
 } from "@repo/ada--shop/src/users.table";
 export {
   status as clubStatus,
@@ -145,6 +165,13 @@ export {
     );
   });
 
+  it("gives a file whole when no export of it can be read, rather than leave its table out", () => {
+    const { after } = install(PROJECT, "ada/shop", {
+      "src/a.table.ts": `${FROM}table("a", {});\n`,
+    });
+    expect(after[REGISTRY]).toContain(`export * from "@repo/ada--shop/src/a.table";`);
+  });
+
   it("keeps the names of the code in a table a removal leaves behind", () => {
     const { changes } = planRemove({
       slug: "ada--shop",
@@ -154,7 +181,7 @@ export {
     });
 
     expect(applied(both.after, changes)[REGISTRY]).toContain(
-      `  users as shopUsers,\n} from "./kept/ada--shop/users.table";`,
+      `  type User as ShopUser,\n} from "./kept/ada--shop/users.table";`,
     );
   });
 });

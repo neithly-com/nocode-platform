@@ -14,15 +14,46 @@ const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 /** What a table file exports: its name there, `default` included, and whether it is only a type. */
 export type TableExport = { name: string; type: boolean; as: string };
 
-const COMMENT = /\/\*[^]*?\*\/|^\s*\/\/.*$/gm;
+/** Its strings are taken whole: the `/*` of `"image/*"` starts no comment. */
+const STRING_OR_COMMENT =
+  /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|\/\*[^]*?\*\/|\/\/.*/g;
+const withoutComments = (text: string) =>
+  text.replaceAll(STRING_OR_COMMENT, (found) => (found.startsWith("/") ? "" : found));
+
+const VARIABLES = /^export\s+(?:declare\s+)?(?:const|let|var)\s+/gm;
 const DECLARED =
-  /^export\s+(?:declare\s+)?(const|let|var|(?:async\s+)?function\*?|(?:abstract\s+)?class|enum|type|interface)\s+([A-Za-z_$][\w$]*)/gm;
+  /^export\s+(?:declare\s+)?((?:async\s+)?function\*?|(?:abstract\s+)?class|enum|type|interface)\s+([A-Za-z_$][\w$]*)/gm;
 const LISTED = /^export\s+(type\s+)?\{([^}]*)\}/gm;
 const DEFAULT = /^export\s+default\s+(?:([A-Za-z_$][\w$]*)\s*;?\s*$)?/m;
 
 /** Whether a table file gives all that another file exports, whose names cannot be read in it. */
-export const exportsAll = (content: string) =>
-  /^export\s+\*/m.test(content.replaceAll(COMMENT, ""));
+export const exportsAll = (content: string) => /^export\s+\*/m.test(withoutComments(content));
+
+/** The names a statement `const a = …, b = …` declares, from what follows its `const`. */
+function variablesOf(statement: string): string[] {
+  const unpacked = /^\{([^}]*)\}|^\[([^\]]*)\]/.exec(statement);
+  if (unpacked) {
+    return (unpacked[1] ?? unpacked[2])!
+      .split(",")
+      .flatMap((each) => /([\w$]+)\s*(?:=.*)?$/.exec(each.trim())?.[1] ?? []);
+  }
+  const names = [/^[\w$]+/.exec(statement)?.[0] ?? []].flat();
+  // What a string holds is no code.
+  const code = statement.replaceAll(STRING_OR_COMMENT, (found) => " ".repeat(found.length));
+  let depth = 0;
+  for (let at = 0; at < code.length; at++) {
+    if ("([{".includes(code[at]!)) depth++;
+    else if (")]}".includes(code[at]!)) depth--;
+    else if (depth > 0) continue;
+    // Its end, written or not: a statement that follows starts its line.
+    else if (code[at] === ";" || /^\n[A-Za-z@]/.test(code.slice(at, at + 2))) break;
+    else if (code[at] === ",") {
+      const next = /^\s*([\w$]+)\s*[:=](?![=>])/.exec(code.slice(at + 1))?.[1];
+      if (next !== undefined) names.push(next);
+    }
+  }
+  return names;
+}
 
 /** The name `packages/db` gives an export of the extension `slug`: `users` is `basicAuthUsers`. */
 function nameInProject(name: string, slug: string) {
@@ -37,10 +68,13 @@ function nameInProject(name: string, slug: string) {
 
 /** What a table file of the extension `slug` exports, each under its name in the project. */
 export function tableExports(file: string, content: string, slug: string): TableExport[] {
-  const text = content.replaceAll(COMMENT, "");
+  const text = withoutComments(content);
   // One name may be a value and a type: exporting the value gives both.
   const types = new Map<string, boolean>();
   const add = (name: string, type: boolean) => types.set(name, type && (types.get(name) ?? true));
+  for (const found of text.matchAll(VARIABLES)) {
+    for (const name of variablesOf(text.slice(found.index + found[0].length))) add(name, false);
+  }
   for (const [, kind, name] of text.matchAll(DECLARED)) {
     add(name!, kind === "type" || kind === "interface");
   }
@@ -100,7 +134,7 @@ export function nameProblems(files: Readonly<Record<string, string>>, slug: stri
   const taken = new Map<string, string>();
   for (const [file, content] of Object.entries(files)) {
     if (!file.endsWith(".ts")) continue;
-    const text = content.replaceAll(COMMENT, "");
+    const text = withoutComments(content);
     const enums = [...text.matchAll(ENUM)];
     if (!file.endsWith(".table.ts")) {
       if (enums.length > 0) {

@@ -104,11 +104,13 @@ describe("the table of a module file", () => {
   });
 });
 
-describe("a line that declares a table of the project", () => {
+describe("a file that declares a table of the project", () => {
   it.each([
     [`export const usersTable = snakeCase.table("users", {`, true],
     [`export const usersTable = pgTable('users', {`, true],
     [`export const users = table("users", {`, true],
+    // As a formatter leaves a table that has indexes.
+    [`export const usersTable = snakeCase.table(\n  "users",\n  {`, true],
     [`export const usersTable = snakeCase.table("users_old", {`, false],
     // In a schema of its own, it meets no table of `public`.
     [`export const users = wf.table("users", {`, false],

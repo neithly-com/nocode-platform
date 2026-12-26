@@ -230,22 +230,20 @@ function dbRegistry(
 ) {
   const written = writtenExports(registry);
   const line = (from: string, path: string, key: string) => {
-    const exports = exportsOf(path, nameInKey(key));
-    if (exports !== undefined) return exportLine(from, exports) ?? [];
-    return written.get(from) ?? `export * from "${from}";`;
+    const exports = exportsOf(path, nameInKey(key)) ?? [];
+    // Exports that cannot be read are given whole: a table left out would be dropped.
+    return exportLine(from, exports) ?? written.get(from) ?? `export * from "${from}";`;
   };
   const lines = [
     ...Object.entries(lock.extensions)
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .flatMap(([key, locked]) =>
-        locked.tables.flatMap(({ file }) =>
-          line(moduleOf(key, file), `packages/${key}/${file}`, key),
-        ),
+        locked.tables.map(({ file }) => line(moduleOf(key, file), `packages/${key}/${file}`, key)),
       ),
     ...Object.entries(lock.kept ?? {})
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .flatMap(([key, kept]) =>
-        kept.tables.flatMap(({ file }) =>
+        kept.tables.map(({ file }) =>
           line(`./kept/${key}/${keptName(file)}`, keptPath(key, file), key),
         ),
       ),
