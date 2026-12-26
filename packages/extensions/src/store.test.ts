@@ -75,10 +75,10 @@ describe("the extensions of an instance", () => {
   });
 
   // Imported before extensions were known by their owner: its folder keeps its name alone.
-  it("reads the folder the tests of the servers use, FastAPI with its model", () => {
+  it("reads the folder the tests of the servers use, Example Python with its model", () => {
     const store = new ExtensionStore(FIXTURE_EXTENSIONS);
-    expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "fastapi"]);
-    expect(store.find("neithly-com--fastapi")?.model).toBeDefined();
+    expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "example-python"]);
+    expect(store.find("neithly-com--example-python")?.model).toBeDefined();
   });
 
   // The API imports, the executor runs: neither restarts for it.

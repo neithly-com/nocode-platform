@@ -19,6 +19,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 1. Read the change's diff (`git diff <integration branch>...HEAD` or `gh pr diff <n>`).
 2. Find what changes for a user or a developer: screens, journeys, options, API, commands, configuration, environment variables, formats, migrations.
 3. Update the relevant documents listed in **profile: docs** (user docs, developer docs, spec, README, ADR index), in their existing style, and UI strings in every language of **profile: UI languages**. Without a profile, look for a `docs/` folder and the README.
+   On a public repo, when the change touches what the README shows or how to set up and contribute, or when you are asked to improve the repo's public face, follow `<second-brain>/resources/dev/vitrine-depot.md`. A new banner, logo or share image is shown to the owner first: make it, stop and report its path.
 4. Do not copy code: explain behaviour and point to the files.
 5. Remove or fix what has become wrong; never leave two contradicting versions.
 6. Commit on the current branch, in the feature's PR, with `docs(<scope>): …`.

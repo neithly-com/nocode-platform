@@ -22,10 +22,12 @@ import {
 import { projectsOf } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { errorMessage, FormError } from "#src/components/form";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { textLink } from "#src/components/ui/text-link";
+import { statusOf } from "#src/lib/api-error";
 import { projectLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -189,7 +191,7 @@ export function Update({
       ) : (
         <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5">
           <Button size="sm" className="self-start" disabled={busy} onClick={() => void update()}>
-            <ArrowUpCircle aria-hidden />
+            {busy ? <Spinner /> : <ArrowUpCircle aria-hidden />}
             {busy ? t("panel.updating") : t("panel.update", { version: newer.version })}
           </Button>
           <p className="text-xs text-muted-foreground">{t("panel.updateHint")}</p>
@@ -243,14 +245,13 @@ export function Uninstall({
       onRemoved();
       await changed();
     } catch (error) {
-      const failed = error as Error & { status?: number };
-      if (failed.status === 404) {
+      if (statusOf(error) === 404) {
         setOpen(false);
         onRemoved();
         await changed();
         return;
       }
-      setFailure(t("uninstall.failed", { reason: errorMessage(failed) }));
+      setFailure(t("uninstall.failed", { reason: errorMessage(error as Error) }));
     } finally {
       setBusy(false);
     }

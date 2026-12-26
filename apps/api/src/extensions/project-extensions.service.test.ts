@@ -452,7 +452,7 @@ describe("adding a module to a project", () => {
     });
     expect(preview.files).toContainEqual({ path: "apps/api/src/app.module.ts", change: "changed" });
     expect(preview.files).toContainEqual({
-      path: "packages/extension-sdk/src/nestjs.ts",
+      path: "packages/extension-sdk/src/nestjs/index.ts",
       change: "added",
     });
     expect(commits).toEqual([]);
@@ -1000,7 +1000,7 @@ describe("the runtime a project receives", () => {
   it("is the sources of the SDK without their tests, with a manifest of the project's", () => {
     const files = sdkFiles();
     const paths = files.map((file) => file.path);
-    expect(paths).toContain("src/nestjs.ts");
+    expect(paths).toContain("src/nestjs/index.ts");
     expect(paths.some((path) => path.endsWith(".test.ts"))).toBe(false);
     const manifest = JSON.parse(files.find((file) => file.path === "package.json")!.content);
     expect(manifest).toMatchObject({
@@ -1065,8 +1065,16 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
     const preview = await extensions.previewRemoval("p", "alice--hello", alone);
     expect(preview.neededBy).toEqual([{ key: "alice--needy", name: "needy" }]);
     expect(preview.problems.length).toBeGreaterThan(0);
+    // Each sentence the console translates comes with its code, in the preview and in the refusal.
+    const said = [
+      {
+        text: preview.problems[0],
+        message: { code: "neededBy", needers: ["alice--needy"], needed: "alice--hello" },
+      },
+    ];
+    expect(preview.said).toEqual(said);
     await expect(extensions.remove("p", "alice--hello", alone)).rejects.toMatchObject({
-      response: { problem: "extension_not_removed" },
+      response: { problem: "extension_not_removed", said },
     });
     expect(commits).toEqual([]);
 

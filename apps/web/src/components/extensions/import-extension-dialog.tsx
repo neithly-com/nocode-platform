@@ -12,6 +12,7 @@ import type { ExtensionItem } from "#src/api/generated/api.schemas";
 import { useExtensionsChanged } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { FormError } from "#src/components/form";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -287,7 +288,7 @@ export function ImportExtensionDialog({
           {t("common:actions.cancel")}
         </Dialog.Close>
         <Button disabled={sending || picked === undefined} onClick={() => void install()}>
-          <Download aria-hidden />
+          {sending ? <Spinner /> : <Download aria-hidden />}
           {sending
             ? t("importDialog.installing")
             : picked?.installed != null

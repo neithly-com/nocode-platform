@@ -4,6 +4,7 @@ import {
   ROLES_FILE,
   SCOPE_ID,
   adoptRoles,
+  droppedSpellings,
   markScoped,
 } from "./adopt-roles";
 import { dependantsOf, lockProblems } from "./dependencies";
@@ -18,8 +19,10 @@ import {
   moduleOf,
   readLock,
 } from "./lock";
+import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
+import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
@@ -64,7 +67,7 @@ export type Change = { path: string; content: string | null };
 export type TargetApp = { folder: string; kind: string };
 
 /** The files of the runtime package of the tool, by their path in it. */
-export type SdkFiles = readonly { path: string; content: string }[];
+export type SdkFiles = readonly RuntimeFile[];
 
 export type InstallInput = {
   extension: Extension;
@@ -351,9 +354,13 @@ function writeRegistries(
   sdkFiles: SdkFiles,
   problems: string[],
 ) {
-  for (const file of sdkFiles) {
+  const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
+  for (const file of projectRuntime(sdkFiles, { database })) {
     const path = `${SDK_FOLDER}/${file.path}`;
-    if (!sameFile(path, changes.get(path), file.content)) changes.set(path, file.content);
+    const now = changes.get(path);
+    if (file.content === null) {
+      if (now !== undefined) changes.set(path, null);
+    } else if (!sameFile(path, now, file.content)) changes.set(path, file.content);
   }
   for (const folder of apps) {
     const { files, problem } = SOCKETS[LOCKED_KIND]!(lock, folder, (path) => changes.get(path));
@@ -483,7 +490,13 @@ export function planInstall(input: InstallInput): InstallResult {
       }
       // The first install of Permissions keeps the roles the project already had (ADR 0092).
       if (extension.id === PERMISSIONS_ID && !previous && path === "data/permissions.json") {
-        theirs = adoptRoles(theirs, input.projectFile(ROLES_FILE));
+        const roles = input.projectFile(ROLES_FILE);
+        theirs = adoptRoles(theirs, roles);
+        warnings.push(
+          ...droppedSpellings(roles).map((spelling) =>
+            messageText({ code: "spellingDropped", ...spelling }),
+          ),
+        );
       }
       changes.set(target, theirs);
     }
@@ -533,7 +546,7 @@ export function planInstall(input: InstallInput): InstallResult {
   for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
     if (!catalog.has(needed) && !(needed in added)) {
       problems.push(
-        `The catalog of pnpm-workspace.yaml has no ${needed}, which the extension needs`,
+        messageText({ code: "missingPackage", package: needed, extension: extension.name }),
       );
     }
   }
@@ -606,7 +619,7 @@ export function planInstall(input: InstallInput): InstallResult {
     const schemaPath = "packages/db/src/schema.ts";
     const schema = changes.get(schemaPath);
     if (schema === undefined) {
-      problems.push(`The project has no ${schemaPath}: add the database to it first`);
+      problems.push(messageText({ code: "noDatabase" }));
     } else {
       if (!schema.includes(`from "./extensions"`)) {
         const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
@@ -841,9 +854,7 @@ export function planRemove({
   // What another extension needs of it: they go first, or together (ADR 0091).
   const needers = dependantsOf(lock, slug);
   if (needers.length > 0) {
-    problems.push(
-      `${needers.join(", ")} ${needers.length === 1 ? "needs" : "need"} ${slug}: remove ${needers.length === 1 ? "it" : "them"} first, or together`,
-    );
+    problems.push(messageText({ code: "neededBy", needers, needed: slug }));
     return { changes: [], lock, problems, warnings, tables: [] };
   }
 

@@ -326,6 +326,17 @@ export class Registry {
     });
   }
 
+  /**
+   * The repository a package declares, from the small document of its latest version (a few KB,
+   * where the whole document of a large package is tens of MB): all a logo needs.
+   */
+  async repositoryOf(name: string): Promise<string | null> {
+    const found = (await this.json(`${this.documentUrl(packageName(name))}/latest`)) as {
+      repository?: unknown;
+    } | null;
+    return urlOf(found?.repository);
+  }
+
   async manifest(name: string, version?: string): Promise<PackageManifest> {
     const wanted = packageVersion(version);
     const clean = packageName(name);

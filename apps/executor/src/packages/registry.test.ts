@@ -72,6 +72,19 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     expect(manifest.installScripts).toEqual({});
   });
 
+  it("reads the repository of a package from the small document of its latest version", async () => {
+    const { client, asked } = registry(() =>
+      json({ repository: { type: "git", url: "git+https://github.com/nestjs/config.git" } }),
+    );
+    expect(await client.repositoryOf("@nestjs/config")).toBe("https://github.com/nestjs/config");
+    expect(asked).toEqual(["https://registry.test/@nestjs%2Fconfig/latest"]);
+    // An address that is not https, or none at all, gives none.
+    expect(
+      await registry(() => json({ repository: "file:///etc" })).client.repositoryOf("a"),
+    ).toBeNull();
+    expect(await registry(() => json({})).client.repositoryOf("a")).toBeNull();
+  });
+
   it("answers not found for a missing package or version", async () => {
     await expect(registry(() => json({}, 404)).client.manifest("nope")).rejects.toThrow(NotFound);
     await expect(

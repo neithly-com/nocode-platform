@@ -309,7 +309,7 @@
             },
             "icon": {
               "type": "string",
-              "enum": ["eye", "plus", "pencil", "trash", "check", "circle"]
+              "enum": ["eye", "plus", "pencil", "trash", "check", "circle", "minus"]
             },
             "options": {
               "maxItems": 100,
@@ -783,7 +783,7 @@
                   },
                   "icon": {
                     "type": "string",
-                    "enum": ["eye", "plus", "pencil", "trash", "check", "circle"]
+                    "enum": ["eye", "plus", "pencil", "trash", "check", "circle", "minus"]
                   },
                   "options": {
                     "maxItems": 100,
@@ -1321,6 +1321,10 @@
                             }
                           }
                         ]
+                      },
+                      "icon": {
+                        "type": "string",
+                        "enum": ["eye", "plus", "pencil", "trash", "check", "circle", "minus"]
                       }
                     },
                     "required": ["max", "tone", "label"],
@@ -1625,7 +1629,7 @@
                             },
                             "icon": {
                               "type": "string",
-                              "enum": ["eye", "plus", "pencil", "trash", "check", "circle"]
+                              "enum": ["eye", "plus", "pencil", "trash", "check", "circle", "minus"]
                             },
                             "options": {
                               "maxItems": 100,
@@ -2116,7 +2120,7 @@
                   },
                   "icon": {
                     "type": "string",
-                    "enum": ["eye", "plus", "pencil", "trash", "check", "circle"]
+                    "enum": ["eye", "plus", "pencil", "trash", "check", "circle", "minus"]
                   },
                   "options": {
                     "maxItems": 100,
@@ -3446,7 +3450,7 @@
                   },
                   "icon": {
                     "type": "string",
-                    "enum": ["eye", "plus", "pencil", "trash", "check", "circle"]
+                    "enum": ["eye", "plus", "pencil", "trash", "check", "circle", "minus"]
                   },
                   "options": {
                     "maxItems": 100,

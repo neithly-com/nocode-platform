@@ -258,7 +258,7 @@ export function Readme({
   return (
     <div
       className={cn(
-        "readme flex max-w-prose flex-col gap-3 text-sm leading-relaxed [overflow-wrap:anywhere] [&_[align=center]]:text-center [&_[align=right]]:text-right [&_img]:max-w-full",
+        "readme flex flex-col gap-3 text-sm leading-relaxed [overflow-wrap:anywhere] [&_[align=center]]:text-center [&_[align=right]]:text-right [&_img]:max-w-full",
         className,
       )}
     >

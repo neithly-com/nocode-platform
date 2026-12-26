@@ -507,7 +507,9 @@ function blockFor(
     case "group":
     case "transaction": {
       const call = writer.syntaxAt(at, "CallExpression");
-      const body = functionParts(argumentsOf(call)[1], writer.source)?.body;
+      // The engine's `group(key, fn)` has its function second, a route's own transaction first.
+      const [fn] = argumentsOf(call).filter((each) => functionParts(each, writer.source));
+      const body = functionParts(fn, writer.source)?.body;
       if (body?.name !== "Block") {
         refuse(say("part.groupExpression"));
       }

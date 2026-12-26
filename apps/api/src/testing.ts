@@ -78,7 +78,7 @@ export async function startApp({
     .useValue(
       apiEnv({
         ...process.env,
-        // FastAPI as an import leaves it, never the extensions of the machine the tests run on.
+        // Example Python as an import leaves it, never the extensions of the machine the tests run on.
         EXTENSIONS_DIR: FIXTURE_EXTENSIONS,
         ...env,
       }),

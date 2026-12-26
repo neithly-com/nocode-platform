@@ -1,15 +1,23 @@
+import { Toolbar } from "@base-ui/react/toolbar";
 import type { CodeFlow } from "@repo/element-index";
-import { ExternalLink, Plus, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { ExternalLink, Link2, Plus, Trash2 } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CodeTokens } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
+import { Markdown } from "#src/components/markdown";
+import {
+  FormatButton,
+  MarkButtons,
+  useMarkdownMarks,
+  WEB,
+} from "#src/components/organigram/documentation-bar";
 import type { RouteEdit } from "#src/components/route-dialogs";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
-import { Textarea } from "#src/components/ui/textarea";
+import { WritersOnly } from "#src/components/writers-only";
 
 const statusColor = (status: number) =>
   status < 300 ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400";
@@ -33,6 +41,76 @@ function DescriptionCell({
       onBlur={() => text !== value && onSave(text)}
       className="h-7 min-w-40"
     />
+  );
+}
+
+/** The description in Markdown, typed under the bar of the documentation of a workflow. */
+function DescriptionSource({
+  value,
+  readOnly,
+  onChange,
+  onLeave,
+}: {
+  value: string;
+  readOnly: boolean;
+  onChange: (text: string) => void;
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation(["editor", "parts"]);
+  const id = useId();
+  const area = useRef<HTMLTextAreaElement>(null);
+  const marks = useMarkdownMarks(area, readOnly, onChange);
+  /** A link to the web: an element of the project means nothing in Swagger. */
+  const link = () => {
+    const field = area.current;
+    if (!field) return;
+    const text =
+      field.value.slice(field.selectionStart, field.selectionEnd) || t("parts:links.text");
+    const address = text.length + 3;
+    marks.insert(`[${text}](${WEB})`, [address, address + WEB.length]);
+  };
+  return (
+    <div className="overflow-hidden rounded-md border has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring/50">
+      <WritersOnly>
+        {/* A press in the bar leaves the focus in the source, which is saved once it is left. */}
+        <Toolbar.Root
+          aria-label={t("parts:documentation.formatting")}
+          aria-controls={id}
+          disabled={readOnly}
+          className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <MarkButtons
+            {...marks}
+            link={
+              <FormatButton label={t("parts:links.link")} onClick={link}>
+                <Link2 aria-hidden />
+              </FormatButton>
+            }
+          />
+          <span className="ml-auto px-2 text-xs text-muted-foreground">Markdown</span>
+        </Toolbar.Root>
+      </WritersOnly>
+      <span
+        aria-hidden
+        className="block px-3 pt-2 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase"
+      >
+        {t("parts:documentation.source")}
+      </span>
+      <textarea
+        ref={area}
+        id={id}
+        aria-label={t("flows.doc.description")}
+        value={value}
+        readOnly={readOnly}
+        rows={5}
+        spellCheck
+        placeholder={t("flows.doc.descriptionPlaceholder")}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onLeave}
+        className="block w-full resize-y bg-transparent px-3 py-2 font-mono text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+      />
+    </div>
   );
 }
 
@@ -108,13 +186,11 @@ export function RouteDocumentation({
               {t("flows.doc.description")}{" "}
               <span className="font-normal text-muted-foreground">· {t("flows.doc.markdown")}</span>
             </h3>
-            <Textarea
+            <DescriptionSource
               value={description}
               readOnly={!onEdit}
-              rows={3}
-              placeholder={t("flows.doc.descriptionPlaceholder")}
-              onChange={(event) => setDescription(event.target.value)}
-              onBlur={() => void save({ summary, description })}
+              onChange={setDescription}
+              onLeave={() => void save({ summary, description })}
             />
           </section>
           {refused !== undefined && (
@@ -349,7 +425,7 @@ export function RouteDocumentation({
               <span className="truncate text-muted-foreground">{summary}</span>
             </div>
             <div className="flex flex-col gap-2 p-3">
-              {description !== "" && <p className="whitespace-pre-line">{description}</p>}
+              {description.trim() !== "" && <Markdown source={description} level={4} />}
               {doc && doc.inputs.length > 0 && (
                 <>
                   <h4 className="font-semibold">{t("flows.doc.previewParameters")}</h4>

@@ -1,9 +1,8 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { createApplicationSchema, MAX_APPLICATIONS, slugOf } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { FolderPlus, Server, Undo2 } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -15,12 +14,10 @@ import {
 } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
-import { FormError } from "#src/components/form";
+import { FormDialog } from "#src/components/form-dialog";
 import type { WriteProject } from "#src/components/project-writes";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
-import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -198,8 +195,7 @@ export function NewApplicationDialog({
     setRefused(undefined);
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     setTried(true);
     setRefused(undefined);
     if (!parsed.success || folderTaken !== undefined || full || branch === undefined) {
@@ -232,143 +228,126 @@ export function NewApplicationDialog({
   const portError = errorOf("port");
   const general = refused?.field === undefined ? refused?.text : undefined;
   return (
-    <DialogShell
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        if (sending) return;
-        if (!next) reset();
-        onOpenChange(next);
-      }}
-      className="flex w-[min(calc(100vw-2rem),32rem)] max-w-none flex-col gap-4 p-5"
+      onOpenChange={onOpenChange}
+      onClose={reset}
+      icon={FolderPlus}
+      title={t("applications.new")}
+      actionsClassName="mt-2"
+      sending={sending}
+      onSubmit={() => void submit()}
+      error={full ? t("newApplication.full", { max: MAX_APPLICATIONS }) : general}
+      disabled={full || noBranch}
+      submitLabel={t("newApplication.create")}
     >
-      <div className="flex items-start gap-3">
-        <FolderPlus aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">{t("applications.new")}</Dialog.Title>
-        </div>
-      </div>
-      <form
-        noValidate
-        onSubmit={(formEvent) => void submit(formEvent)}
-        className="flex flex-col gap-4"
-      >
-        <Field data-invalid={nameError !== undefined || undefined}>
-          <RequiredLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</RequiredLabel>
-          <Input
-            id={`${id}-name`}
-            value={name}
-            required
-            autoComplete="off"
-            placeholder={t("newApplication.namePlaceholder")}
-            aria-invalid={nameError !== undefined}
-            aria-describedby={nameError === undefined ? undefined : `${id}-name-error`}
-            onChange={(changed) => {
-              setName(changed.target.value);
-              if (refused?.field === "name") setRefused(undefined);
-            }}
-          />
-          {nameError !== undefined && <FieldError id={`${id}-name-error`}>{nameError}</FieldError>}
-        </Field>
-        <Field data-invalid={folderState !== undefined || undefined}>
-          <FieldLabel htmlFor={`${id}-folder`}>{t("newApplication.folder")}</FieldLabel>
-          <div className="flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center rounded-lg border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive">
-              <span aria-hidden className="pl-2.5 font-mono text-sm text-muted-foreground">
-                apps/
-              </span>
-              <Input
-                id={`${id}-folder`}
-                value={folder}
-                autoComplete="off"
-                spellCheck={false}
-                className="border-0 !bg-transparent pl-0.5 font-mono focus-visible:ring-0"
-                aria-invalid={folderState !== undefined}
-                aria-describedby={folderState === undefined ? undefined : `${id}-folder-state`}
-                onChange={(changed) => {
-                  setTypedFolder(changed.target.value);
-                  if (refused?.field === "slug") setRefused(undefined);
-                }}
-              />
-            </div>
-            {typedFolder !== undefined && typedFolder !== derived && derived !== "" && (
-              <IconButton
-                label={t("newApplication.folderBack", { folder: derived })}
-                variant="ghost"
-                onClick={() => setTypedFolder(undefined)}
-              >
-                <Undo2 aria-hidden />
-              </IconButton>
-            )}
+      <Field data-invalid={nameError !== undefined || undefined}>
+        <RequiredLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</RequiredLabel>
+        <Input
+          id={`${id}-name`}
+          value={name}
+          required
+          autoComplete="off"
+          placeholder={t("newApplication.namePlaceholder")}
+          aria-invalid={nameError !== undefined}
+          aria-describedby={nameError === undefined ? undefined : `${id}-name-error`}
+          onChange={(changed) => {
+            setName(changed.target.value);
+            if (refused?.field === "name") setRefused(undefined);
+          }}
+        />
+        {nameError !== undefined && <FieldError id={`${id}-name-error`}>{nameError}</FieldError>}
+      </Field>
+      <Field data-invalid={folderState !== undefined || undefined}>
+        <FieldLabel htmlFor={`${id}-folder`}>{t("newApplication.folder")}</FieldLabel>
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center rounded-lg border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive">
+            <span aria-hidden className="pl-2.5 font-mono text-sm text-muted-foreground">
+              apps/
+            </span>
+            <Input
+              id={`${id}-folder`}
+              value={folder}
+              autoComplete="off"
+              spellCheck={false}
+              className="border-0 !bg-transparent pl-0.5 font-mono focus-visible:ring-0"
+              aria-invalid={folderState !== undefined}
+              aria-describedby={folderState === undefined ? undefined : `${id}-folder-state`}
+              onChange={(changed) => {
+                setTypedFolder(changed.target.value);
+                if (refused?.field === "slug") setRefused(undefined);
+              }}
+            />
           </div>
-          {folderState !== undefined && (
-            <FieldError id={`${id}-folder-state`}>{folderState}</FieldError>
+          {typedFolder !== undefined && typedFolder !== derived && derived !== "" && (
+            <IconButton
+              label={t("newApplication.folderBack", { folder: derived })}
+              variant="ghost"
+              onClick={() => setTypedFolder(undefined)}
+            >
+              <Undo2 aria-hidden />
+            </IconButton>
           )}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-branch`}>{t("common:fields.branch")}</FieldLabel>
-          <BranchSelect
-            id={`${id}-branch`}
-            value={branch ?? ""}
-            names={branches}
-            project={project}
-            defaultBranch={workspace?.defaultBranch}
-            disabled={branches.length === 0}
-            isDisabled={(candidate) => locked.has(candidate)}
-            aria-describedby={noBranch ? `${id}-branch-hint` : undefined}
-            onValueChange={setChosenBranch}
-          />
-          {noBranch && (
-            <FieldDescription id={`${id}-branch-hint`}>
-              {t("newApplication.allProtected")}
-            </FieldDescription>
-          )}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-type`}>{t("common:fields.type")}</FieldLabel>
-          <Combobox
-            id={`${id}-type`}
-            value={chosen.id}
-            onValueChange={setKind}
-            options={kinds.map((each) => ({
-              value: each.id,
-              label: t("newApplication.kind", { framework: each.label }),
-              description: each.extension
-                ? t("newApplication.extensionHint", { framework: each.label })
-                : t("newApplication.apiHint"),
-              icon: <Server />,
-            }))}
-          />
-        </Field>
-        <Field data-invalid={portError !== undefined || undefined}>
-          <FieldLabel htmlFor={`${id}-port`}>{t("newApplication.port")}</FieldLabel>
-          <Input
-            id={`${id}-port`}
-            value={port}
-            inputMode="numeric"
-            autoComplete="off"
-            className="font-mono"
-            aria-invalid={portError !== undefined}
-            aria-describedby={portOwner === undefined ? undefined : `${id}-port-taken`}
-            onChange={(changed) => setTypedPort(changed.target.value)}
-          />
-          {/* Said, not refused: two applications may be run one at a time. */}
-          {portOwner !== undefined && (
-            <p id={`${id}-port-taken`} role="status" className="text-sm text-status-waiting">
-              {t("newApplication.portTaken", { name: portOwner })}
-            </p>
-          )}
-          {portError !== undefined && <FieldError>{portError}</FieldError>}
-        </Field>
-        <FormError message={full ? t("newApplication.full", { max: MAX_APPLICATIONS }) : general} />
-        <DialogActions className="mt-2">
-          <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
-            {t("common:actions.cancel")}
-          </Dialog.Close>
-          <Button type="submit" disabled={sending || full || noBranch}>
-            {sending ? t("common:creating") : t("newApplication.create")}
-          </Button>
-        </DialogActions>
-      </form>
-    </DialogShell>
+        </div>
+        {folderState !== undefined && (
+          <FieldError id={`${id}-folder-state`}>{folderState}</FieldError>
+        )}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-branch`}>{t("common:fields.branch")}</FieldLabel>
+        <BranchSelect
+          id={`${id}-branch`}
+          value={branch ?? ""}
+          names={branches}
+          project={project}
+          defaultBranch={workspace?.defaultBranch}
+          disabled={branches.length === 0}
+          isDisabled={(candidate) => locked.has(candidate)}
+          aria-describedby={noBranch ? `${id}-branch-hint` : undefined}
+          onValueChange={setChosenBranch}
+        />
+        {noBranch && (
+          <FieldDescription id={`${id}-branch-hint`}>
+            {t("newApplication.allProtected")}
+          </FieldDescription>
+        )}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-type`}>{t("common:fields.type")}</FieldLabel>
+        <Combobox
+          id={`${id}-type`}
+          value={chosen.id}
+          onValueChange={setKind}
+          options={kinds.map((each) => ({
+            value: each.id,
+            label: t("newApplication.kind", { framework: each.label }),
+            description: each.extension
+              ? t("newApplication.extensionHint", { framework: each.label })
+              : t("newApplication.apiHint"),
+            icon: <Server />,
+          }))}
+        />
+      </Field>
+      <Field data-invalid={portError !== undefined || undefined}>
+        <FieldLabel htmlFor={`${id}-port`}>{t("newApplication.port")}</FieldLabel>
+        <Input
+          id={`${id}-port`}
+          value={port}
+          inputMode="numeric"
+          autoComplete="off"
+          className="font-mono"
+          aria-invalid={portError !== undefined}
+          aria-describedby={portOwner === undefined ? undefined : `${id}-port-taken`}
+          onChange={(changed) => setTypedPort(changed.target.value)}
+        />
+        {/* Said, not refused: two applications may be run one at a time. */}
+        {portOwner !== undefined && (
+          <p id={`${id}-port-taken`} role="status" className="text-sm text-status-waiting">
+            {t("newApplication.portTaken", { name: portOwner })}
+          </p>
+        )}
+        {portError !== undefined && <FieldError>{portError}</FieldError>}
+      </Field>
+    </FormDialog>
   );
 }

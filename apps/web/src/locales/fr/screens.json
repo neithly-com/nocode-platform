@@ -12,6 +12,7 @@
     "extra_file": "{{extension}} contient un fichier d'écran que la version officielle n'a pas : ses écrans sont masqués.",
     "no_registry": "Cette instance n'a pas de registre d'extensions officielles : aucun écran d'extension n'est affiché.",
     "heading": "{{extension}} : écrans modifiés dans ce projet",
+    "headingNotShown": "{{extension}} : écrans non affichés",
     "badge": "non officiel",
     "restore": "Rétablir la version officielle",
     "restoreFailed": "La version officielle n'a pas pu être rétablie : l'outil n'en garde pas de copie signée.",

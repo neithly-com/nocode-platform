@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Circle, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Circle, Eye, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -380,7 +380,15 @@ export function DocumentField({
   );
 }
 
-const ICONS = { eye: Eye, plus: Plus, pencil: Pencil, trash: Trash2, check: Check, circle: Circle };
+export const ICONS = {
+  eye: Eye,
+  plus: Plus,
+  pencil: Pencil,
+  trash: Trash2,
+  check: Check,
+  circle: Circle,
+  minus: Minus,
+};
 
 const TONE_CLASS = {
   neutral: "border-border text-muted-foreground",

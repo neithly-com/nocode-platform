@@ -1,12 +1,11 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { checkNewModule, controllerFilesOf, createModule, modulePathOf } from "@repo/element-index";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Blocks } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { FormError } from "#src/components/form";
+import { FormDialog } from "#src/components/form-dialog";
 import {
   readShown,
   type Shown,
@@ -15,8 +14,6 @@ import {
   useNearestModule,
 } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import { Button } from "#src/components/ui/button";
-import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { fileName, folderOf } from "#src/lib/editor/files";
 
 // « En faire un module » (mockup V3-explorateur, lot 6 of the big test): a folder of an
@@ -59,7 +56,7 @@ export function NewModuleDialog({
   /** Made: the path of its file. */
   onCreated: (path: string) => void;
 }) {
-  const { t } = useTranslation(["creating", "common"]);
+  const { t } = useTranslation("creating");
   const queryClient = useQueryClient();
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -111,8 +108,7 @@ export function NewModuleDialog({
   const parent = written && "files" in written ? modulePath : undefined;
   const touched = written && "files" in written ? written.files : [];
 
-  const submit = async (formEvent: FormEvent) => {
-    formEvent.preventDefault();
+  const submit = async () => {
     setFailure(undefined);
     if (parent === undefined) return;
     setSending(true);
@@ -164,60 +160,40 @@ export function NewModuleDialog({
   };
 
   return (
-    <DialogShell
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        if (sending) return;
-        if (!next) setFailure(undefined);
-        onOpenChange(next);
-      }}
-      className="flex w-[min(calc(100vw-2rem),32rem)] max-w-none flex-col gap-4 p-5"
+      onOpenChange={onOpenChange}
+      onClose={() => setFailure(undefined)}
+      icon={Blocks}
+      title={t("module.title")}
+      description={<code className="font-mono break-all">{folder}/</code>}
+      sending={sending}
+      onSubmit={() => void submit()}
+      error={problem ?? failure}
+      disabled={!parent}
+      submitLabel={t("module.create")}
     >
-      <div className="flex items-start gap-3">
-        <Blocks aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">{t("module.title")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            <code className="font-mono break-all">{folder}/</code>
-          </Dialog.Description>
-        </div>
-      </div>
-      <form
-        noValidate
-        onSubmit={(formEvent) => void submit(formEvent)}
-        className="flex flex-col gap-4"
-      >
-        {parent && (
-          <>
-            <p className="text-sm">
-              <Trans
-                t={t}
-                i18nKey="module.creates"
-                values={{ file: fileName(file), parent: fileName(parent) }}
-                components={{ file: <code className="font-mono break-all" /> }}
-              />
-            </p>
-            <p className="text-sm text-muted-foreground">{t("module.moves")}</p>
-            <ul
-              aria-label={t("module.files")}
-              className="flex flex-col gap-1 rounded-lg border p-3 text-sm"
-            >
-              {touched.map((one) => (
-                <Touched key={one.path} path={one.path} kind={one.added ? "added" : "modified"} />
-              ))}
-            </ul>
-          </>
-        )}
-        <FormError message={problem ?? failure} />
-        <DialogActions>
-          <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
-            {t("common:actions.cancel")}
-          </Dialog.Close>
-          <Button type="submit" disabled={sending || !parent}>
-            {sending ? t("common:creating") : t("module.create")}
-          </Button>
-        </DialogActions>
-      </form>
-    </DialogShell>
+      {parent && (
+        <>
+          <p className="text-sm">
+            <Trans
+              t={t}
+              i18nKey="module.creates"
+              values={{ file: fileName(file), parent: fileName(parent) }}
+              components={{ file: <code className="font-mono break-all" /> }}
+            />
+          </p>
+          <p className="text-sm text-muted-foreground">{t("module.moves")}</p>
+          <ul
+            aria-label={t("module.files")}
+            className="flex flex-col gap-1 rounded-lg border p-3 text-sm"
+          >
+            {touched.map((one) => (
+              <Touched key={one.path} path={one.path} kind={one.added ? "added" : "modified"} />
+            ))}
+          </ul>
+        </>
+      )}
+    </FormDialog>
   );
 }

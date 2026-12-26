@@ -1,6 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import type { ControllerEdit, Edit, IndexedTable, RouteColumn } from "@repo/element-index";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -76,6 +76,44 @@ const METHOD_OF: Record<string, (typeof METHODS)[number]> = {
   delete: "DELETE",
 };
 
+/** Where the controller is: what a route that asks for a signed-in user needs saved first. */
+export type RouteUsers = {
+  project: { id: string; slug: string };
+  branch: string;
+  folder: string;
+  drafts: Drafts;
+};
+
+/**
+ * What a route for a signed-in user needs in the project (the sign-in, the roles it names): saved
+ * before the route is written. What failed, in the language shown, or nothing.
+ */
+export async function prepareSignedInUsers(
+  users: RouteUsers,
+  roles: string[],
+  queryClient: QueryClient,
+): Promise<string | undefined> {
+  const failure = await addSignedInUsers(
+    { projectId: users.project.id, branch: users.branch, folder: users.folder },
+    queryClient,
+  );
+  if (failure) return failure;
+  const made = await missingRoles({ projectId: users.project.id, branch: users.branch }, roles);
+  if ("failure" in made) return made.failure;
+  if (made.files.length > 0) {
+    await saveCreation({
+      projectId: users.project.id,
+      branch: users.branch,
+      drafts: users.drafts,
+      files: made.files,
+      read: new Map(made.read),
+      queryClient,
+    });
+    await refreshRoles(queryClient, users.project.id, users.branch);
+  }
+  return undefined;
+}
+
 /**
  * « Nouvelle route »: a simple route, whose own code answers, or the way to a route with a workflow.
  * A simple route does one thing to a table (read rows, one row, add, change, delete: each is the
@@ -94,7 +132,7 @@ export function NewRouteDialog({
   tables: readonly IndexedTable[];
   onEdit: RouteEdit;
   /** Where the controller is, to offer a signed-in user and save what it needs. */
-  users?: { project: { id: string; slug: string }; branch: string; folder: string; drafts: Drafts };
+  users?: RouteUsers;
   /** Opens the creation of a workflow, for the route that needs one. */
   onNewWorkflow?: (() => void) | undefined;
 }) {
@@ -132,27 +170,10 @@ export function NewRouteDialog({
       event.preventDefault();
       setPreparing(true);
       try {
-        const failure = await addSignedInUsers(
-          { projectId: users.project.id, branch: users.branch, folder: users.folder },
-          queryClient,
-        );
-        const made = failure
-          ? { failure }
-          : await missingRoles({ projectId: users.project.id, branch: users.branch }, roles);
-        if ("failure" in made) {
-          sender.fail(made.failure);
+        const failure = await prepareSignedInUsers(users, roles, queryClient);
+        if (failure !== undefined) {
+          sender.fail(failure);
           return;
-        }
-        if (made.files.length > 0) {
-          await saveCreation({
-            projectId: users.project.id,
-            branch: users.branch,
-            drafts: users.drafts,
-            files: made.files,
-            read: new Map(made.read),
-            queryClient,
-          });
-          await refreshRoles(queryClient, users.project.id, users.branch);
         }
       } finally {
         setPreparing(false);

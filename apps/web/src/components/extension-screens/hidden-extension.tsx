@@ -10,6 +10,7 @@ import {
 } from "#src/api/generated/api";
 import type { ExtensionScreens } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
+import { useExtensionName } from "#src/components/extensions/extension-names";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { useCanWrite } from "#src/lib/rights";
@@ -47,22 +48,23 @@ export function HiddenExtension({
       },
     },
   });
+  const name = useExtensionName()(hidden.extension);
   const canRestore = hidden.reason === "modified" || hidden.reason === "extra_file";
   return (
-    <section
-      aria-label={hidden.extension}
-      className="flex flex-col gap-4 rounded-xl border bg-card p-5"
-    >
+    <section aria-label={name} className="flex flex-col gap-4 rounded-xl border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">
-          {t("hidden.heading", { extension: hidden.extension })}
+          {/* Only a change in the project is said as one: the other reasons are not its doing. */}
+          {t(canRestore ? "hidden.heading" : "hidden.headingNotShown", { extension: name })}
         </h2>
-        <span className="rounded-full border px-2 text-xs text-status-waiting">
-          {t("hidden.badge")}
-        </span>
+        {hidden.reason !== "no_registry" && (
+          <span className="rounded-full border px-2 text-xs text-status-waiting">
+            {t("hidden.badge")}
+          </span>
+        )}
       </div>
       <Consequence tone="warning" alert>
-        {t(`hidden.${hidden.reason}`, { extension: hidden.extension, version: hidden.version })}
+        {t(`hidden.${hidden.reason}`, { extension: name, version: hidden.version })}
       </Consequence>
       {restore.isError && <FormError message={t("hidden.restoreFailed")} />}
       {restored && (

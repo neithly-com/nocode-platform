@@ -12,6 +12,7 @@
     "extra_file": "{{extension}} holds a screen file that the official version does not have, so its screens are hidden.",
     "no_registry": "This instance has no registry of official extensions, so no screen of an extension is shown.",
     "heading": "{{extension}}: screens changed in this project",
+    "headingNotShown": "{{extension}}: screens not shown",
     "badge": "not official",
     "restore": "Restore the official version",
     "restoreFailed": "The official version could not be restored: the tool holds no signed copy of it.",

@@ -7,6 +7,7 @@ import {
   DocumentField,
   documentQuery,
   fill,
+  ICONS,
   RowExtension,
   type Where,
 } from "#src/components/extension-screens/document-field";
@@ -274,15 +275,18 @@ export function TableView({ component, where }: { component: TableComponent; whe
                     ) : component.heat ? (
                       (() => {
                         const step = stepOf(weightOf(row.key, column));
+                        const Icon = step?.icon ? ICONS[step.icon] : undefined;
                         return (
                           <span
                             role="img"
                             aria-label={`${row.title}, ${column.title}: ${step ? say(step.label) : ""}`}
                             className={cn(
-                              "block h-6 w-10 rounded-sm border",
+                              "flex h-6 w-10 items-center justify-center rounded-sm border",
                               HEAT[step?.tone ?? "neutral"],
                             )}
-                          />
+                          >
+                            {Icon && <Icon aria-hidden className="size-3.5" />}
+                          </span>
                         );
                       })()
                     ) : (
@@ -317,13 +321,24 @@ export function TableView({ component, where }: { component: TableComponent; whe
       </div>
       {component.heat && (
         <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-          {component.heat.scale.map((step, at) => (
-            // eslint-disable-next-line react/no-array-index-key
-            <li key={at} className="flex items-center gap-1.5">
-              <span className={cn("size-3 rounded-sm border", HEAT[step.tone])} />
-              {say(step.label)}
-            </li>
-          ))}
+          {component.heat.scale.map((step, at) => {
+            const Icon = step.icon ? ICONS[step.icon] : undefined;
+            return (
+              // eslint-disable-next-line react/no-array-index-key
+              <li key={at} className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "flex items-center justify-center rounded-sm border",
+                    Icon ? "h-5 w-7 text-foreground" : "size-3",
+                    HEAT[step.tone],
+                  )}
+                >
+                  {Icon && <Icon aria-hidden className="size-3" />}
+                </span>
+                {say(step.label)}
+              </li>
+            );
+          })}
         </ul>
       )}
       {component.legend && (

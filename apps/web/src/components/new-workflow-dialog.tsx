@@ -1,4 +1,3 @@
-import { Dialog } from "@base-ui/react/dialog";
 import {
   checkNewWorkflow,
   controllerOf,
@@ -23,7 +22,7 @@ import {
 import { createApplicationSchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, Globe, Workflow, Zap } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -33,8 +32,8 @@ import {
   useListProjects,
 } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
-import { FormError } from "#src/components/form";
+import { useElementFolder } from "#src/components/element-folder";
+import { FolderElementDialog } from "#src/components/folder-element-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
 import { refusalOf } from "#src/components/new-application-dialog";
@@ -44,8 +43,8 @@ import {
   settledFile,
   useNearestModule,
   useServesKey,
-  sourceOf,
 } from "#src/components/new-element";
+import { useFolderError } from "#src/components/new-element-dialog";
 import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { ScheduleFields } from "#src/components/schedule-fields";
@@ -57,9 +56,7 @@ import {
   RolesField,
   useRouteAccesses,
 } from "#src/components/signed-in-users";
-import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
-import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
@@ -290,8 +287,7 @@ export function NewWorkflowDialog({
     setMaking(false);
   };
 
-  const submit = async (formEvent: FormEvent) => {
-    formEvent.preventDefault();
+  const submit = async () => {
     setTried(true);
     setFailure(undefined);
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
@@ -414,42 +410,30 @@ export function NewWorkflowDialog({
     }
   };
 
+  // With no application at all, the window makes one: nothing to say of it.
+  const folderError = useFolderError(
+    {
+      ...elementFolder,
+      noApplication: elementFolder.noApplication && applications !== 0 && !bringsApi,
+    },
+    placeProblem,
+  );
   // A slug taken is said under its field, once.
-  const shown =
-    (elementFolder.placed ? placeProblem : undefined) ??
-    (elementFolder.noApplication && applications !== 0 && !bringsApi
-      ? t("pieces.noApi")
-      : undefined) ??
-    (elementFolder.failure !== undefined
-      ? t("failed", { reason: repositoryRefusal(elementFolder.failure) })
-      : undefined) ??
-    (tried && !takenBy ? problem : undefined) ??
-    failure;
+  const shown = folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
   return (
-    <DialogShell
+    <FolderElementDialog
+      folder={folder}
+      elementFolder={elementFolder}
+      nameRef={nameRef}
+      icon={Workflow}
+      title={t("workflow.title")}
       open={open}
       onOpenChange={(next) => {
-        if (sending) return;
         if (!next) reset();
         onOpenChange(next);
       }}
-      placement="top"
-      // Its name first, the folder being filled: the folder first when it is still to choose.
-      initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
-      className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
-    >
-      <div className="flex items-start gap-3">
-        <Workflow aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">{t("workflow.title")}</Dialog.Title>
-        </div>
-      </div>
-      <form
-        noValidate
-        onSubmit={(formEvent) => void submit(formEvent)}
-        className="flex flex-col gap-4"
-      >
-        {bringsApi ? (
+      place={
+        bringsApi ? (
           <div className="grid grid-cols-2 items-start gap-x-3">
             <Field>
               <RequiredLabel htmlFor={ids.apiName}>{t("workflow.apiName")}</RequiredLabel>
@@ -477,170 +461,156 @@ export function NewWorkflowDialog({
               {apiProblem("slug") && <FieldError>{apiProblem("slug")}</FieldError>}
             </Field>
           </div>
-        ) : (
-          <ElementFolderField folder={elementFolder} disabled={sending} />
+        ) : undefined
+      }
+      sending={sending}
+      error={shown}
+      disabled={takenBy !== undefined || placeProblem !== undefined || (!bringsApi && !module.data)}
+      onSubmit={() => void submit()}
+    >
+      <Field>
+        <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
+        <Input
+          id={ids.name}
+          ref={nameRef}
+          value={name}
+          required
+          autoComplete="off"
+          placeholder={t("workflow.example")}
+          onChange={(changed) => setName(changed.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={ids.slug}>{t("slug")}</FieldLabel>
+        <Input
+          id={ids.slug}
+          value={slug}
+          className="font-mono"
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={takenBy !== undefined}
+          onChange={(changed) => setTypedSlug(changed.target.value)}
+        />
+        {takenBy && (
+          <FieldError>{t("workflow.slugOf", { file: fileName(takenBy.path) })}</FieldError>
         )}
+      </Field>
+      <div className="flex flex-col gap-2">
+        {/* The group says its own name: this one is for the eye. */}
+        <span aria-hidden className="text-sm font-medium">
+          {t("workflow.trigger")}
+        </span>
+        <Segmented
+          label={t("workflow.trigger")}
+          value={trigger}
+          options={[
+            { value: "http", label: t("workflow.request"), icon: <Globe aria-hidden /> },
+            { value: "event", label: t("workflow.event"), icon: <Zap aria-hidden /> },
+            { value: "cron", label: t("workflow.scheduled"), icon: <Clock aria-hidden /> },
+          ]}
+          onChange={setTrigger}
+        />
+      </div>
+      {trigger === "http" ? (
+        // The answer beside the path: a row more, and the window went past a screen 800 px high,
+        // which it does not scroll.
+        <div className="grid grid-cols-[8rem_minmax(0,1fr)_10rem] gap-x-3 gap-y-4">
+          <Field>
+            <FieldLabel htmlFor={ids.method}>{t("workflow.method")}</FieldLabel>
+            <Select
+              id={ids.method}
+              value={method}
+              className="font-mono"
+              onChange={(changed) => setMethod(changed.target.value as NewRouteMethod)}
+            >
+              {NEW_ROUTE_METHODS.map((each) => (
+                <option key={each} value={each}>
+                  {each}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={ids.path}>{t("workflow.path")}</FieldLabel>
+            <Input
+              id={ids.path}
+              value={routePath}
+              className="font-mono"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(changed) => setTypedPath(changed.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={ids.status}>{t("workflow.response")}</FieldLabel>
+            <Select
+              id={ids.status}
+              value={String(status)}
+              className="font-mono"
+              onChange={(changed) =>
+                setChosenStatus(Number(changed.target.value) as NewRouteStatus)
+              }
+            >
+              {NEW_ROUTE_STATUSES.map((code) => (
+                <option key={code} value={code}>
+                  {code} {STATUS_NAMES[code]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {keyed && (
+            <div className={cn("col-span-full", access === "user" && ACCESS_AND_ROLES)}>
+              <Field>
+                <div className="flex items-center gap-1">
+                  <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                  {access === "key" && <RouteKeyHelp />}
+                </div>
+                <Select
+                  id={ids.access}
+                  value={access}
+                  onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
+                >
+                  {accesses.map((one) => (
+                    <option key={one} value={one}>
+                      {t(`workflow.accesses.${one}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {access === "user" && (
+                <RolesField
+                  projectId={projectId}
+                  branch={branch}
+                  value={roles}
+                  onChange={setRoles}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      ) : trigger === "cron" ? (
+        <ScheduleFields value={schedule} onChange={setSchedule} refused={tried} />
+      ) : (
         <Field>
-          <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
-          <Input
-            id={ids.name}
-            ref={nameRef}
-            value={name}
-            required
-            autoComplete="off"
-            placeholder={t("workflow.example")}
-            onChange={(changed) => setName(changed.target.value)}
+          <FieldLabel htmlFor={ids.event}>{t("workflow.event")}</FieldLabel>
+          <Combobox
+            id={ids.event}
+            value={event?.name ?? ""}
+            mono
+            disabled={events.length === 0}
+            aria-describedby={event === undefined ? `${ids.event}-hint` : undefined}
+            options={events.map((known) => ({ value: known.name }))}
+            onValueChange={setEventName}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={ids.slug}>{t("slug")}</FieldLabel>
-          <Input
-            id={ids.slug}
-            value={slug}
-            className="font-mono"
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={takenBy !== undefined}
-            onChange={(changed) => setTypedSlug(changed.target.value)}
-          />
-          {takenBy && (
-            <FieldError>{t("workflow.slugOf", { file: fileName(takenBy.path) })}</FieldError>
+          {/* Why none can be chosen. */}
+          {event === undefined && (
+            <FieldDescription id={`${ids.event}-hint`}>
+              {index.data ? t("workflow.noEvents") : t("workflow.readingEvents")}
+            </FieldDescription>
           )}
         </Field>
-        <div className="flex flex-col gap-2">
-          {/* The group says its own name: this one is for the eye. */}
-          <span aria-hidden className="text-sm font-medium">
-            {t("workflow.trigger")}
-          </span>
-          <Segmented
-            label={t("workflow.trigger")}
-            value={trigger}
-            options={[
-              { value: "http", label: t("workflow.request"), icon: <Globe aria-hidden /> },
-              { value: "event", label: t("workflow.event"), icon: <Zap aria-hidden /> },
-              { value: "cron", label: t("workflow.scheduled"), icon: <Clock aria-hidden /> },
-            ]}
-            onChange={setTrigger}
-          />
-        </div>
-        {trigger === "http" ? (
-          // The answer beside the path: a row more, and the window went past a screen 800 px high,
-          // which it does not scroll.
-          <div className="grid grid-cols-[8rem_minmax(0,1fr)_10rem] gap-x-3 gap-y-4">
-            <Field>
-              <FieldLabel htmlFor={ids.method}>{t("workflow.method")}</FieldLabel>
-              <Select
-                id={ids.method}
-                value={method}
-                className="font-mono"
-                onChange={(changed) => setMethod(changed.target.value as NewRouteMethod)}
-              >
-                {NEW_ROUTE_METHODS.map((each) => (
-                  <option key={each} value={each}>
-                    {each}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={ids.path}>{t("workflow.path")}</FieldLabel>
-              <Input
-                id={ids.path}
-                value={routePath}
-                className="font-mono"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(changed) => setTypedPath(changed.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={ids.status}>{t("workflow.response")}</FieldLabel>
-              <Select
-                id={ids.status}
-                value={String(status)}
-                className="font-mono"
-                onChange={(changed) =>
-                  setChosenStatus(Number(changed.target.value) as NewRouteStatus)
-                }
-              >
-                {NEW_ROUTE_STATUSES.map((code) => (
-                  <option key={code} value={code}>
-                    {code} {STATUS_NAMES[code]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {keyed && (
-              <div className={cn("col-span-full", access === "user" && ACCESS_AND_ROLES)}>
-                <Field>
-                  <div className="flex items-center gap-1">
-                    <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
-                    {access === "key" && <RouteKeyHelp />}
-                  </div>
-                  <Select
-                    id={ids.access}
-                    value={access}
-                    onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
-                  >
-                    {accesses.map((one) => (
-                      <option key={one} value={one}>
-                        {t(`workflow.accesses.${one}`)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                {access === "user" && (
-                  <RolesField
-                    projectId={projectId}
-                    branch={branch}
-                    value={roles}
-                    onChange={setRoles}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        ) : trigger === "cron" ? (
-          <ScheduleFields value={schedule} onChange={setSchedule} refused={tried} />
-        ) : (
-          <Field>
-            <FieldLabel htmlFor={ids.event}>{t("workflow.event")}</FieldLabel>
-            <Combobox
-              id={ids.event}
-              value={event?.name ?? ""}
-              mono
-              disabled={events.length === 0}
-              aria-describedby={event === undefined ? `${ids.event}-hint` : undefined}
-              options={events.map((known) => ({ value: known.name }))}
-              onValueChange={setEventName}
-            />
-            {/* Why none can be chosen. */}
-            {event === undefined && (
-              <FieldDescription id={`${ids.event}-hint`}>
-                {index.data ? t("workflow.noEvents") : t("workflow.readingEvents")}
-              </FieldDescription>
-            )}
-          </Field>
-        )}
-        {pieces.note}
-        <FormError message={shown} />
-        <DialogActions className="mt-2">
-          <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
-            {t("common:actions.cancel")}
-          </Dialog.Close>
-          <Button
-            type="submit"
-            disabled={
-              sending ||
-              takenBy !== undefined ||
-              placeProblem !== undefined ||
-              (!bringsApi && !module.data)
-            }
-          >
-            {sending ? t("common:creating") : t("create")}
-          </Button>
-        </DialogActions>
-      </form>
-    </DialogShell>
+      )}
+      {pieces.note}
+    </FolderElementDialog>
   );
 }

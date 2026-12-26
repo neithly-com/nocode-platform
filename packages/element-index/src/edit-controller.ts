@@ -13,6 +13,7 @@ import {
 import { type RouteDocItem, writeDocItem } from "./edit-route-doc";
 import { indentOf, Refusal, refuse, Writer } from "./edit-writer";
 import { classes, decoratorSettings } from "./read-file";
+import { checkRoutePath, pathParametersOf } from "./route-path";
 import {
   bodyTypeOf,
   checkBodyOf,
@@ -25,7 +26,7 @@ import {
 } from "./route-table";
 import { handledRoutes, normalRoute, pathOf } from "./routes";
 import { say } from "./say";
-import { children } from "./syntax";
+import { argumentsOf, children } from "./syntax";
 
 /**
  * What the editor writes in a controller (the organigram of a route): the documentation of a
@@ -49,6 +50,19 @@ export type ControllerEdit =
       columns?: RouteColumn[] | undefined;
     }
   | { kind: "route-remove"; route: string }
+  /**
+   * What a route says of itself that is not its code: who may call it (and the roles of a
+   * signed-in user), the status of its answer, its method and its path. Each one left out stays.
+   */
+  | {
+      kind: "route-set";
+      route: string;
+      access?: "public" | "key" | "user" | undefined;
+      roles?: string[] | undefined;
+      status?: number | undefined;
+      method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | undefined;
+      path?: string | undefined;
+    }
   /** An input (`@ApiQuery`, `@ApiParam`) or a response (`@ApiResponse`) of the route documented, or taken off. */
   | ({ kind: "route-doc-item"; route: string; remove?: true } & RouteDocItem)
   /** A block of the route (a query, the launch of a workflow) added, changed or taken off. */
@@ -91,7 +105,7 @@ const COMMON = "@nestjs/common";
 
 /** The names a write needs from each module, imported once the write is made. */
 const needed = new WeakMap<Writer, Map<string, Set<string>>>();
-function ensureImport(writer: Writer, name: string, module: string) {
+function needImport(writer: Writer, name: string, module: string) {
   const modules = needed.get(writer) ?? new Map<string, Set<string>>();
   needed.set(writer, modules);
   modules.set(module, (modules.get(module) ?? new Set()).add(name));
@@ -162,7 +176,7 @@ function writeDoc(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-d
   const first = member.getChildren("Decorator")[0] ?? member;
   const indent = indentOf(writer.lineAt(first.from).text);
   writer.change(first.from, first.from, `@ApiOperation({ ${said.join(", ")} })\n${indent}`);
-  ensureImport(writer, "ApiOperation", SWAGGER);
+  needImport(writer, "ApiOperation", SWAGGER);
 }
 
 /** The first controller class of the file: its body, its prefix and its methods. */
@@ -182,9 +196,9 @@ function controllerOf(writer: Writer) {
  * database under the `DB` token of `#src/database`, so it is asked for with `@Inject(DB)`.
  */
 function ensureDb(writer: Writer, body: SyntaxNode) {
-  ensureImport(writer, "type Db", "@repo/db");
-  ensureImport(writer, "Inject", COMMON);
-  ensureImport(writer, "DB", "#src/database");
+  needImport(writer, "type Db", "@repo/db");
+  needImport(writer, "Inject", COMMON);
+  needImport(writer, "DB", "#src/database");
   const constructor = body
     .getChildren("MethodDeclaration")
     .find(
@@ -242,7 +256,7 @@ function writeRead(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-
     `{\n${indent}${writer.unit}return this.db.select(${projectionOf(edit.table, edit.columns)}).from(${edit.table})${order};\n${indent}}`,
   );
   ensureDb(writer, body);
-  ensureImport(writer, edit.table, "@repo/db");
+  needImport(writer, edit.table, "@repo/db");
 }
 
 function removeRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-remove" }>) {
@@ -253,6 +267,124 @@ function removeRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "rout
   // The line break after it, and the blank line that set it apart.
   while (writer.text[to] === "\n" && to < member.to + 2) to += 1;
   writer.change(from, to, "");
+}
+
+const VERBS = ["Get", "Post", "Put", "Patch", "Delete"];
+
+/** The line of a decorator, with its break, so that taking it off leaves no empty line. */
+function lineOf(writer: Writer, node: SyntaxNode) {
+  const from = writer.lineAt(node.from).from;
+  const to = writer.lineAt(node.to).to;
+  return { from, to: Math.min(writer.text.length, to + 1) };
+}
+
+/** Who may call a route, the status of its answer, its method and its path, as a developer writes them. */
+function writeSet(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-set" }>) {
+  const { member, route, body } = routeOf(writer, edit.route);
+  const decorators = member.getChildren("Decorator");
+  const callOf = (decorator: SyntaxNode) => decorator.getChild("CallExpression");
+  const nameOf = (decorator: SyntaxNode) => {
+    const callee = callOf(decorator)?.firstChild;
+    return callee?.name === "VariableName" ? writer.source.of(callee) : undefined;
+  };
+  const verb = decorators.find((decorator) => VERBS.includes(nameOf(decorator) ?? ""))!;
+  // What goes in front of the verb: the guard and the status that are new.
+  let lead = "";
+  const indent = indentOf(writer.lineAt(verb.from).text);
+  const names: string[] = [];
+
+  if (edit.access !== undefined) {
+    const owner = classes(writer.source).find((declared) => declared.body?.from === body.from);
+    const classGuarded = owner?.decorators.some((decorator) =>
+      ["ForKey", "ForUser"].includes(nameOf(decorator) ?? ""),
+    );
+    if (classGuarded) refuse(say("controller.classGuard"));
+    const guard = decorators.find((decorator) =>
+      ["ForKey", "ForUser"].includes(nameOf(decorator) ?? ""),
+    );
+    const written = guardOf(edit.access, edit.access === "user" ? (edit.roles ?? []) : []);
+    if (guard) {
+      if (written === "") {
+        const line = lineOf(writer, guard);
+        writer.change(line.from, line.to, "");
+      } else writer.change(guard.from, guard.to, written);
+    } else if (written !== "") lead += `${written}\n${indent}`;
+    if (written !== "") names.push(edit.access === "user" ? "ForUser" : "ForKey");
+  }
+
+  const verbName = edit.method
+    ? `${edit.method[0]}${edit.method.slice(1).toLowerCase()}`
+    : undefined;
+  const method = (verbName ?? nameOf(verb)!).toUpperCase();
+  if (edit.status !== undefined || edit.method !== undefined) {
+    const code = decorators.find((decorator) => nameOf(decorator) === "HttpCode");
+    const natural = method === "POST" ? 201 : 200;
+    const was = code
+      ? writer.source.literal(callOf(code)?.getChild("ArgList")?.firstChild?.nextSibling)
+      : undefined;
+    const wanted = edit.status ?? (typeof was === "number" ? was : natural);
+    if (!Number.isInteger(wanted) || wanted < 200 || wanted > 299)
+      refuse(say("controller.badStatus"));
+    if (code) {
+      if (wanted === natural) {
+        const line = lineOf(writer, code);
+        writer.change(line.from, line.to, "");
+      } else writer.change(code.from, code.to, `@HttpCode(${wanted})`);
+    } else if (wanted !== natural) {
+      lead += `@HttpCode(${wanted})\n${indent}`;
+      names.push("HttpCode");
+    }
+  }
+
+  if (edit.method !== undefined || edit.path !== undefined) {
+    const call = callOf(verb)!;
+    const prefix = route.route.slice(
+      0,
+      route.route.length - normalRoute(pathOf(call, writer.source) ?? "").length + 1,
+    );
+    const full = normalRoute(edit.path ?? route.route);
+    if (edit.path !== undefined) {
+      const reason = checkRoutePath(edit.path);
+      if (reason) refuse(reason);
+      const had = pathParametersOf(route.route).sort().join();
+      if (pathParametersOf(full).sort().join() !== had) refuse(say("controller.pathParams"));
+    }
+    const base = normalRoute(prefix);
+    if (full !== base && !full.startsWith(`${base === "/" ? "" : base}/`)) {
+      refuse(say("controller.pathOutside"));
+    }
+    const own = full.slice(base === "/" ? 1 : base.length + 1);
+    const next = edit.method ?? route.method;
+    const clash = handledRoutes(writer.path, writer.source).find(
+      (other) =>
+        other.member.from !== member.from &&
+        other.route.method === next &&
+        normalRoute(other.route.route) === full,
+    );
+    if (clash) refuse(say("controller.taken", { route: `${next} ${full}` }));
+    const callee = call.firstChild!;
+    if (verbName !== undefined) {
+      // The new verb is a name to import; the old one stays imported, as other routes may use it.
+      needImport(writer, verbName, COMMON);
+      writer.change(callee.from, callee.to, verbName);
+    }
+    if (edit.path !== undefined) {
+      const [given] = argumentsOf(call);
+      if (!given) {
+        const open = call.getChild("ArgList")!;
+        writer.change(open.from + 1, open.from + 1, quoted(own));
+      } else if (writer.source.string(given) !== undefined) {
+        writer.change(given.from, given.to, quoted(own));
+      } else refuse(say("controller.pathInCode"));
+    }
+  }
+
+  if (lead !== "") writer.change(verb.from, verb.from, lead);
+  for (const name of names) {
+    if (name === "ForKey") needImport(writer, name, "#src/apps/api-key.guard");
+    else if (name === "ForUser") needImport(writer, name, "#src/apps/user.guard");
+    else needImport(writer, name, COMMON);
+  }
 }
 
 const camel = (text: string) =>
@@ -394,21 +526,21 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   writer.change(close.from, close.from, `${empty ? "" : "\n"}${written}\n`);
   const code = methods.join("\n");
   for (const name of code.match(/(?<=@)[A-Z]\w*(?=\()/g) ?? []) {
-    if (name === "ForKey") ensureImport(writer, name, "#src/apps/api-key.guard");
-    else if (name === "ForUser") ensureImport(writer, name, "#src/apps/user.guard");
-    else if (name === "ApiOperation") ensureImport(writer, name, SWAGGER);
-    else ensureImport(writer, name, COMMON);
+    if (name === "ForKey") needImport(writer, name, "#src/apps/api-key.guard");
+    else if (name === "ForUser") needImport(writer, name, "#src/apps/user.guard");
+    else if (name === "ApiOperation") needImport(writer, name, SWAGGER);
+    else needImport(writer, name, COMMON);
   }
   for (const name of ["NotFoundException", "BadRequestException"]) {
-    if (code.includes(name)) ensureImport(writer, name, COMMON);
+    if (code.includes(name)) needImport(writer, name, COMMON);
   }
   if (
     edit.table !== undefined &&
     new RegExp(`\\(${edit.table.replaceAll("$", "\\$")}[).,]`).test(code)
   ) {
     ensureDb(writer, body);
-    ensureImport(writer, edit.table, "@repo/db");
-    if (/\beq\(/.test(code)) ensureImport(writer, "eq", "drizzle-orm");
+    needImport(writer, edit.table, "@repo/db");
+    if (/\beq\(/.test(code)) needImport(writer, "eq", "drizzle-orm");
   }
 }
 
@@ -423,6 +555,7 @@ export function editController(
     if (edit.kind === "route-doc") writeDoc(writer, edit);
     else if (edit.kind === "route-read") writeRead(writer, edit);
     else if (edit.kind === "route-remove") removeRoute(writer, edit);
+    else if (edit.kind === "route-set") writeSet(writer, edit);
     else if (edit.kind === "route-doc-item") {
       const needs = writeDocItem(
         writer,
@@ -430,14 +563,14 @@ export function editController(
         edit,
         edit.remove === true,
       );
-      for (const [name, module] of needs) ensureImport(writer, name, module);
+      for (const [name, module] of needs) needImport(writer, name, module);
     } else if (edit.kind === "route-block-add" || edit.kind === "route-block-set") {
       const { member, body } = routeOf(writer, edit.route);
       const needs =
         edit.kind === "route-block-add"
           ? addBlock(writer, member, body, edit.place, edit.block)
           : setBlock(writer, member, body, edit.at, edit.block);
-      for (const [name, module] of needs) ensureImport(writer, name, module);
+      for (const [name, module] of needs) needImport(writer, name, module);
       if (!["launch", "http", "code"].includes(edit.block.does)) ensureDb(writer, body);
     } else if (edit.kind === "route-block-remove") {
       removeBlock(writer, routeOf(writer, edit.route).member, edit.at);

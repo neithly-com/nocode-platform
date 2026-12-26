@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./extension": "./src/extension.ts",
     "./store": "./src/store.ts",
+    "./project-runtime": "./src/project-runtime.ts",
     "./runtime-files": "./src/runtime-files.ts",
     "./fixtures": "./src/fixtures.ts",
     "./plan": "./src/plan.ts",
@@ -22,6 +23,7 @@
     "./permissions": "./src/permissions.ts",
     "./secret-columns": "./src/secret-columns.ts",
     "./removal-list": "./src/removal-list.ts",
+    "./messages": "./src/messages.ts",
     "./screens": "./src/screens.ts",
     "./signature": "./src/signature.ts",
     "./screens-of-branch": "./src/screens-of-branch.ts"

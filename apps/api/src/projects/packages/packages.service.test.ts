@@ -128,6 +128,22 @@ describe("PackagesService", () => {
     await expect(service.details("nope", undefined)).rejects.toBeInstanceOf(ExecutorError);
   });
 
+  it("gives the logo the executor found, and none for a package without one", async () => {
+    const { service, executor } = setup();
+    executor.logos.set("necord", "data:image/png;base64,AA==");
+    expect(await service.logo("necord")).toEqual({ logo: "data:image/png;base64,AA==" });
+    expect(await service.logo("no-repo")).toEqual({ logo: null });
+  });
+
+  it("relays the downloads of each day, and null when the executor had none", async () => {
+    const { service, executor } = setup();
+    executor.downloadsOfRegistry.necord = [{ day: "2026-12-01", downloads: 10 }];
+    expect(await service.downloads("necord")).toEqual({
+      days: [{ day: "2026-12-01", downloads: 10 }],
+    });
+    expect(await service.downloads("unknown")).toEqual({ days: null });
+  });
+
   it("asks the executor for the popular packages of the frameworks, nothing else", async () => {
     const { service, executor } = setup();
     executor.popularOfRegistry.push({

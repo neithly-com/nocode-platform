@@ -1,7 +1,18 @@
 import { Menu } from "@base-ui/react/menu";
 import { Toolbar } from "@base-ui/react/toolbar";
-import { Globe, Link2, Search } from "lucide-react";
-import { type RefObject, useCallback, useId, useRef, useState } from "react";
+import {
+  Bold,
+  Code,
+  Globe,
+  Heading,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Search,
+  SquareCode,
+} from "lucide-react";
+import { type ReactNode, type RefObject, useCallback, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ELEMENT_LINKS, elementHref, type LinkTargets } from "#src/components/element-links";
@@ -33,6 +44,102 @@ export function FormatButton({
 
 export function BarSeparator() {
   return <Toolbar.Separator className="mx-1 h-4 w-px bg-border" />;
+}
+
+/**
+ * The marks a bar puts in a Markdown source: at the selection of `field`, as typing would.
+ * `change` takes the whole text where the browser cannot type it in.
+ */
+export function useMarkdownMarks(
+  area: RefObject<HTMLTextAreaElement | null>,
+  disabled: boolean,
+  change: (text: string) => void,
+) {
+  /** Puts `text` in place of the selection, as typing would: Ctrl Z takes it back. */
+  const insert = (text: string, select?: [number, number]) => {
+    const field = area.current;
+    if (!field || disabled) return;
+    const start = field.selectionStart;
+    field.focus();
+    // `insertText` keeps the history of the field; a browser without it gets the text set.
+    if (!document.execCommand("insertText", false, text)) {
+      const end = field.selectionEnd;
+      change(field.value.slice(0, start) + text + field.value.slice(end));
+    }
+    if (select) {
+      requestAnimationFrame(() => field.setSelectionRange(start + select[0], start + select[1]));
+    }
+  };
+  /** Around the selection: `before` and `after`, or around a word to replace when none. */
+  const surround = (before: string, after: string, placeholder: string) => {
+    const field = area.current;
+    if (!field) return;
+    const chosen = field.value.slice(field.selectionStart, field.selectionEnd);
+    const inner = chosen || placeholder;
+    insert(`${before}${inner}${after}`, [before.length, before.length + inner.length]);
+  };
+  /** At the start of each line of the selection: `prefix` (`## `, `- `, `1. `). */
+  const prefixLines = (prefix: (line: number) => string) => {
+    const field = area.current;
+    if (!field) return;
+    const from = field.value.lastIndexOf("\n", field.selectionStart - 1) + 1;
+    const end = field.value.indexOf("\n", field.selectionEnd);
+    const to = end === -1 ? field.value.length : end;
+    const lines = field.value.slice(from, to).split("\n");
+    field.setSelectionRange(from, to);
+    insert(lines.map((line, at) => `${prefix(at)}${line}`).join("\n"));
+  };
+  return { insert, surround, prefixLines };
+}
+
+/** The buttons of the marks, in the order of the bar; `link` is what the bar does for a link. */
+export function MarkButtons({
+  surround,
+  prefixLines,
+  link,
+}: Pick<ReturnType<typeof useMarkdownMarks>, "surround" | "prefixLines"> & { link: ReactNode }) {
+  const { t } = useTranslation("parts");
+  return (
+    <>
+      <FormatButton label={t("documentation.heading")} onClick={() => prefixLines(() => "## ")}>
+        <Heading aria-hidden />
+      </FormatButton>
+      <BarSeparator />
+      <FormatButton
+        label={t("documentation.bold")}
+        onClick={() => surround("**", "**", t("documentation.boldText"))}
+      >
+        <Bold aria-hidden />
+      </FormatButton>
+      <FormatButton
+        label={t("documentation.italic")}
+        onClick={() => surround("*", "*", t("documentation.italicText"))}
+      >
+        <Italic aria-hidden />
+      </FormatButton>
+      <FormatButton label={t("documentation.code")} onClick={() => surround("`", "`", "code")}>
+        <Code aria-hidden />
+      </FormatButton>
+      {link}
+      <BarSeparator />
+      <FormatButton label={t("documentation.list")} onClick={() => prefixLines(() => "- ")}>
+        <List aria-hidden />
+      </FormatButton>
+      <FormatButton
+        label={t("documentation.numberedList")}
+        onClick={() => prefixLines((line) => `${line + 1}. `)}
+      >
+        <ListOrdered aria-hidden />
+      </FormatButton>
+      <BarSeparator />
+      <FormatButton
+        label={t("documentation.codeBlock")}
+        onClick={() => surround("```\n", "\n```", "code")}
+      >
+        <SquareCode aria-hidden />
+      </FormatButton>
+    </>
+  );
 }
 
 const GROUP_LABEL =

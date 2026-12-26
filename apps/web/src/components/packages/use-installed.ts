@@ -26,6 +26,10 @@ const LOCK_FILE = "pnpm-lock.yaml";
 export interface InstalledDependency extends Dependency {
   version: string;
   origin: Origin;
+  /** The name in the registry when the manifest names it by an alias (`npm:typescript@^7`). */
+  registryName?: string;
+  /** The specification when the package is not from the registry (a folder, a link, git). */
+  source?: string;
 }
 
 export interface InstalledTarget {

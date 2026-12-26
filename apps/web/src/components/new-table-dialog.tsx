@@ -1,4 +1,3 @@
-import { Dialog } from "@base-ui/react/dialog";
 import {
   checkNewTable,
   createTable,
@@ -8,21 +7,19 @@ import {
   tableReferenceOf,
   tableVariableOf,
 } from "@repo/element-index";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Table } from "lucide-react";
-import { type FormEvent, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useListProjects } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
-import { readShown, saveCreation, settledFile } from "#src/components/new-element";
+import { useMissingPieces } from "#src/components/missing-pieces";
+import { readShown } from "#src/components/new-element";
+import { ElementDialog, useCreation } from "#src/components/new-element-dialog";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { ColumnItem, type ColumnRow, ColumnRows, columnOfRow } from "#src/components/table-columns";
-import { Button } from "#src/components/ui/button";
-import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
@@ -53,13 +50,11 @@ export function NewTableDialog({
   onCreated: (path: string) => void;
 }) {
   const { t } = useTranslation(["creating", "common"]);
-  const queryClient = useQueryClient();
   const nameId = useId();
   const [name, setName] = useState("");
   const [rows, setRows] = useState<ColumnRow[]>([]);
-  const [tried, setTried] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const creation = useCreation();
+  const { tried, setTried, sending, failure } = creation;
   const pieces = useMissingPieces(projectId, branch, "database", { enabled: open });
   // A table with no API is allowed, and said to be read by nothing (ADR 0025).
   const applications = useListProjects().data?.projects.find((each) => each.id === projectId)
@@ -115,138 +110,84 @@ export function NewTableDialog({
   const reset = () => {
     setName("");
     setRows([]);
-    setTried(false);
-    setFailure(undefined);
+    creation.reset();
   };
 
-  const submit = async (formEvent: FormEvent) => {
-    formEvent.preventDefault();
-    setTried(true);
-    setFailure(undefined);
-    if (placeProblem !== undefined || problem !== undefined) return;
-    setSending(true);
-    try {
-      // First: the files of the element are written over what the piece brings.
-      try {
-        await pieces.add();
-      } catch (error) {
-        setFailure(t("failed", { reason: pieceRefusal(error) }));
-        return;
-      }
-      // Read again as it is now, once what its pane saves is saved.
-      const settled = await settledFile(projectId, branch, SCHEMA_PATH);
-      if ("failure" in settled) {
-        setFailure(settled.failure);
-        return;
-      }
-      if (!settled.shown) {
-        setFailure(t("gone", { path: SCHEMA_PATH }));
-        return;
-      }
-      const created = createTable(table, { path: SCHEMA_PATH, text: settled.shown.text });
-      if ("refused" in created) {
-        setFailure(created.refused);
-        return;
-      }
-      await saveCreation({
-        projectId,
-        branch,
-        drafts,
-        files: created.files,
-        read: new Map([[SCHEMA_PATH, settled.shown]]),
-        queryClient,
-      });
-      reset();
-      onCreated(created.files[0]!.path);
-    } catch (error) {
-      setFailure(t("failed", { reason: repositoryRefusal(error) }));
-    } finally {
-      setSending(false);
-    }
-  };
+  const submit = () =>
+    creation.create({
+      projectId,
+      branch,
+      drafts,
+      pieces,
+      path: SCHEMA_PATH,
+      problem: placeProblem ?? problem,
+      create: (beside) => createTable(table, beside),
+      onMade: (made) => {
+        reset();
+        onCreated(made);
+      },
+    });
 
   // A name taken or wrong is said under its field, once.
   const shown = placeProblem ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
   return (
-    <DialogShell
+    <ElementDialog
+      icon={Table}
+      title={t("table.title")}
       open={open}
       onOpenChange={(next, details) => {
-        if (sending) return;
         // What is typed stays until « Annuler »: closed by Échap or a click beside it, the dialog
         // opens again as it was left (gardening test of 2026-12-14, J5).
         if (!next && details.reason === "close-press") reset();
         onOpenChange(next);
       }}
-      placement="top"
       // As high as the screen leaves it under its place: its columns scroll, its buttons stay.
       className="flex max-h-[calc(88svh-1rem)] w-[min(calc(100vw-2rem),40rem)] max-w-none flex-col gap-4 p-5"
+      formClassName="flex min-h-0 flex-col gap-4"
+      sending={sending}
+      error={shown}
+      disabled={
+        takenBy !== undefined ||
+        badName ||
+        placeProblem !== undefined ||
+        (!schema.data && pieces.missing === undefined)
+      }
+      onSubmit={() => void submit()}
     >
-      <div className="flex items-start gap-3">
-        <Table aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">{t("table.title")}</Dialog.Title>
-        </div>
-      </div>
-      <form
-        noValidate
-        onSubmit={(formEvent) => void submit(formEvent)}
-        className="flex min-h-0 flex-col gap-4"
-      >
-        {/* Its focus rings drawn whole: the scroll would cut them at its edges. */}
-        <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
-          <Field>
-            <RequiredLabel htmlFor={nameId}>{t("name")}</RequiredLabel>
-            <Input
-              id={nameId}
-              value={name}
-              required
-              className="font-mono"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={t("table.nameExample")}
-              aria-invalid={takenBy !== undefined || badName}
-              onChange={(changed) => setName(changed.target.value)}
-            />
-            {takenBy ? (
-              <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>
-            ) : (
-              badName && <FieldError>{t("table.badName")}</FieldError>
-            )}
-          </Field>
-          <ColumnRows
-            rows={rows}
-            tables={tables}
-            onRowsChange={setRows}
-            // A column just added has no name yet: said at the next « Créer », not at once.
-            onAdd={() => setTried(false)}
-            before={<ColumnItem name="id" summary={`${wordsOf("uuid")} · ${t("table.key")}`} />}
-            // Made when the row is: `defaultNow`.
-            after={<ColumnItem name="created_at" summary={wordsOf("datetime")} />}
+      {/* Its focus rings drawn whole: the scroll would cut them at its edges. */}
+      <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
+        <Field>
+          <RequiredLabel htmlFor={nameId}>{t("name")}</RequiredLabel>
+          <Input
+            id={nameId}
+            value={name}
+            required
+            className="font-mono"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t("table.nameExample")}
+            aria-invalid={takenBy !== undefined || badName}
+            onChange={(changed) => setName(changed.target.value)}
           />
-          {pieces.note}
-          {applications === 0 && (
-            <p className="text-sm text-muted-foreground">{t("table.noApi")}</p>
+          {takenBy ? (
+            <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>
+          ) : (
+            badName && <FieldError>{t("table.badName")}</FieldError>
           )}
-        </div>
-        <FormError message={shown} />
-        <DialogActions className="mt-2">
-          <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
-            {t("common:actions.cancel")}
-          </Dialog.Close>
-          <Button
-            type="submit"
-            disabled={
-              sending ||
-              takenBy !== undefined ||
-              badName ||
-              placeProblem !== undefined ||
-              (!schema.data && pieces.missing === undefined)
-            }
-          >
-            {sending ? t("common:creating") : t("create")}
-          </Button>
-        </DialogActions>
-      </form>
-    </DialogShell>
+        </Field>
+        <ColumnRows
+          rows={rows}
+          tables={tables}
+          onRowsChange={setRows}
+          // A column just added has no name yet: said at the next « Créer », not at once.
+          onAdd={() => setTried(false)}
+          before={<ColumnItem name="id" summary={`${wordsOf("uuid")} · ${t("table.key")}`} />}
+          // Made when the row is: `defaultNow`.
+          after={<ColumnItem name="created_at" summary={wordsOf("datetime")} />}
+        />
+        {pieces.note}
+        {applications === 0 && <p className="text-sm text-muted-foreground">{t("table.noApi")}</p>}
+      </div>
+    </ElementDialog>
   );
 }

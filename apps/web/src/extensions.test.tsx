@@ -2,9 +2,10 @@
 // same seen from a project, its own first; the page of one, with the applications that use it, its
 // update and its removal, refused while it is used; the import from a public GitHub repository.
 import "./styles.css";
+import { type Message, messageText } from "@repo/extensions/messages";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import {
   getGetRepositoryMockHandler,
@@ -935,6 +936,22 @@ describe("what an extension asks for", () => {
   });
 });
 
+describe("the tabs of the page of an extension", () => {
+  it("start at the left, under the tabs, whichever the tab", async () => {
+    await page.viewport(1400, 900);
+    const screen = await renderApp("/extensions/fastapi");
+    await expect.element(screen.getByRole("tablist")).toBeVisible();
+    const list = screen.getByRole("tablist").element() as HTMLElement;
+    for (const name of ["Ce qu'elle apporte", "Dépendances", "Source", "Documentation"]) {
+      await screen.getByRole("tab", { name }).click();
+      const panel = screen.getByRole("tabpanel").element() as HTMLElement;
+      await expect
+        .poll(() => panel.firstElementChild?.getBoundingClientRect().left ?? -1)
+        .toBeCloseTo(list.getBoundingClientRect().left, -1);
+    }
+  });
+});
+
 describe("adding a module to a project", () => {
   // A repository with its branches: the dialog asks on which one the module goes.
   beforeEach(() => {
@@ -1728,6 +1745,179 @@ describe("adding a module to a project", () => {
       .toBeDisabled();
   });
 
+  it("says in the console's language why an add or a removal is refused (#1730)", async () => {
+    const messages: Message[] = [
+      { code: "neededBy", needers: ["basic-auth"], needed: "sessions" },
+      { code: "noDatabase" },
+      { code: "spellingDropped", kept: "admin", dropped: "Admin" },
+      { code: "sameFunction", file: "a.node.ts", other: "src/b.node.ts", name: "posts.send" },
+      { code: "missingExtension", name: "basic-auth", needed: "ada/unknown" },
+      { code: "exclusive", names: "ada/one, ada/two", capability: "auth.user@1" },
+      { code: "missingPackage", package: "drizzle-orm", extension: "Sessions" },
+    ];
+    const said = messages.map((message) => ({ text: messageText(message), message }));
+    // A code this console does not know yet: the server's sentence is shown.
+    const newer = { text: "A newer sentence of the server", message: { code: "newerCode" } };
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...preview,
+          problems: [...said.map((each) => each.text), newer.text],
+          said: [...said, newer],
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .element(
+        dialog.getByText(
+          "Basic Auth a besoin de sessions : retirez Basic Auth d'abord, ou les deux ensemble.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        dialog.getByText(
+          "Basic Auth a besoin d'une base de données : ajoutez-en une au projet d'abord.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Sessions/))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/« Admin » ne l'est pas/)).toBeVisible();
+    // What is no extension of the instance stays as the server wrote it.
+    await expect.element(dialog.getByText(/a\.node\.ts et src\/b\.node\.ts/)).toBeVisible();
+    await expect.element(dialog.getByText(/a besoin de ada\/unknown/)).toBeVisible();
+    await expect.element(dialog.getByText(/ada\/one et ada\/two fournissent/)).toBeVisible();
+    await expect.element(dialog.getByText(newer.text)).toBeVisible();
+  });
+
+  it("says that the extension is broken, its technical reason folded (#1730)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "extension_not_added",
+            message: "The plan of Basic Auth is not valid",
+            problems: ["plans/default.json: unknown operation"],
+            said: [
+              {
+                text: "The plan of Basic Auth is not valid",
+                message: { code: "brokenPlan", extension: "Basic Auth" },
+              },
+            ],
+          },
+          { status: 409 },
+        ),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .element(dialog.getByText(/Basic Auth ne peut pas être ajoutée avec ces réglages/))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText("plans/default.json: unknown operation"))
+      .not.toBeVisible();
+    await dialog.getByText("Détails").click();
+    await expect.element(dialog.getByText("plans/default.json: unknown operation")).toBeVisible();
+  });
+
+  it("says why in the console's language when the add itself is refused (#1730)", async () => {
+    const message = { code: "noDatabase" as const };
+    const text = messageText(message);
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      http.post("*/projects/:projectId/extensions/:id", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "extension_not_added",
+            message: "Basic Auth cannot be added",
+            problems: [text],
+            said: [{ text, message }],
+          },
+          { status: 409 },
+        ),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await dialog.getByRole("button", { name: "Ajouter en brouillons" }).click();
+
+    await expect
+      .element(dialog.getByText(/Basic Auth a besoin d'une base de données/))
+      .toBeVisible();
+  });
+
+  it("says that the extension is broken when the add itself is refused (#1730)", async () => {
+    const message = { code: "brokenPlan" as const, extension: "Basic Auth" };
+    const text = messageText(message);
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      http.post("*/projects/:projectId/extensions/:id", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "extension_not_added",
+            message: "Basic Auth cannot be added",
+            problems: ["plans/default.json: Invalid input"],
+            said: [{ text, message }],
+          },
+          { status: 409 },
+        ),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await dialog.getByRole("button", { name: "Ajouter en brouillons" }).click();
+
+    await expect
+      .element(dialog.getByText(/Basic Auth ne peut pas être ajoutée avec ces réglages/))
+      .toBeVisible();
+  });
+
   it("changes the routes of a module on the branch, keeping blank what the module says", async () => {
     const saved: unknown[] = [];
     worker.use(
@@ -1914,6 +2104,35 @@ describe("the marketplace", () => {
         ref: "v1.3.0",
       },
     ]);
+  });
+
+  it("shows an extension being installed on its page and on its card, and offers to try again", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    onTestFinished(() => release());
+    let fail = true;
+    worker.use(
+      http.get("*/marketplace/:key/docs", () =>
+        HttpResponse.json({ readme: "Basic Auth.", language: "fr", changelog: null }),
+      ),
+      http.post("*/extensions", async () => {
+        if (fail) return HttpResponse.json({ message: "down" }, { status: 503 });
+        await held;
+        return HttpResponse.json(basicAuth);
+      }),
+    );
+    const screen = await renderApp("/extensions/neithly-com--basic-auth");
+    await screen.getByRole("button", { name: "Installer la 1.1.0" }).click();
+    // A failure keeps the button, which now says it tries again.
+    await expect.element(screen.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    fail = false;
+    await screen.getByRole("button", { name: "Réessayer" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Installation de 1.1.0…" }))
+      .toBeDisabled();
+    // The same install is said wherever the extension is shown.
+    await expect.element(screen.getByText("Installation…", { exact: true })).toBeVisible();
+    release();
   });
 
   it("finds an extension by its words and by who stands behind it", async () => {

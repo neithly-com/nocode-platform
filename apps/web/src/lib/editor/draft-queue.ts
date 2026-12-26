@@ -1,8 +1,9 @@
-import { statusOf, answeredProblem } from "#src/lib/api-error";
 // The writes of a file's draft, one after the other: a text typed while a save is on its way
 // waits for it, and only the latest text waiting is sent. A discard goes the same way, never
 // before a save sent earlier, which would bring the draft back once the discard is done. A save
 // the tool did not answer is tried again by itself, until it lands or a later write replaces it.
+
+import { statusOf, answeredProblem } from "#src/lib/api-error";
 
 /**
  * Where the writes of a file's draft stand, as the editor says it. A save the tool did not answer

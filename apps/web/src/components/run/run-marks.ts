@@ -1,5 +1,7 @@
 import { type OutlineNode, walkOutline } from "@repo/element-index";
 
+import { escapeRegExp } from "#src/lib/reg-exp";
+
 /** Where a run is at a part of its workflow: the status of its step in the journal, and its key. */
 export interface RunMark {
   status: string;
@@ -30,12 +32,7 @@ const unnumbered = (key: string) =>
 function matcher(fullKey: string) {
   const plain = unnumbered(fullKey);
   if (!plain.includes("*")) return (key: string) => key === plain;
-  const pattern = new RegExp(
-    `^${plain
-      .split("*")
-      .map((part) => part.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`))
-      .join(".*?")}$`,
-  );
+  const pattern = new RegExp(`^${plain.split("*").map(escapeRegExp).join(".*?")}$`);
   return (key: string) => pattern.test(key);
 }
 

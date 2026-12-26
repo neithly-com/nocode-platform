@@ -30,8 +30,10 @@ import {
   resolveInstall,
 } from "@repo/extensions/dependencies";
 import { type Extension, extensionSchema } from "@repo/extensions/extension";
+import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
   ExtensionStore,
@@ -63,14 +65,26 @@ import { refuse } from "#src/refusals";
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "extension_not_added", message, problems });
+    super({
+      statusCode: 409,
+      problem: "extension_not_added",
+      message,
+      problems,
+      said: saidOf([message, ...problems]),
+    });
   }
 }
 
 /** Why a module cannot be removed: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotRemoved extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "extension_not_removed", message, problems });
+    super({
+      statusCode: 409,
+      problem: "extension_not_removed",
+      message,
+      problems,
+      said: saidOf([message, ...problems]),
+    });
   }
 }
 
@@ -174,6 +188,14 @@ export class ProjectExtensionsService {
     if (!result) {
       // The person has to choose, or something stands in the way, or a release has to be imported:
       // no file is known yet.
+      const warnings = [
+        ...resolution.warnings,
+        ...(work.pending.length > 0
+          ? [
+              `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
+            ]
+          : []),
+      ];
       return {
         plan: key,
         settings,
@@ -191,14 +213,8 @@ export class ProjectExtensionsService {
         dependencies: [],
         ...shared,
         problems: resolution.problems,
-        warnings: [
-          ...resolution.warnings,
-          ...(work.pending.length > 0
-            ? [
-                `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
-              ]
-            : []),
-        ],
+        said: saidOf([...resolution.problems, ...warnings]),
+        warnings,
       };
     }
     const before = new Set(
@@ -241,6 +257,7 @@ export class ProjectExtensionsService {
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
+      said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
   }
 
@@ -362,6 +379,7 @@ export class ProjectExtensionsService {
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
+    const warnings = [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))];
     return {
       neededBy,
       removes,
@@ -372,7 +390,8 @@ export class ProjectExtensionsService {
       })),
       tables: result.tables,
       problems: result.problems,
-      warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
+      warnings,
+      said: saidOf([...result.problems, ...warnings]),
       notices: await Promise.all(
         removes.flatMap((key) => {
           const removal = lock.extensions[key]?.removal;
@@ -715,24 +734,26 @@ export class ProjectExtensionsService {
     const key = planKey(settings);
     const raw = readPlan(installed, key);
     if (raw === undefined) {
-      throw new ExtensionNotAdded(`${extension.name} has no plan for ${key}`, [
+      throw new ExtensionNotAdded(messageText({ code: "brokenPlan", extension: extension.name }), [
         `plans/${key}.json is not in the extension`,
       ]);
     }
     const read = planSchema.safeParse(raw);
     if (!read.success) {
-      throw new ExtensionNotAdded(`The plan ${key} of ${extension.name} is not valid`, [
-        read.error.message,
+      throw new ExtensionNotAdded(messageText({ code: "brokenPlan", extension: extension.name }), [
+        `plans/${key}.json: ${read.error.message}`,
       ]);
     }
     // What the plan does is what the manifest announced: the person read the permissions (E7).
     const planProblems = [
-      ...problemsOfPlan(read.data, extension.slug),
+      ...problemsOfPlan(read.data, extension.slug).map(
+        (problem) => `plans/${key}.json: ${problem}`,
+      ),
       ...permissionProblems(read.data, extension, `plans/${key}.json`),
     ];
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(
-        `The plan ${key} of ${extension.name} is not valid`,
+        messageText({ code: "brokenPlan", extension: extension.name }),
         planProblems,
       );
     }
@@ -981,7 +1002,9 @@ export class ProjectExtensionsService {
       ...slugs.flatMap((slug) =>
         (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
       ),
-      ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
+      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES].map(
+        (path) => `${SDK_FOLDER}/${path}`,
+      ),
       ...[...folders].flatMap((folder) =>
         [
           "package.json",

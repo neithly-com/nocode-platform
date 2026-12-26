@@ -312,8 +312,8 @@ type When = { extension: string } | undefined;
 
 const tone = () => z.enum(["neutral", "info", "success", "warning", "danger"]);
 
-/** The icons a field of control `choice` may wear: a closed set, drawn by the console. */
-export const FIELD_ICONS = ["eye", "plus", "pencil", "trash", "check", "circle"] as const;
+/** The icons a `choice` field or a step of a heat map may wear: a closed set, drawn by the console. */
+export const FIELD_ICONS = ["eye", "plus", "pencil", "trash", "check", "circle", "minus"] as const;
 
 const option = z.object({
   when,
@@ -494,7 +494,15 @@ const component: z.ZodType<Component> = z.lazy(() =>
       heat: z
         .object({
           scale: z
-            .array(z.object({ max: z.int().min(0).max(100), tone: tone(), label: text }))
+            .array(
+              z.object({
+                max: z.int().min(0).max(100),
+                tone: tone(),
+                label: text,
+                /** Said in the cell and the legend too, so that the tint is not alone. */
+                icon: z.enum(FIELD_ICONS).optional(),
+              }),
+            )
             .min(1)
             .max(6),
         })
@@ -742,7 +750,11 @@ export type Component =
           };
       rowTitle?: Words | undefined;
       search: boolean;
-      heat?: { scale: { max: number; tone: Tone; label: Words }[] } | undefined;
+      heat?:
+        | {
+            scale: { max: number; tone: Tone; label: Words; icon?: (typeof FIELD_ICONS)[number] }[];
+          }
+        | undefined;
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
     }

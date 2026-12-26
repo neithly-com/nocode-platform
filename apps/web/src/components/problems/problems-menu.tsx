@@ -16,6 +16,7 @@ import {
   problemKey,
 } from "#src/components/problems/listed";
 import { RunsAtRisk, riskOf } from "#src/components/problems/runs-at-risk";
+import { badgeClassName } from "#src/components/project-status";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -370,8 +371,8 @@ export function ProblemsMenu({
 
   return (
     <>
-      <Button
-        variant="outline"
+      <button
+        type="button"
         // Its counts stay on a narrow bar, as the label of the activity does.
         data-activity=""
         data-problems=""
@@ -380,7 +381,11 @@ export function ProblemsMenu({
           errors: t("problems.errors", { count: errors }),
           warnings: t("problems.warnings", { count: warnings }),
         })}
-        className="gap-3 tabular-nums"
+        // The size, the gaps and the icons of the badges beside it, so the bar reads as one row.
+        className={cn(
+          badgeClassName("neutral", true),
+          "gap-2.5 text-foreground tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+        )}
         onClick={() => setShown(true)}
       >
         {errors > 0 && (
@@ -395,7 +400,7 @@ export function ProblemsMenu({
             {warnings}
           </span>
         )}
-      </Button>
+      </button>
       <DialogShell
         open={shown}
         onOpenChange={setShown}

@@ -1285,6 +1285,13 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return this.popularOfRegistry;
   }
 
+  /** The logos the tests have, by package name; a package not here has none. */
+  readonly logos = new Map<string, string>();
+
+  async packageLogo(name: string) {
+    return { logo: this.logos.get(name) ?? null };
+  }
+
   /** The package changes asked, in order, with the drafts they were worked out over. */
   readonly packageChanges: (ChangePackage & {
     projectId: string;
@@ -1304,6 +1311,13 @@ export class FakeExecutor implements Public<ExecutorClient> {
 
   async searchPackages(text: string) {
     return this.packagesOfRegistry.hits.filter((hit) => hit.name.includes(text));
+  }
+
+  /** What `packageDownloads` answers the tests, by package name. */
+  readonly downloadsOfRegistry: Record<string, { day: string; downloads: number }[]> = {};
+
+  async packageDownloads(name: string) {
+    return { days: this.downloadsOfRegistry[name] ?? null };
   }
 
   async packageDetails(name: string) {

@@ -22,11 +22,26 @@ docker pull ghcr.io/neithly-com/neithly-studio:latest &&
 docker rm -f "$tool"
 ```
 
-| How you run it  | Replace the last two lines by                             |
-| --------------- | --------------------------------------------------------- |
-| Compose         | `docker compose pull && docker compose up -d`             |
-| `docker run`    | Keep them, then run the same `docker run` as at the start |
-| Image you built | `git pull`, then `docker build -t neithly-studio .`       |
+In PowerShell, the same copy, written for it: the dump is made inside the container and fetched with `docker cp`, because `>` of Windows PowerShell 5.1 rewrites the file and can damage the copy. Nothing is removed unless the copy and the pull both succeeded.
+
+```powershell
+$tool = docker ps -a --format '{{.Names}}' | Where-Object { $_ -in 'neithly-studio', 'nocode' } | Select-Object -First 1
+$db = docker exec -u postgres $tool psql -d postgres -Atc "select datname from pg_database where datname in ('neithly_studio', 'nocode') and datallowconn"
+docker exec -u postgres $tool pg_dump -Fc -f /tmp/before.dump $db
+if ($LASTEXITCODE -eq 0) {
+  docker cp "${tool}:/tmp/before.dump" before.dump
+  if ($LASTEXITCODE -eq 0) {
+    docker pull ghcr.io/neithly-com/neithly-studio:latest
+    if ($LASTEXITCODE -eq 0) { docker rm -f $tool }
+  }
+}
+```
+
+| How you run it  | Replace the last two lines (`docker pull` and `docker rm -f`) by |
+| --------------- | ---------------------------------------------------------------- |
+| Compose         | `docker compose pull && docker compose up -d`                    |
+| `docker run`    | Keep them, then run the same `docker run` as at the start        |
+| Image you built | `git pull`, then `docker build -t neithly-studio .`              |
 
 The volume `neithly-studio-data` keeps everything. Pull the tag you started from: `staging`, `dev` or a release.
 
@@ -147,6 +162,15 @@ restore the copy of the volume instead: an older `before.dump` would bring back 
 ```bash
 docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
 docker exec -i -u postgres nocode pg_restore --create --exit-on-error -d postgres < before.dump
+docker restart nocode
+```
+
+In PowerShell, `<` is refused: copy the file into the container first.
+
+```powershell
+docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
+docker cp before.dump nocode:/tmp/before.dump
+docker exec -u postgres nocode pg_restore --create --exit-on-error -d postgres /tmp/before.dump
 docker restart nocode
 ```
 

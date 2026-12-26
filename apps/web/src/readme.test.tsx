@@ -162,6 +162,16 @@ describe("the readme of a package", () => {
     }
   });
 
+  it("takes the whole width of its page instead of leaving a gap on the right", async () => {
+    const screen = await render(
+      <div style={{ width: 1100 }}>
+        <Readme source={"A paragraph.\n\nAnother one."} repository={REPOSITORY} />
+      </div>,
+    );
+    const readme = screen.container.querySelector(".readme") as HTMLElement;
+    expect(readme.getBoundingClientRect().width).toBeGreaterThan(1000);
+  });
+
   it("reads the repository of a package, and resolves nothing it cannot place", () => {
     expect(githubRepository("git+https://github.com/oxc-project/oxc.git")).toEqual({
       owner: "oxc-project",

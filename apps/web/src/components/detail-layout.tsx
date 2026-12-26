@@ -31,6 +31,12 @@ export function DetailLayout({
   );
 }
 
+/**
+ * The column of a tab of a detail page: on the left, under the tabs, as wide as the readme, so
+ * that the content does not move when the tab changes.
+ */
+export const detailColumn = "flex max-w-4xl min-w-0 flex-col gap-6";
+
 /** The info column: its facts, its links, then its small charts (`children`). */
 export function InfoColumn({
   facts,

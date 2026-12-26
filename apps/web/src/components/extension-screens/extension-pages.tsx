@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Project } from "#src/api/generated/api.schemas";
 import { useProjectScreens } from "#src/components/extension-screens/use-screens";
+import { useExtensionName } from "#src/components/extensions/extension-names";
 import { PlaceLink } from "#src/components/sidebar-place";
 import { filling, PROJECT_PAGE_SLOT } from "#src/lib/extension-screens";
 import { extensionScreenLink } from "#src/lib/links";
@@ -19,6 +20,8 @@ export function ExtensionPages({ project, rail }: { project: Project; rail: bool
   const pages = filling(screens, PROJECT_PAGE_SLOT, "multiple");
   // An extension the tool hides is listed with a warning, so that its page can say why.
   const hidden = read.data?.hidden ?? [];
+  // Named as the person knows it, not by its folder (#1732).
+  const nameOf = useExtensionName(hidden.length > 0);
   if (pages.length === 0 && hidden.length === 0) return null;
   return (
     <div className="flex flex-col gap-0.5">
@@ -42,7 +45,7 @@ export function ExtensionPages({ project, rail }: { project: Project; rail: bool
             key={`hidden/${extension}`}
             link={extensionScreenLink(project.slug, extension, "hidden", branch)}
             icon={<TriangleAlert aria-hidden className="text-status-waiting" />}
-            label={t("hidden.entry", { extension })}
+            label={t("hidden.entry", { extension: nameOf(extension) })}
             rail={rail}
           />
         ))}
