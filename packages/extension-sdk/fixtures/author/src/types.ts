@@ -13,6 +13,8 @@ export const refused = [
   route.get("/a/:id", { access: "public" }, ({ params }) => params.name),
   // @ts-expect-error -- nobody is signed in on a public route
   route.get("/a", { access: "public" }, ({ user }) => user.id),
+  // @ts-expect-error -- a role: the author does not know those of the project
+  route.get("/a", { access: { role: "admin" } }, () => 1),
   // @ts-expect-error -- a field of the output is missing
   route.get("/a", { access: "public", output: { id: z.string() } }, () => ({})),
   // @ts-expect-error -- a limit without its window

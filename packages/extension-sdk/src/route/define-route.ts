@@ -11,6 +11,12 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
  */
 export type Access = "public" | "key" | "user" | { role: string };
 
+/**
+ * What an author asks in the short writing: no role, since they cannot know those of a project. The
+ * developer may still ask for one in the project, route by route (#1973).
+ */
+export type RouteAccess = Extract<Access, string>;
+
 /** Requests per window, by caller address. */
 export type RateLimit = { requests: number; seconds: number };
 
