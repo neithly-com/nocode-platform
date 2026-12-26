@@ -597,6 +597,7 @@ const screens = {
             options: [
               { value: "all", label: "Everyone", mark: "dot" },
               { value: "group", label: "Their group", mark: "triangle" },
+              { value: "group+1", label: "Their group and 1 level below", mark: "triangle" },
               { value: "own", label: "Their own rows", mark: "square" },
             ],
           },
@@ -1087,6 +1088,8 @@ describe("the screens of extensions", () => {
     // The marks of the scope are explained under the table, once each, by the label of their option.
     await expect.element(matrix.getByText("Their group", { exact: true })).toBeVisible();
     await expect.element(matrix.getByText("Their own rows", { exact: true })).toBeVisible();
+    // A mark is said by its first option, the general one: not by a later refinement of the same shape.
+    expect(matrix.getByText("Their group and 1 level below").elements()).toHaveLength(0);
   });
 
   it("says, under the name of a row, what it allows (#1908)", async () => {
@@ -1182,9 +1185,10 @@ describe("the screens of extensions", () => {
     const screen = await renderApp("/projects/boutique/screens/hello/heat?branch=main");
     await expect.element(screen.getByRole("img", { name: "clients, Manager: All" })).toBeVisible();
     await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
-    // A step with an icon says itself without its colour (#1724).
+    // A cell of the grid is a plain block of colour, never an icon (the owner asked for a map, not
+    // a table of badges); its name says the step, and its legend does too.
     const some = screen.getByRole("img", { name: "orders, Manager: Some" }).element();
-    expect(some.querySelector("svg.lucide-eye")).not.toBeNull();
+    expect(some.querySelector("svg")).toBeNull();
     const all = screen.getByRole("img", { name: "clients, Manager: All" }).element();
     expect(all.querySelector("svg")).toBeNull();
     await page.screenshot({ path: "./.shots/extension-heat.png" });
