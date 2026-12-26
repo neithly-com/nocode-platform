@@ -1058,7 +1058,6 @@
         "user": "Utilisateur connecté"
       },
       "controller": "Contrôleur",
-      "controllerIn": "{{file}} · {{folder}}",
       "noController": "Ce dossier n'a pas encore de contrôleur.",
       "noModule": "Ce dossier n'est dans aucun module : une route doit être listée dans l'un d'eux."
     },

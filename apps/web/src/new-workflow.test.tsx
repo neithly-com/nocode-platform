@@ -1552,4 +1552,54 @@ describe("a new route from a folder", () => {
     expect(written.content).toContain('@Post("/checkout")');
     expect(written.baseSha).toBe(SHA);
   });
+
+  it("writes the route in the controller picked when the module lists two", async () => {
+    const SECOND = "apps/api/src/orders/refunds.controller.ts";
+    const before = files[MODULE]!;
+    files[MODULE] = before
+      .replace(
+        "import { OrdersController }",
+        'import { RefundsController } from "#src/orders/refunds.controller";\nimport { OrdersController }',
+      )
+      .replace(
+        "controllers: [OrdersController]",
+        "controllers: [OrdersController, RefundsController]",
+      );
+    files[SECOND] = `import { Controller, Get } from "@nestjs/common";
+
+@Controller("refunds")
+export class RefundsController {
+  @Get()
+  list() {
+    return [];
+  }
+}
+`;
+    trees["apps/api/src/orders"]!.push(file(SECOND));
+    onTestFinished(() => {
+      files[MODULE] = before;
+      delete files[SECOND];
+      trees["apps/api/src/orders"] = trees["apps/api/src/orders"]!.filter(
+        (entry) => entry.path !== SECOND,
+      );
+    });
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    const field = dialog.getByRole("combobox", { name: "Contrôleur" });
+    await expect.element(field, SOON).toHaveValue("orders.controller.ts");
+    await field.click();
+    await screen.getByRole("option", { name: /refunds\.controller\.ts/ }).click();
+    await dialog.getByRole("button", { name: "Vide" }).click();
+    await dialog.getByLabelText("Chemin").fill("ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === SECOND), SOON)
+      .toBeDefined();
+    expect(batches.flat().find((draft) => draft.path === SECOND)!.content).toContain(
+      '@Get("ping")',
+    );
+    expect(batches.flat().some((draft) => draft.path === CONTROLLER)).toBe(false);
+  });
 });

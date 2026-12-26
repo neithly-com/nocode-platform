@@ -9,7 +9,7 @@ import { saveCreation, settledFile, useNearestModule } from "#src/components/new
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { NewRouteDialog, type RouteEdit } from "#src/components/route-dialogs";
 import { Combobox } from "#src/components/ui/combobox";
-import { Field } from "#src/components/ui/field";
+import { Field, FieldError } from "#src/components/ui/field";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { fileName, folderOf } from "#src/lib/editor/files";
 
@@ -57,6 +57,11 @@ export function NewRouteInFolderDialog({
       : undefined;
   // One to create (the module lists none) is a later step: nothing is offered to write in yet.
   const controllers = Array.isArray(found) ? found.filter((place) => place.listed) : [];
+  // Why there is nothing to choose, said under the field, not only once Create is pressed.
+  const problem =
+    nearest.placeProblem ??
+    (found && !Array.isArray(found) ? found.refused : undefined) ??
+    (module && controllers.length === 0 ? t("flows.new.noController") : undefined);
   const [picked, setPicked] = useState<string>();
   const chosen = controllers.find((place) => place.path === picked) ?? controllers[0];
 
@@ -110,6 +115,7 @@ export function NewRouteInFolderDialog({
             value={chosen?.path ?? ""}
             onValueChange={setPicked}
           />
+          {problem && <FieldError>{problem}</FieldError>}
         </Field>
       }
     />

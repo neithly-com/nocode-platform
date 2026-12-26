@@ -989,7 +989,6 @@
         "user": "Signed-in user"
       },
       "controller": "Controller",
-      "controllerIn": "{{file}} · {{folder}}",
       "noController": "This folder has no controller yet.",
       "noModule": "This folder is in no module: a route needs one to be listed in."
     },
