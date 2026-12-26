@@ -24,6 +24,11 @@ describe("withMissingReleases", () => {
     );
   });
 
+  it("leaves out the promotions a release hides in a comment", () => {
+    const hidden = release("v2026.12.22", { body: "A fix.\n\n<!--\nPromotion: #854\n-->" });
+    expect(withMissingReleases("", [hidden]).endsWith("(2026-12-22)\n\nA fix.\n")).toBe(true);
+  });
+
   it("changes nothing once every release is there", () => {
     const changelog = withMissingReleases("", [FIRST]);
     expect(withMissingReleases(changelog, [FIRST])).toBe(changelog);

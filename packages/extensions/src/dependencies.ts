@@ -330,11 +330,11 @@ export function resolveInstall(input: ResolveInput): Resolution {
     );
     if (!release) {
       node.dead = true;
-      const wanted = [...asked, ...[...node.needs].map((capability) => `gives ${capability}`)];
+      const wanted = [...asked, ...node.needs];
       problems.push(
         installed
-          ? `${nameOf(node.key)} ${installed.version} is in the project, and ${wanted.join(" and ")} is asked: no release this tool takes goes that way, and it never goes back to an older one`
-          : `No release of ${node.id} that this version of the tool takes is ${wanted.length > 0 ? wanted.join(" and ") : "listed"}`,
+          ? `${nameOf(node.key)} ${installed.version} is in the project, and ${wanted.join(", ")} is asked: no release this tool takes goes that way, and it never goes back to an older one`
+          : `No release of ${node.id} that this version of the tool takes is ${wanted.length > 0 ? wanted.join(", ") : "listed"}`,
       );
       return;
     }
@@ -538,7 +538,7 @@ export function resolveInstall(input: ResolveInput): Resolution {
     const giving = [...final.values()].filter((each) => each.provides.includes(capability));
     if (giving.length > 1 && giving.some((each) => changed.has(each.key))) {
       problems.push(
-        `${giving.map((each) => nameOf(each.key)).join(" and ")} both give ${capability}, which one extension at most may give`,
+        `${giving.map((each) => nameOf(each.key)).join(", ")} give ${capability}, which one extension at most may give`,
       );
     }
   }

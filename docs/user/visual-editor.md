@@ -8,7 +8,7 @@ A workflow opens in its flowchart, until you choose another view. Code with no v
 
 ![The flowchart of a workflow with a condition and a wait](images/en/visual-editor-flowchart.webp)
 
-Functions and controllers have the same views, to read only: pick a step or a route by its name above the chart. A part opens its line in the [Code view](code-view.md).
+Functions have the same views, to read only: pick a step by its name in the column on the left. A part opens its line in the [Code view](code-view.md). Controllers can also be changed there: see [Routes](routes.md).
 
 ## Edit a node
 
@@ -59,6 +59,7 @@ The condition of an **If** has two sides, **Form** and **As code**.
 The drawer starts with the **Table**.
 
 - **Where**: _and_ or _or_ is chosen once per level, in **Joined by**. Groups nest three deep.
+- **Insert a row**: a red block lists the required columns the row does not give yet, since the database refuses the row without them. The step wears a red mark that names each of them. **Add these values** puts each of them in the form, reading the input field of the same name when there is one; a column with no such field is written as `undefined`, and the code does not compile until you choose its value.
 - **Aggregate a column** gives the **Sum**, **Average**, **Minimum** or **Maximum** of a column of numbers.
 - **Add a computed column**: **Advanced** takes an expression (`first_name || ' ' || last_name`, `total_cents * 2`) with `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` and `add_days`.
 

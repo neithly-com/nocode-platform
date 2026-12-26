@@ -13,6 +13,7 @@
     "commits_other": "{{count, number}} commits entrent dans {{target}}.",
     "confirm": "{{target}} est la branche de {{environment}}. Pour confirmer, tapez le nom de l'environnement : <b>{{environment}}</b>",
     "done": "{{source}} fusionnée dans {{target}}.",
+    "settle": "Régler les conflits",
     "anyway": "Fusionner quand même"
   },
   "compare": {
@@ -52,6 +53,11 @@
     "unrelated": "Les deux branches n'ont aucun commit en commun : elles ne se fusionnent pas."
   },
   "warnings": {
+    "marked_one": "{{branch}} contient encore des marqueurs de conflit dans {{count, number}} fichier",
+    "marked_many": "{{branch}} contient encore des marqueurs de conflit dans {{count, number}} de fichiers",
+    "marked_other": "{{branch}} contient encore des marqueurs de conflit dans {{count, number}} fichiers",
+    "markedWhy": "Fusionner les mettrait dans {{target}}, dont le code ne se lirait plus. Réglez-les sur {{source}}, puis fusionnez.",
+    "markedList": "Fichiers qui contiennent encore des marqueurs de conflit",
     "checks": "Les vérifications de {{branch}} ont échoué",
     "checksAt": "L'étape en échec : {{step}}. La fusion apporte ce code dans {{target}} malgré tout.",
     "checksAlone": "La fusion apporte ce code dans {{target}} malgré tout.",

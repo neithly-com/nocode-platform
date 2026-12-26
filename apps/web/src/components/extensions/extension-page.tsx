@@ -28,13 +28,14 @@ import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api
 import {
   BarsChart,
   DetailLayout,
+  detailColumn,
   InfoColumn,
   safeLink,
   type InfoLinkItem,
 } from "#src/components/detail-layout";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
-import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-look";
+import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
 import {
   Part,
   Row,
@@ -44,8 +45,12 @@ import {
   useExtensionsChanged,
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
-import { Install } from "#src/components/extensions/listed-install";
-import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
+import { Install, InstallingTag } from "#src/components/extensions/listed-install";
+import {
+  listingOf,
+  type MarketplaceItem,
+  withListedIcon,
+} from "#src/components/extensions/listing";
 import {
   MaintenanceNotice,
   MaintenanceTag,
@@ -54,7 +59,7 @@ import {
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
-import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
+import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { githubRepository, Readme } from "#src/components/readme";
@@ -237,24 +242,54 @@ function Loaded({
         ]),
   ];
   const shown = tabs.some((tab) => tab.value === search.tab) ? search.tab! : "docs";
+  // The banner its author gives: the installed one's, else that of the version the registry offers.
+  const offered = listed?.versions.find((each) => each.version === listed.offered);
+  const banner =
+    extension?.banner ??
+    (offered ?? listed?.versions.find((each) => each.version === listed.latest))?.docs.banner ??
+    undefined;
+  const [bannerBroken, setBannerBroken] = useState(false);
+  const withBanner = banner !== undefined && !bannerBroken;
 
   return (
     <DetailLayout aside={<Info extension={extension} listed={listed} />}>
       <header className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 flex-wrap items-start gap-4">
+        {banner !== undefined && !bannerBroken && (
+          <img
+            src={banner}
+            alt=""
+            onError={() => setBannerBroken(true)}
+            className="aspect-[4/1] w-full rounded-lg border object-cover"
+          />
+        )}
+        <div className={cn("flex min-w-0 flex-wrap items-start gap-4", withBanner && "-mt-8")}>
           {extension ? (
-            <ExtensionMark extension={extension} className="size-14 [&_svg]:size-7" />
+            <ExtensionMark
+              extension={withListedIcon(extension, listing)}
+              className={cn(
+                "size-14 [&_svg]:size-7",
+                withBanner && "size-16 rounded-xl border-4 border-background",
+              )}
+            />
           ) : (
-            <ListedMark item={listed!} className="size-14 [&_svg]:size-7" />
+            <ListedMark
+              item={listed!}
+              className={cn(
+                "size-14 [&_svg]:size-7",
+                withBanner && "size-16 rounded-xl border-4 border-background",
+              )}
+            />
           )}
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", withBanner && "pt-10")}>
             <PageHeading className="min-w-0 truncate">{name}</PageHeading>
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs text-muted-foreground">
                 {listed?.id ?? extension!.id}
               </span>
               {extension ? <TierBadge tier={extension.tier} /> : <ListedBadges item={listed!} />}
+              {listing?.listed === false && <UnlistedTag />}
               <MaintenanceTag item={listed ?? listing?.item} />
+              {listed && <InstallingTag item={listed} />}
             </div>
           </div>
         </div>
@@ -284,9 +319,6 @@ function Loaded({
               project={project}
             />
           </div>
-        )}
-        {listing?.listed === false && (
-          <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
         )}
         {description !== null && <p className="max-w-3xl text-sm">{description}</p>}
         <WritersOnly>
@@ -411,7 +443,7 @@ function Info({
   );
 }
 
-/** The documentation: banner, README in the language of the console, screenshots, changelog. */
+/** The documentation: README in the language of the console, screenshots, changelog. */
 function Docs({
   extension,
   listed,
@@ -443,14 +475,7 @@ function Docs({
     );
   }
   return (
-    <div className="flex max-w-4xl min-w-0 flex-col gap-6">
-      {shown.docs.banner && (
-        <img
-          src={shown.docs.banner}
-          alt=""
-          className="aspect-[4/1] w-full rounded-lg border object-cover"
-        />
-      )}
+    <div className={detailColumn}>
       {shown.docs.screenshots.length > 0 && (
         <Part title={t("market.page.screenshots")} icon={Images}>
           <ul className="flex snap-x gap-3 overflow-x-auto pb-1">
@@ -505,7 +530,7 @@ function Brings({
   const tools = extension?.tools ?? [];
   const module = (extension?.type ?? listed?.kind) === "module";
   return (
-    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+    <div className={detailColumn}>
       <Part title={t("panel.brings")} icon={Sparkles}>
         <ul className="flex flex-col gap-1.5 text-sm">
           <li className="flex items-center gap-2">
@@ -703,7 +728,7 @@ function Source({ extension, onRemoved }: { extension: ExtensionItem; onRemoved:
   const { t } = useTranslation("extensions");
   const { source } = extension;
   return (
-    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
+    <div className={detailColumn}>
       <Part title={t("panel.source")} icon={GitBranch}>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
           <Row label={t("panel.repository")}>

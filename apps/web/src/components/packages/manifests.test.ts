@@ -12,6 +12,12 @@ import {
 } from "#src/components/packages/manifests";
 
 describe("the manifests of a monorepo (docs/test-plan: npm packages)", () => {
+  it("lists a manifest once when it is both committed and drafted", () => {
+    expect(manifestsOf(["package.json", "apps/api/package.json", "apps/api/package.json"])).toEqual(
+      ["package.json", "apps/api/package.json"],
+    );
+  });
+
   it("keeps the root, the applications and the shared packages, the root first", () => {
     expect(
       manifestsOf([
@@ -156,5 +162,80 @@ describe("the versions a project really stands on (docs/test-plan: npm packages)
     });
     // A catalog the console does not read: the range as it is, not a guess.
     expect(of("left-pad", "catalog:", "package.json").origin.kind).toBe("unknown");
+  });
+
+  it("says where a package comes from when it is not in the registry (24 Dec)", () => {
+    const of = (name: string, range: string) =>
+      resolveDependency(
+        { name, range, dev: false },
+        "apps/api/package.json",
+        new Map(),
+        new Map([["@repo/tsconfig", "0.0.0"]]),
+        new Map(),
+      );
+    for (const range of [
+      "workspace:*",
+      "link:../shared",
+      "file:../vendor/x.tgz",
+      "git+https://github.com/a/b.git#v1",
+      "github:a/b",
+      "a/b#main",
+      "https://example.com/x.tgz",
+      "../shared",
+      "./vendor/x",
+      "git@github.com:a/b.git",
+      "jsr:@std/path@^1",
+    ]) {
+      expect(of("local", range).source, range).toBe(range);
+    }
+    // A range, a tag and an alias are the registry's.
+    for (const range of ["^1.2.0", "latest", "npm:other@^2"]) {
+      expect(of("pkg", range).source, range).toBeUndefined();
+    }
+  });
+
+  it("reads an alias by the name of the registry, through a catalog or not (24 Dec)", () => {
+    // `"@typescript/native": "catalog:"`, the catalog saying `npm:typescript@^7.0.2`, and the lockfile
+    // `typescript@7.0.2`: the page asks the registry for `typescript`, not for the alias.
+    const catalog = new Map([["@typescript/native", "npm:typescript@^7.0.2"]]);
+    const lock = new Map([[".\0@typescript/native", "typescript@7.0.2"]]);
+    const viaCatalog = resolveDependency(
+      { name: "@typescript/native", range: "catalog:", dev: true },
+      "package.json",
+      catalog,
+      new Map(),
+      lock,
+    );
+    expect(viaCatalog.registryName).toBe("typescript");
+    expect(viaCatalog.version).toBe("7.0.2");
+    expect(viaCatalog.origin.range).toBe("^7.0.2");
+    const direct = resolveDependency(
+      { name: "ts", range: "npm:@scope/other@~1.2.0", dev: false },
+      "apps/api/package.json",
+      new Map(),
+      new Map(),
+      new Map(),
+    );
+    expect(direct.registryName).toBe("@scope/other");
+    expect(direct.version).toBe("1.2.0");
+    // A catalog the console does not read (a named one): the lockfile alone tells it is an alias.
+    const named = resolveDependency(
+      { name: "native", range: "catalog:tools", dev: false },
+      "package.json",
+      new Map(),
+      new Map(),
+      new Map([[".\0native", "typescript@7.0.2"]]),
+    );
+    expect(named.registryName).toBe("typescript");
+    expect(named.version).toBe("7.0.2");
+    // `npm:` with the package's own name is no alias, and a plain package has none.
+    const same = resolveDependency(
+      { name: "zod", range: "npm:zod@^4.0.0", dev: false },
+      "package.json",
+      new Map(),
+      new Map(),
+      new Map(),
+    );
+    expect(same.registryName).toBeUndefined();
   });
 });

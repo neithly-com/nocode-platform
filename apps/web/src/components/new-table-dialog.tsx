@@ -53,7 +53,7 @@ export function NewTableDialog({
   const nameId = useId();
   const [name, setName] = useState("");
   const [rows, setRows] = useState<ColumnRow[]>([]);
-  const creation = useCreation();
+  const creation = useCreation([name, rows]);
   const { tried, setTried, sending, failure } = creation;
   const pieces = useMissingPieces(projectId, branch, "database", { enabled: open });
   // A table with no API is allowed, and said to be read by nothing (ADR 0025).
@@ -136,7 +136,6 @@ export function NewTableDialog({
       title={t("table.title")}
       open={open}
       onOpenChange={(next, details) => {
-        if (sending) return;
         // What is typed stays until « Annuler »: closed by Échap or a click beside it, the dialog
         // opens again as it was left (gardening test of 2026-12-14, J5).
         if (!next && details.reason === "close-press") reset();

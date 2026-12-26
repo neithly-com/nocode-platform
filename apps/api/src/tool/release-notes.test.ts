@@ -27,4 +27,8 @@ describe("unfolded", () => {
   it("reads notes edited on GitHub, whose lines end as on Windows", () => {
     expect(unfolded(FOLDED.replaceAll("\n", "\r\n"))).toBe(PLAIN);
   });
+
+  it("leaves out what GitHub hides", () => {
+    expect(unfolded("In short.\n\n<!--\nPromotion: #854\n-->")).toBe("In short.");
+  });
 });

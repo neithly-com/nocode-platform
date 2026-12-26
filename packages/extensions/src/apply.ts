@@ -4,8 +4,10 @@ import {
   ROLES_FILE,
   SCOPE_ID,
   adoptRoles,
+  droppedSpellings,
   markScoped,
 } from "./adopt-roles";
+import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { dependantsOf, lockProblems } from "./dependencies";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
@@ -21,7 +23,9 @@ import {
 import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
+import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
+import { asInstalled, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
@@ -39,6 +43,7 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
  * - the dependencies of the packages, the catalog, the variables of `.env.example`.
  */
 
+export { askedBy, catalogOf } from "./catalog";
 export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { appRegistry, withExtensionsModule } from "./sockets/nestjs";
@@ -65,7 +70,7 @@ export type Change = { path: string; content: string | null };
 export type TargetApp = { folder: string; kind: string };
 
 /** The files of the runtime package of the tool, by their path in it. */
-export type SdkFiles = readonly { path: string; content: string }[];
+export type SdkFiles = readonly RuntimeFile[];
 
 export type InstallInput = {
   extension: Extension;
@@ -98,10 +103,24 @@ export type InstallInput = {
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
    */
   checkRelations?: boolean;
+  /**
+   * Whether the project uses a package anywhere but in its extensions: then its version is the
+   * project's to choose. Unknown means it does. The other extensions are read from the project.
+   */
+  usedInProject?: (name: string) => boolean;
+  /** What the extensions written with this one ask for, by key: they change version together. */
+  together?: ReadonlyMap<string, Record<string, string>>;
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
-export type FileMerge = { path: string; ancestor: string; ours: string; theirs: string };
+export type FileMerge = {
+  path: string;
+  ancestor: string;
+  ours: string;
+  theirs: string;
+  /** What names the new version in the conflict marks of the merge: the update, not "someone else". */
+  labels: { ours: string; theirs: string };
+};
 
 export type InstallResult = {
   changes: Change[];
@@ -175,35 +194,6 @@ class Changes {
   list(): Change[] {
     return [...this.byPath].map(([path, content]) => ({ path, content }));
   }
-}
-
-/** The entries of the `catalog:` of a `pnpm-workspace.yaml`, by name. */
-export function catalogOf(yaml: string): Map<string, string> {
-  const entries = new Map<string, string>();
-  const lines = yaml.split("\n");
-  const start = lines.findIndex((line) => /^catalog:\s*$/.test(line));
-  if (start < 0) return entries;
-  for (const line of lines.slice(start + 1)) {
-    if (!/^\s/.test(line) && line.trim() !== "") break;
-    const match = /^\s+"?([^"\s:]+(?::[^"\s:]+)?)"?\s*:\s*(.+?)\s*$/.exec(line);
-    if (match) entries.set(match[1]!, match[2]!.replace(/^["']|["']$/g, ""));
-  }
-  return entries;
-}
-
-/** The catalog with `added` entries, each after `catalog:` in the order of its names. */
-function withCatalog(yaml: string, added: Record<string, string>) {
-  const names = Object.keys(added).sort();
-  if (names.length === 0) return yaml;
-  const lines = yaml.split("\n");
-  let start = lines.findIndex((line) => /^catalog:\s*$/.test(line));
-  if (start < 0) {
-    lines.push("catalog:");
-    start = lines.length - 1;
-  }
-  const quote = (name: string) => (/^[a-z0-9-]+$/.test(name) ? name : `"${name}"`);
-  lines.splice(start + 1, 0, ...names.map((name) => `  ${quote(name)}: ${added[name]}`));
-  return lines.join("\n");
 }
 
 /** A `package.json` with `dependencies` added, as `workspace:*` or `catalog:`. */
@@ -352,9 +342,13 @@ function writeRegistries(
   sdkFiles: SdkFiles,
   problems: string[],
 ) {
-  for (const file of sdkFiles) {
+  const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
+  for (const file of projectRuntime(sdkFiles, { database })) {
     const path = `${SDK_FOLDER}/${file.path}`;
-    if (!sameFile(path, changes.get(path), file.content)) changes.set(path, file.content);
+    const now = changes.get(path);
+    if (file.content === null) {
+      if (now !== undefined) changes.set(path, null);
+    } else if (!sameFile(path, now, file.content)) changes.set(path, file.content);
   }
   for (const folder of apps) {
     const { files, problem } = SOCKETS[LOCKED_KIND]!(lock, folder, (path) => changes.get(path));
@@ -376,6 +370,20 @@ export function generatedBytes(extension: Extension, env: string) {
     if (setting.type === "secret" && setting.env === env) return setting.generate;
   }
   return undefined;
+}
+
+/** The settings of the extension kept in a variable, by name, as the SDK reads them. */
+function variablesOf(extension: Extension): NonNullable<LockedExtension["variables"]> {
+  if (extension.kind !== "module") return {};
+  return Object.fromEntries(
+    Object.entries(extension.settings ?? {}).flatMap(([name, setting]) => {
+      if (!("env" in setting)) return [];
+      const { env, type } = setting;
+      const said =
+        setting.type === "secret" ? { length: setting.generate } : { default: setting.default };
+      return [[name, { env, type, ...said }]];
+    }),
+  );
 }
 
 /** What installing `input.extension` writes, or why it cannot. */
@@ -436,17 +444,22 @@ export function planInstall(input: InstallInput): InstallResult {
   // both changed it.
   const files: string[] = [];
   const merges: FileMerge[] = [];
-  const shown: { original: string; file: string; content: string }[] = [];
-  const base = (path: string) => (previous ? input.baseFile?.(path) : undefined);
+  const shown: { original: string; file: string; name: string; content: string }[] = [];
+  const inProject = (path: string, text: string | undefined) =>
+    text === undefined ? undefined : asInstalled(path, text, extension.slug);
+  const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
+  let short = false;
   for (const operation of plan.operations) {
     if (operation.op !== "files" || !forApps(operation.target, apps)) continue;
     for (const path of operation.paths) {
-      let theirs = input.extensionFile(path);
+      const given = input.extensionFile(path);
+      let theirs = inProject(path, given);
       if (theirs === undefined) {
         problems.push(`The extension lacks ${path}, which its plan copies`);
         continue;
       }
       files.push(path);
+      short ||= path.endsWith(".ts") && isShortWriting(given ?? "");
       const target = `${folder}/${path}`;
       const ours = input.projectFile(target);
       const ancestor = base(path);
@@ -469,14 +482,25 @@ export function planInstall(input: InstallInput): InstallResult {
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
         } else {
-          // On an update, the names are those the project's file has: the person may have renamed.
-          shown.push({ original: table.name, file: path, content: ours ?? renamed.content });
           theirs = renamed.content;
+          // On an update, a name the person gave stays; one they left alone follows the author's.
+          const isUntouched = ours === undefined || ancestor === undefined || ours === ancestor;
+          const content = isUntouched ? theirs : ours;
+          const own = tableNameOf(content);
+          const isNamedByPerson = !isUntouched && own !== tableNameOf(ancestor);
+          const name = (isNamedByPerson ? own : tableNameOf(theirs)) ?? table.name;
+          shown.push({ original: table.name, file: path, name, content });
         }
       }
       if (ours !== undefined && ancestor !== undefined && ours !== ancestor && ours !== theirs) {
         if (theirs === ancestor) continue;
-        merges.push({ path: target, ancestor, ours, theirs });
+        merges.push({
+          path: target,
+          ancestor,
+          ours,
+          theirs,
+          labels: { ours: "Today", theirs: `Update of ${extension.name} ${extension.version}` },
+        });
       } else if (previous && ours !== undefined && ancestor === undefined && ours !== theirs) {
         warnings.push(
           `${target} is replaced: the version installed could not be read to keep your changes`,
@@ -484,7 +508,13 @@ export function planInstall(input: InstallInput): InstallResult {
       }
       // The first install of Permissions keeps the roles the project already had (ADR 0092).
       if (extension.id === PERMISSIONS_ID && !previous && path === "data/permissions.json") {
-        theirs = adoptRoles(theirs, input.projectFile(ROLES_FILE));
+        const roles = input.projectFile(ROLES_FILE);
+        theirs = adoptRoles(theirs, roles);
+        warnings.push(
+          ...droppedSpellings(roles).map((spelling) =>
+            messageText({ code: "spellingDropped", ...spelling }),
+          ),
+        );
       }
       changes.set(target, theirs);
     }
@@ -517,28 +547,33 @@ export function planInstall(input: InstallInput): InstallResult {
   // Its dependencies, from the catalog of the project.
   const workspace = changes.get("pnpm-workspace.yaml") ?? "";
   const catalog = catalogOf(workspace);
-  const wanted: Record<string, string> = {};
-  for (const operation of plan.operations) {
-    if (operation.op === "dependency") Object.assign(wanted, operation.catalog);
-  }
+  const wanted = askedBy(plan);
   const tables = plan.operations.flatMap((each) => (each.op === "table" ? [each] : []));
-  const added: Record<string, string> = {};
-  for (const [name, range] of Object.entries(wanted)) {
-    const known = catalog.get(name);
-    if (known === undefined) added[name] = range;
-    else if (known !== range) {
-      warnings.push(`${name}: the project's ${known} is kept, the extension asks ${range}`);
-    }
-  }
+  const entries = catalogEntries({
+    catalog,
+    asked: wanted,
+    before: previous && askedBefore(input.baseFile?.(`plans/${previous.plan}.json`)),
+    usedElsewhere: (name) =>
+      (input.usedInProject?.(name) ?? true) ||
+      Object.keys(lock.extensions).some(
+        (other) =>
+          other !== slug &&
+          name in dependenciesOf(input.projectFile, other) &&
+          input.together?.get(other)?.[name] !== wanted[name],
+      ),
+    extension: extension.name,
+  });
+  problems.push(...entries.problems);
+  warnings.push(...entries.warnings);
   const { dependencies: framework, tsconfig } = hookNeeds(plan);
   for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
-    if (!catalog.has(needed) && !(needed in added)) {
+    if (!catalog.has(needed) && !(needed in entries.written)) {
       problems.push(
         messageText({ code: "missingPackage", package: needed, extension: extension.name }),
       );
     }
   }
-  changes.set("pnpm-workspace.yaml", withCatalog(workspace, added));
+  changes.set("pnpm-workspace.yaml", withCatalog(workspace, entries.written));
   const packageDependencies: Record<string, string> = {
     "@repo/extension-sdk": "workspace:*",
     zod: "catalog:",
@@ -624,7 +659,7 @@ export function planInstall(input: InstallInput): InstallResult {
   }
 
   const nameOf = (original: string, file: string) =>
-    tableNameOf(shown.find((each) => each.file === file)?.content ?? "") ?? original;
+    shown.find((each) => each.file === file)?.name ?? original;
   // Two tables of one name in a database: the second would fail at the migration.
   const takenBy = new Map(
     Object.entries(lock.extensions).flatMap(([key, locked]) =>
@@ -677,6 +712,7 @@ export function planInstall(input: InstallInput): InstallResult {
       };
     }),
     ...(extension.secretColumns ? { secretColumns: extension.secretColumns } : {}),
+    ...(short && Object.keys(variables).length > 0 ? { variables: variablesOf(extension) } : {}),
     routes,
     providers: plan.operations.flatMap((each) =>
       each.op === "provider" ? [{ kind: each.kind, name: each.name, file: each.file }] : [],
@@ -688,6 +724,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(checks.length > 0 ? { checks } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
+  if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
   if (input.checkRelations !== false) problems.push(...lockProblems(lock));
@@ -700,12 +737,38 @@ export function planInstall(input: InstallInput): InstallResult {
     problems,
     warnings,
     merges,
-    tables: shown.map(({ original, content }) => ({
+    tables: shown.map(({ original, name, content }) => ({
       original,
-      name: tableNameOf(content) ?? original,
+      name,
       columns: columnsOf(content),
     })),
   };
+}
+
+/**
+ * The settings that change in an application the person did not choose here: an extension has one
+ * set of them for the whole project (#1960).
+ */
+function changedElsewhere(
+  previous: LockedExtension,
+  settings: InstallInput["settings"],
+  apps: readonly TargetApp[],
+) {
+  const others = previous.apps.filter((folder) => !apps.some((app) => app.folder === folder));
+  if (others.length === 0) return [];
+  return Object.entries(settings).flatMap(([setting, value]) => {
+    const before = previous.settings[setting];
+    if (before === undefined || before === value) return [];
+    return [
+      messageText({
+        code: "settingElsewhere",
+        setting,
+        before: String(before),
+        after: String(value),
+        apps: others.map((folder) => `apps/${folder}`).join(", "),
+      }),
+    ];
+  });
 }
 
 /** The hook points an update plugs the extension into, or no longer, one line each. */
@@ -1013,9 +1076,11 @@ export function planInstallSet(
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
   for (const input of inputs) {
     const result = planInstall({
       ...input,
+      together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,
     });

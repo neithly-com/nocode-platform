@@ -58,6 +58,13 @@ const body = {
 };
 
 describe("PackagesService", () => {
+  it("gives the alias of the manifest to the executor, which changes the package under it (#1788)", async () => {
+    const { service, executor } = setup();
+    await withMain(executor);
+    await service.change("p", { ...body, name: "typescript", alias: "native" }, { admin: false });
+    expect(executor.packageChanges[0]).toMatchObject({ name: "typescript", alias: "native" });
+  });
+
   it("saves what the change writes as drafts, and commits nothing", async () => {
     const { service, executor, saved } = setup();
     await withMain(executor);
@@ -126,6 +133,29 @@ describe("PackagesService", () => {
       hits: [{ name: "necord", version: "7.1.2", description: null, publishedAt: null }],
     });
     await expect(service.details("nope", undefined)).rejects.toBeInstanceOf(ExecutorError);
+  });
+
+  it("gives the logo the executor found, and none for a package without one", async () => {
+    const { service, executor } = setup();
+    executor.logos.set("necord", "data:image/png;base64,AA==");
+    expect(await service.logo("necord")).toEqual({ logo: "data:image/png;base64,AA==" });
+    expect(await service.logo("no-repo")).toEqual({ logo: null });
+  });
+
+  it("relays the downloads of each week, and null when the executor had none", async () => {
+    const { service, executor } = setup();
+    executor.downloadsOfRegistry.necord = [{ from: "2026-12-01", to: "2026-12-07", downloads: 10 }];
+    expect(await service.downloads("necord")).toEqual({
+      weeks: [{ from: "2026-12-01", to: "2026-12-07", downloads: 10 }],
+    });
+    expect(await service.downloads("unknown")).toEqual({ weeks: null });
+  });
+
+  it("relays the picture of a collaborator, and null when there is none", async () => {
+    const { service, executor } = setup();
+    executor.avatars.set("necord/ada", "data:image/png;base64,AAAA");
+    expect(await service.avatar("necord", "ada")).toEqual({ avatar: "data:image/png;base64,AAAA" });
+    expect(await service.avatar("necord", "nobody")).toEqual({ avatar: null });
   });
 
   it("asks the executor for the popular packages of the frameworks, nothing else", async () => {

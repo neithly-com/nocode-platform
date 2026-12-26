@@ -1,15 +1,14 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import type { IndexedWorkflow } from "@repo/element-index";
-import { Bold, Code, Heading, Italic, List, ListOrdered, SquareCode } from "lucide-react";
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { LinkTargets } from "#src/components/element-links";
 import { Markdown } from "#src/components/markdown";
 import {
-  BarSeparator,
-  FormatButton,
   LinkMenu,
+  MarkButtons,
+  useMarkdownMarks,
   WEB,
 } from "#src/components/organigram/documentation-bar";
 import { useCommit } from "#src/components/organigram/part-settings";
@@ -160,40 +159,8 @@ export function WorkflowDocumentation({
     timer.current = setTimeout(() => flush.current(), PAUSE_MS);
   };
 
-  /** Puts `text` in place of the selection, as typing would: Ctrl Z takes it back. */
-  const insert = (text: string, select?: [number, number]) => {
-    const field = area.current;
-    if (!field || disabled) return;
-    const start = field.selectionStart;
-    field.focus();
-    // `insertText` keeps the history of the field; a browser without it gets the text set.
-    if (!document.execCommand("insertText", false, text)) {
-      const end = field.selectionEnd;
-      change(field.value.slice(0, start) + text + field.value.slice(end));
-    }
-    if (select) {
-      requestAnimationFrame(() => field.setSelectionRange(start + select[0], start + select[1]));
-    }
-  };
-  /** Around the selection: `before` and `after`, or around a word to replace when none. */
-  const surround = (before: string, after: string, placeholder: string) => {
-    const field = area.current;
-    if (!field) return;
-    const chosen = field.value.slice(field.selectionStart, field.selectionEnd);
-    const inner = chosen || placeholder;
-    insert(`${before}${inner}${after}`, [before.length, before.length + inner.length]);
-  };
-  /** At the start of each line of the selection: `prefix` (`## `, `- `, `1. `). */
-  const prefixLines = (prefix: (line: number) => string) => {
-    const field = area.current;
-    if (!field) return;
-    const from = field.value.lastIndexOf("\n", field.selectionStart - 1) + 1;
-    const end = field.value.indexOf("\n", field.selectionEnd);
-    const to = end === -1 ? field.value.length : end;
-    const lines = field.value.slice(from, to).split("\n");
-    field.setSelectionRange(from, to);
-    insert(lines.map((line, at) => `${prefix(at)}${line}`).join("\n"));
-  };
+  const marks = useMarkdownMarks(area, disabled, change);
+  const { insert } = marks;
   const link = (label: string, href: string) => {
     const field = area.current;
     if (!field) return;
@@ -267,43 +234,10 @@ export function WorkflowDocumentation({
             if (waits.current) write();
           }}
         >
-          <FormatButton label={t("documentation.heading")} onClick={() => prefixLines(() => "## ")}>
-            <Heading aria-hidden />
-          </FormatButton>
-          <BarSeparator />
-          <FormatButton
-            label={t("documentation.bold")}
-            onClick={() => surround("**", "**", t("documentation.boldText"))}
-          >
-            <Bold aria-hidden />
-          </FormatButton>
-          <FormatButton
-            label={t("documentation.italic")}
-            onClick={() => surround("*", "*", t("documentation.italicText"))}
-          >
-            <Italic aria-hidden />
-          </FormatButton>
-          <FormatButton label={t("documentation.code")} onClick={() => surround("`", "`", "code")}>
-            <Code aria-hidden />
-          </FormatButton>
-          <LinkMenu targets={targets} field={area} onLink={link} onOpenChange={linkMenu} />
-          <BarSeparator />
-          <FormatButton label={t("documentation.list")} onClick={() => prefixLines(() => "- ")}>
-            <List aria-hidden />
-          </FormatButton>
-          <FormatButton
-            label={t("documentation.numberedList")}
-            onClick={() => prefixLines((line) => `${line + 1}. `)}
-          >
-            <ListOrdered aria-hidden />
-          </FormatButton>
-          <BarSeparator />
-          <FormatButton
-            label={t("documentation.codeBlock")}
-            onClick={() => surround("```\n", "\n```", "code")}
-          >
-            <SquareCode aria-hidden />
-          </FormatButton>
+          <MarkButtons
+            {...marks}
+            link={<LinkMenu targets={targets} field={area} onLink={link} onOpenChange={linkMenu} />}
+          />
           {/* Not a live region: the header of the pane says the draft saved, and an error is said
             under the source. */}
           <span className="ml-auto px-2 text-xs text-muted-foreground">

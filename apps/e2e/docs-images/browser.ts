@@ -55,3 +55,8 @@ export function report(): void {
     console.log(`${Math.round(statSync(file).size / 1024)} KB  ${file}`);
   }
 }
+
+export async function settle(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(2500);
+}

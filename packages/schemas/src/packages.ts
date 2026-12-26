@@ -48,10 +48,41 @@ export const packagePopularHitSchema = packageHitSchema.extend({
 
 export const packagePopularSchema = z.object({ hits: z.array(packagePopularHitSchema) });
 
+export const packageLogoQuerySchema = z.object({ name: z.string().min(1).max(214) });
+
+/**
+ * The logo of a package: a small `data:` image URL, or null (no repository on GitHub, or GitHub
+ * did not answer: the console keeps its box). It comes from the server so that the browser calls no
+ * third-party site.
+ */
+export const packageLogoSchema = z.object({ logo: z.string().max(100_000).nullable() });
+
 export const packageDetailsQuerySchema = z.object({
   name: z.string().min(1).max(214),
   version: z.string().max(64).optional(),
 });
+
+export const packageDownloadsQuerySchema = z.object({ name: z.string().min(1).max(214) });
+
+/**
+ * The downloads of each of the last 52 weeks (the first and the last day of a week, `YYYY-MM-DD`,
+ * and their sum); `weeks` is null when npm could not say.
+ */
+export const packageDownloadsSchema = z.object({
+  weeks: z.array(z.object({ from: z.string(), to: z.string(), downloads: z.number() })).nullable(),
+});
+
+export const packageAvatarQuerySchema = z.object({
+  name: z.string().min(1).max(214),
+  maintainer: z.string().min(1).max(100),
+});
+
+/**
+ * The picture of a collaborator of a package: a small `data:` image URL, or null (none for them, or
+ * the service did not answer: the console draws their initials). It comes from the server, which
+ * keeps their address to itself, so that the browser calls no third-party site.
+ */
+export const packageAvatarSchema = z.object({ avatar: z.string().max(100_000).nullable() });
 
 /** What the page of a package shows: its manifest, its readme, its flags. */
 export const packageDetailsSchema = z.object({
@@ -62,6 +93,9 @@ export const packageDetailsSchema = z.object({
   license: z.string().nullable(),
   deprecated: z.string().nullable(),
   publishedAt: z.string().nullable(),
+  /** When the package was created, and when its latest version was published. */
+  createdAt: z.string().nullable(),
+  lastPublishedAt: z.string().nullable(),
   /** The scripts it runs when installed, by name, with their command. */
   installScripts: z.record(z.string(), z.string()),
   types: z.enum(["included", "none"]),
@@ -71,7 +105,8 @@ export const packageDetailsSchema = z.object({
   optionalPeers: z.array(z.string()),
   repository: z.string().nullable(),
   homepage: z.string().nullable(),
-  maintainers: z.int(),
+  /** The collaborators, by name: their addresses are not given. */
+  maintainers: z.array(z.object({ name: z.string() })),
   readme: z.string().nullable(),
   versions: z.array(z.object({ version: z.string(), publishedAt: z.string().nullable() })),
   flags: z.array(z.enum(PACKAGE_FLAGS)),
@@ -100,6 +135,11 @@ export const changePackageSchema = z.object({
   branch: branchNameSchema,
   action: z.enum(["add", "update", "remove"]),
   name: z.string().min(1).max(214),
+  /**
+   * The name the manifest gives the package when it is an alias (`"native": "npm:typescript@^7"`):
+   * `name` is then the one of the registry. A change keeps the alias and its `npm:` specification.
+   */
+  alias: z.string().min(1).max(214).optional(),
   version: z.string().max(64).optional(),
   target: z.string().min(1).max(200),
   dev: z.boolean().optional(),

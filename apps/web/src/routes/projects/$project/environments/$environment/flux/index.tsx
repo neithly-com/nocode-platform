@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { OutageCard, useOutage } from "#src/components/environment-outage";
-import { usePlace } from "#src/components/environment-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
 import { EventDrawer } from "#src/components/event-drawer";
 import { ChainDrawer } from "#src/components/flux/chain-drawer";
 import { fluxChains } from "#src/components/flux/chains";
@@ -14,17 +14,11 @@ import { FluxChainsView } from "#src/components/flux/chains-view";
 import { choiceOf, eventKey, fluxGraph } from "#src/components/flux/graph";
 import { FluxGraphView } from "#src/components/flux/graph-view";
 import { ListHead } from "#src/components/list-head";
-import {
-  LoadError,
-  Loading,
-  MissingEnvironment,
-  StaleNotice,
-  missingPlace,
-} from "#src/components/load-state";
+import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { describesNoWorkflow, NoWorkflowState } from "#src/components/no-workflow-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
+import { type Crumb, PageHeader } from "#src/components/page-header";
 import { Segmented } from "#src/components/ui/segmented";
 import { unverified, upOf } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
@@ -54,26 +48,11 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
 function FluxPage() {
   const { t } = useTranslation(["flow", "common"]);
   const params = Route.useParams();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
-  const ids: EnvironmentPlace = place ?? { ...params, projectId: "", environmentId: "" };
-  const crumbs = environmentCrumbs(
-    ids,
-    { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.flow") },
-  );
+  const page = useEnvironmentPage(params, () => [{ label: t("common:nav.flow") }]);
+  const { project, environment, place, crumbs } = page;
 
   if (!project || !environment || !place) {
-    const title = missing ? missingPlace(project) : t("common:nav.flow");
-    return (
-      <>
-        <PageTitle parts={[title, project?.name]} />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment query={projects} heading={title} error={t("loadFailed")} />
-      </>
-    );
+    return <EnvironmentUnread page={page} name={t("common:nav.flow")} error={t("loadFailed")} />;
   }
   return (
     <FluxBody

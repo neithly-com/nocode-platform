@@ -461,6 +461,8 @@ export const REPOSITORY_PROBLEMS = [
   "migration_writing",
   /** It could not be written, and the target is the branch of a protected environment. */
   "migration_unwritten",
+  /** The source still holds conflict marks (an update of an extension): settle them first. */
+  "conflict_marks_left",
   /** The formatter cannot read the code: `said` is why, in its own words. */
   "unformatted",
   /** Code nested too deep for the formatter. */
@@ -865,7 +867,9 @@ const CONFLICT_MARKERS = [CONFLICT_MARKER, "<<<<<<< Votre brouillon"];
 
 /** Whether a draft still has conflicts to settle. */
 export const draftConflicts = (text: string) =>
-  CONFLICT_MARKERS.some((marker) => text.includes(marker));
+  CONFLICT_MARKERS.some((marker) => text.includes(marker)) ||
+  // The labels a merge of an extension's update gives its two sides are its own (#1462).
+  (/^<<<<<<< .+$/m.test(text) && /^>>>>>>> .+$/m.test(text));
 
 export const commitDraftsSchema = z.object({
   branch: branchNameSchema,
@@ -1344,6 +1348,11 @@ export const branchComparisonSchema = z.object({
    * read what the database of the target does not have (test of 2026-12-16, N1).
    */
   unwritten: z.enum(["writing", "failed"]).optional(),
+  /**
+   * The files the source changed that still hold conflict marks, as an update of an extension
+   * leaves them where it met a hand edit. The merge is refused while there are some (#1462).
+   */
+  marked: z.array(z.string()).optional(),
 });
 
 /**

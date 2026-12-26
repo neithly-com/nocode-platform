@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { argumentsOf, children, findAll, ifBranches, type Source } from "./syntax";
+import { argumentsOf, awaited, children, findAll, ifBranches, type Source } from "./syntax";
 import {
   type DbCondition,
   type DbConditionGroup,
@@ -15,7 +15,14 @@ import {
 } from "./types";
 import { fieldsOf, fieldsOrCode, valueOf } from "./values";
 import { isVirtualExpression, virtualExpression } from "./virtual-column";
-import { asCodeOf, type ClassInfo, calleeOf, primitiveCall, thisMember } from "./workflow";
+import {
+  asCodeOf,
+  type ClassInfo,
+  calleeOf,
+  functionParts,
+  primitiveCall,
+  thisMember,
+} from "./workflow";
 
 // The steps that read or write the database (ADR 0023: plain Drizzle). The editor reads a known
 // subset of it, the forms the generator writes (owner, 2026-12-06): a method whose body is one
@@ -111,8 +118,60 @@ function chainOf(query: SyntaxNode, source: Source, klass: ClassInfo) {
     node = callee.firstChild;
   }
   const field = thisMember(node, source);
+  if (field !== undefined && klass.fields.get(field)?.local === DATABASE_TYPE) return calls;
+  // Inside `this.db.transaction(async (tx) => …)` of a route, `tx` is the same database.
+  const root = node?.name === "VariableName" ? source.of(node) : undefined;
+  return root !== undefined && transactionNamesAt(query, source, klass).includes(root)
+    ? calls
+    : undefined;
+}
+
+/** The field of the class that holds the database (`db` in `private readonly db: Db`), if it has one. */
+export function databaseFieldOf(fields: ReadonlyMap<string, { local?: string } | undefined>) {
+  for (const [name, reference] of fields) if (reference?.local === DATABASE_TYPE) return name;
+  return undefined;
+}
+
+/**
+ * The call `this.db.transaction(fn)` a statement of a route is (`await` allowed), with its
+ * function: the container its blocks are in. The function is the first argument, where the
+ * engine's `transaction(name, fn)` has it second.
+ */
+export function transactionOf(
+  statement: SyntaxNode,
+  source: Source,
+  klass: ClassInfo,
+): { call: SyntaxNode; fn: NonNullable<ReturnType<typeof functionParts>> } | undefined {
+  if (statement.name !== "ExpressionStatement") return undefined;
+  const call = awaited(statement.firstChild);
+  const callee = call?.name === "CallExpression" ? calleeOf(call) : undefined;
+  if (!call || callee?.name !== "MemberExpression") return undefined;
+  if (source.of(callee.lastChild as SyntaxNode) !== "transaction") return undefined;
+  const field = thisMember(callee.firstChild, source);
   if (field === undefined || klass.fields.get(field)?.local !== DATABASE_TYPE) return undefined;
-  return calls;
+  const fn = functionParts(argumentsOf(call)[0], source);
+  return fn?.body.name === "Block" ? { call, fn } : undefined;
+}
+
+/**
+ * The names that the transactions around `node` give their connection: `tx` for a statement in
+ * `await this.db.transaction(async (tx) => { … })`. Read from the syntax around it, so that every
+ * reader and writer of a query sees a query of a transaction as it sees one of the method.
+ */
+export function transactionNamesAt(node: SyntaxNode, source: Source, klass: ClassInfo): string[] {
+  const names: string[] = [];
+  for (let up = node.parent; up; up = up.parent) {
+    if (up.name !== "ArrowFunction" && up.name !== "FunctionExpression") continue;
+    const call = up.parent?.name === "ArgList" ? up.parent.parent : undefined;
+    const callee = call?.name === "CallExpression" ? calleeOf(call) : undefined;
+    if (callee?.name !== "MemberExpression" || callee.lastChild?.name !== "PropertyName") continue;
+    if (source.of(callee.lastChild) !== "transaction") continue;
+    const field = thisMember(callee.firstChild, source);
+    if (field === undefined || klass.fields.get(field)?.local !== DATABASE_TYPE) continue;
+    const [name] = functionParts(up, source)?.names ?? [];
+    if (name !== undefined) names.push(name);
+  }
+  return names;
 }
 
 /** Whether calls are those of a chain, in its order, each one at most once. */

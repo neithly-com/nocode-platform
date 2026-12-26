@@ -32,7 +32,9 @@ export function withMissingReleases(changelog: string, releases: readonly Releas
     )
     .toSorted((one, other) => one.publishedAt.localeCompare(other.publishedAt))
     .reduce((text, { tag, body, publishedAt }) => {
-      const notes = body.replaceAll("\r\n", "\n").replace(/(?:\n+Promotion: #\d+)+\s*$/, "");
+      const notes = body
+        .replaceAll("\r\n", "\n")
+        .replace(/(?:\n+(?:<!--\n)?(?:Promotion: #\d+\n?)+(?:-->)?)+\s*$/, "");
       return withRelease(text, tag, publishedAt.slice(0, 10), notes);
     }, changelog);
 }

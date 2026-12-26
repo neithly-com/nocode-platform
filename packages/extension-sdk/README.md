@@ -9,6 +9,16 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
+- `@repo/extension-sdk/table`: `table` and `secret`, apart because they need Drizzle.
+
+`src` has a folder per subject (`route`, `node`, `table`, `settings`, `provider`, `hook`, `check`,
+`extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
+
+The short functions (ADR 0096) make the same objects as `define…()`: `route.post(…)`, `node(…)`,
+`table(…)`, `toggle(…)`, `signIn(…)`, `roles(…)`, `hook.beforeRequest(…)`, `check(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
+types, and `src/editor.test.ts` what the editor offers in it. `settings` is typed there by
+`neithly.d.ts`, which an author writes once.
+
 ```ts
 // src/login.route.ts
 import { defineRoute } from "@repo/extension-sdk";
@@ -28,7 +38,7 @@ export default defineRoute({
 });
 ```
 
-A route says its whole contract, and the runtime (`src/runtime.ts`) keeps it whatever the framework:
+A route says its whole contract, and the runtime (`src/route/run-route.ts`) keeps it whatever the framework:
 
 | Field        | What the runtime does                                                                                      |
 | ------------ | ---------------------------------------------------------------------------------------------------------- |
@@ -151,6 +161,23 @@ const answer = await callRoute(
 // A route of access `user`: `{ user: { id: "u1" } }`, or the auth providers that tell who calls.
 const user = await authenticate(basic, { authorization: `Bearer ${token}` }, { env });
 ```
+
+To test the whole extension, with no project, `testExtension` finds its routes by their suffix as the
+tool does (from the folder the tests run in, or `root`), and answers calls to them:
+
+```ts
+import { testExtension } from "@repo/extension-sdk/testing";
+
+import extension from "./extension";
+
+const app = await testExtension(extension, { services: { db }, settings: { tokenTtl: 60 } });
+const answer = await app.post("/auth/login", { email: "ada@example.com", password: "wrong" });
+// answer.status is 401. `app.as({ id: "u1", roles: ["admin"] }).get("/admin")` calls as that user.
+```
+
+The access, the rate limit (kept across the calls), the check of the input and of the output run as
+in an application. A secret the tool generates is there with a fixed value, and a variable is read
+from `env`. What the extension sends as events cannot be read yet (#1856).
 
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.

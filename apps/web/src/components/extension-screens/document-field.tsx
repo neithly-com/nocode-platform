@@ -228,12 +228,18 @@ export function DocumentField({
   where,
   vars = {},
   context,
+  bare = false,
 }: {
   component: FieldComponent;
   where: Where;
   vars?: Vars;
   /** Which row and column of a table the field is in: said before the name of its button. */
   context?: string | undefined;
+  /**
+   * No label beside the field: a header above says it for every row (a list drawn as a table). The
+   * label stays its accessible name.
+   */
+  bare?: boolean;
 }) {
   const { t, i18n } = useTranslation("screens");
   // A reader sees the value, and cannot change it (ADR 0066).
@@ -262,10 +268,12 @@ export function DocumentField({
           ? "flex items-center"
           : component.control === "cards"
             ? "flex flex-col gap-2"
-            : "flex items-center justify-between gap-6"
+            : bare
+              ? "flex items-center"
+              : "flex items-center justify-between gap-6"
       }
     >
-      {!iconOnly && (
+      {!iconOnly && !bare && (
         <label htmlFor={id} className="text-sm">
           {label}
         </label>
@@ -277,6 +285,7 @@ export function DocumentField({
       ) : component.control === "toggle" ? (
         <Switch
           id={id}
+          aria-label={bare ? label : undefined}
           checked={current === true}
           disabled={!document.data || !canWrite}
           onCheckedChange={(checked) => void save(checked)}
@@ -334,7 +343,8 @@ export function DocumentField({
       ) : component.control === "select" ? (
         <Select
           id={id}
-          className="w-48"
+          aria-label={bare ? label : undefined}
+          className={bare ? "w-full min-w-32" : "w-48"}
           disabled={!document.data || !canWrite}
           value={typeof current === "string" ? current : ""}
           onChange={(event) => void save(event.target.value)}
@@ -359,7 +369,8 @@ export function DocumentField({
       ) : (
         <Input
           id={id}
-          className="w-48"
+          aria-label={bare ? label : undefined}
+          className={bare ? "w-full min-w-32" : "w-48"}
           type={component.control === "number" ? "number" : "text"}
           disabled={!document.data || !canWrite}
           defaultValue={typeof current === "string" || typeof current === "number" ? current : ""}

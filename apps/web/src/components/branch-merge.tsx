@@ -35,7 +35,7 @@ import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { answeredProblem, answeredSaid } from "#src/lib/api-error";
 import { readApplicationsAgain } from "#src/lib/applications-read";
-import { fixMigrationLink } from "#src/lib/links";
+import { fixMigrationLink, projectEditorLink } from "#src/lib/links";
 import { hideToast, showToast } from "#src/lib/toasts";
 
 /** What merging does, by the state of the two branches (the words of the requests of ADR 0029). */
@@ -140,7 +140,10 @@ export function BranchMergeDialog({
   const exact = environment === undefined || typed === environment.name;
   const mergeable = compared !== undefined && MERGEABLE.has(compared.state);
   const waits = compared?.unwritten === "writing";
-  const able = mergeable && !waits && target !== undefined;
+  // Conflict marks left in the files the source changed (an update of an extension that met a
+  // change of the person): refused, as they would break the code of the target (#1462).
+  const marked = compared?.marked ?? [];
+  const able = mergeable && !waits && marked.length === 0 && target !== undefined;
   // What the merge brings that is known not to work: warned, never refused (the checks and the
   // migrations are the owner's to weigh; test of 2026-12-23, H9).
   const checks = useListJobs(
@@ -301,12 +304,38 @@ export function BranchMergeDialog({
                 ))}
               </ul>
             )}
+            {marked.length > 0 && (
+              <Consequence
+                tone="lost"
+                alert
+                title={t("warnings.marked", { branch: source, count: marked.length })}
+                listLabel={t("warnings.markedList")}
+              >
+                {[
+                  <span key="why">{t("warnings.markedWhy", { target, source })}</span>,
+                  ...marked.map((path) => (
+                    <span key={path} className="font-mono break-all">
+                      {path}
+                    </span>
+                  )),
+                ]}
+              </Consequence>
+            )}
             {checksFailed && (
               <Consequence tone="warning" title={t("warnings.checks", { branch: source })}>
                 {latestChecks && failedStepOf(latestChecks)
                   ? t("warnings.checksAt", { step: failedStepOf(latestChecks), target })
                   : t("warnings.checksAlone", { target })}
               </Consequence>
+            )}
+            {marked.length > 0 && (
+              <Link
+                {...projectEditorLink(project.slug, { branch: source, path: marked[0] as string })}
+                className={buttonVariants()}
+                onClick={() => onOpenChange(false)}
+              >
+                {t("merge.settle")}
+              </Link>
             )}
             {refused !== undefined && dev !== undefined && (
               <Consequence

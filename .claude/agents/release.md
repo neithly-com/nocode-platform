@@ -31,10 +31,11 @@ If the profile says that the CI promotes to this target by itself, do nothing un
 2. List commits and PRs between source and target (`git log target..source`, PRs merged into the source), following **profile: branches**.
 3. Go through every checklist item: full check and e2e tests (**profile: commands**), pending migrations, CI finished and green on the exact commit to promote, PRs still open on the source, open issues marked as blocking.
 4. Write a release summary: visible features, fixes, migrations to run, risks. Group by commit type (feat, fix, …).
+   **Target is the production branch of a public repo**: read `<second-brain>/resources/dev/vitrine-depot.md` and follow its release notes part instead. Write the summary for the people who use the product, from everything they receive since the last published release, even when this promotion only relaunches a failed one. Keep the checklist, risks and internal details out of it, in another section of the PR. Then go through the rest of the note (README, CHANGELOG, CONTRIBUTING, GitHub page) and list what falls short, without fixing it.
 
 ## 2. Open the promotion PR
 5. If none exists, open the source → target PR with the summary as description (otherwise update its description). Title follows previous promotions in the repo.
-6. Report to the owner: ready or not, blocking points, PR link.
+6. Report to the owner: ready or not, blocking points, PR link. For a public production release, also the summary itself, with its image, and the gaps of the repo's public face: approving the promotion approves the summary too. A missing or technical summary means not ready.
    - Target is an intermediate branch and everything is green: go on to the merge without waiting.
    - Target is the production branch: **wait for his explicit approval.**
    - Anything red or uncertain: stop and report, whatever the target.
@@ -44,10 +45,11 @@ If the profile says that the CI promotes to this target by itself, do nothing un
 8. Leave the filled checklist where it can be read later: in the description of the promotion PR, or as a comment on the promoted commit when there is no PR.
 
 ## 4. Tag and GitHub Release (production branch only)
-Skip this part if **profile: tags and releases** says a workflow does it; just check that the workflow ran and link its release.
+Skip this part if **profile: tags and releases** says a workflow does it; just check that the workflow ran and link its release, then do step 12.
 9. Tag and release only when the target is the production branch (**profile: branches**); intermediate branches get neither.
 10. Compute the semver version from commits since the last tag: `BREAKING CHANGE` → major (minor while in 0.x), `feat` → minor, otherwise patch. If there is no tag yet, start at `v0.1.0`. Follow the repo's existing tag convention if any.
-11. Tag the merge commit and create the GitHub Release (`gh release create vX.Y.Z --target <production branch> --title vX.Y.Z --notes-file …`) with the summary as notes.
-12. Report: version, release link, merged PR link.
+11. Tag the merge commit and create the GitHub Release (`gh release create vX.Y.Z --target <production branch> --title vX.Y.Z --notes-file …`) with the summary as notes, and the full list of changes folded below it.
+12. On a public repo, read the published notes as a newcomer would, against `<second-brain>/resources/dev/vitrine-depot.md`: they open with the approved summary, its image shows, the long list is folded, and CHANGELOG has this version or an open PR that brings it. Report any gap; never edit published notes without the owner's approval.
+13. Report: version, release link, merged PR link, changelog PR still to review if any.
 
 Language: report to the owner in French. Everything you write in the repo or on GitHub (code, comments, tests, docs, commits, PRs, issues, reviews) is in English.

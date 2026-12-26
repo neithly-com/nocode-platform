@@ -288,7 +288,7 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
     <div
       role="group"
       aria-label={t("status.label")}
-      className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
+      className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3"
     >
       <RemoteStateBadge project={project} />
       {shown.map((badge) => {

@@ -13,6 +13,7 @@ import {
   releaseNotes,
   releaseNotesThatFit,
   summaryOf,
+  titlesOf,
   withRelease,
 } from "#scripts/release";
 
@@ -60,10 +61,6 @@ describe("releaseNotes", () => {
         "### ⚡ Performance",
         "",
         "- **Execution and updates**: index a branch once",
-        "",
-        "### 📚 Documentation",
-        "",
-        "- add v2026.12.18 to the changelog",
       ].join("\n"),
     );
   });
@@ -85,6 +82,59 @@ describe("releaseNotes", () => {
     ]);
     expect(notes).not.toContain("steady");
     expect(notes).not.toContain("move a file");
+  });
+
+  it("says a pull request once, by its title, whatever its commits", () => {
+    const pull = { pullRequest: 12, title: "feat(web): rename a column from its menu" };
+    const notes = releaseNotes(
+      [
+        { ...pull, message: "feat(web): add the dialog" },
+        { ...pull, message: "fix(api): read the name again" },
+        { ...pull, message: "Merge pull request #12 from owner/rename" },
+        { message: "fix(web): steady a wait", pullRequest: 13, title: "test(web): steady a test" },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toBe(
+      `### ✨ Features\n\n- **Console**: rename a column from its menu (${link(12)})`,
+    );
+  });
+
+  it("lists the commits of a pull request whose title has no type", () => {
+    const pull = { pullRequest: 12, title: "Rename a column" };
+    const notes = releaseNotes(
+      [
+        { ...pull, message: "feat(web): add the dialog" },
+        { ...pull, message: "fix(web): read the name again" },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toBe(
+      `### ✨ Features\n\n- **Console**: add the dialog (${link(12)})\n\n` +
+        `### 🐛 Fixes\n\n- **Console**: read the name again (${link(12)})`,
+    );
+  });
+
+  it("keeps a commit that breaks something, whatever the title of its pull request", () => {
+    const notes = releaseNotes(
+      [
+        {
+          message: "feat(api)!: drop the merge requests",
+          pullRequest: 12,
+          title: "refactor(api): remove the merge requests",
+        },
+        { message: "fix(web): a step", pullRequest: 13, title: "feat(web)!: rename the pages" },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toBe(
+      [
+        "### ⚠️ Breaking changes",
+        `- **Console**: rename the pages (${link(13)})\n- **API**: drop the merge requests (${link(12)})`,
+        "### ✨ Features",
+        `- **Console**: rename the pages (${link(13)})`,
+      ].join("\n\n"),
+    );
   });
 
   it("says when a release changes nothing for the users", () => {
@@ -120,6 +170,8 @@ describe("the lines of a section", () => {
 });
 
 describe("the summary", () => {
+  const URL = "https://github.com/owner/tool/commits/v2026.12.19";
+
   it("is the section of that name in the pull request of the promotion", () => {
     const description =
       "Intro\r\n\r\n## Summary\r\n\r\n<!-- For the users. -->\r\nTwo\r\nlines.\r\n\r\n## Why\r\n\r\nBecause.";
@@ -137,8 +189,31 @@ describe("the summary", () => {
   it("opens the notes, which are made without it too", () => {
     const changes = [{ message: "fix: a fix" }];
     const without = "### 🐛 Fixes\n\n- a fix";
-    expect(releaseNotes(changes, REPOSITORY, "In short.")).toBe(`In short.\n\n${without}`);
+    expect(releaseNotesThatFit(changes, REPOSITORY, "In short.", URL)).toBe(
+      `In short.\n\n[All commits](${URL})`,
+    );
     expect(releaseNotes(changes, REPOSITORY)).toBe(without);
+  });
+
+  it("stands for the list of the commits, but not for the breaking changes it says nothing of", () => {
+    const changes = [{ message: "fix: a fix" }, { message: "feat!: a break" }];
+    expect(releaseNotesThatFit(changes, REPOSITORY, "In short.", URL)).toBe(
+      `In short.\n\n### ⚠️ Breaking changes\n\n- a break\n\n[All commits](${URL})`,
+    );
+    const said = "In short.\n\n### Before you update\n\nBack up.";
+    expect(releaseNotesThatFit(changes, REPOSITORY, said, URL)).toBe(
+      `${said}\n\n[All commits](${URL})`,
+    );
+  });
+
+  it("is not followed by an empty fold when nothing changes for the users", () => {
+    const hidden = { message: "feat!: a break", pullRequest: 12, title: "refactor: a move" };
+    expect(releaseNotes([hidden], REPOSITORY, "In short.")).toBe(
+      `In short.\n\n### ⚠️ Breaking changes\n\n- a break (${link(12)})`,
+    );
+    expect(releaseNotes([{ message: "ci: a cache" }], REPOSITORY, "In short.")).toBe(
+      "In short.\n\nNo change for the users of the tool.",
+    );
   });
 });
 
@@ -183,6 +258,17 @@ describe("pullRequestsByCommit", () => {
       m11: 11,
       squashed: 12,
     });
+  });
+});
+
+describe("titlesOf", () => {
+  it("reads the title under the subject of the merge commit, when it is there", () => {
+    const titles = titlesOf([
+      made("m10", "Merge pull request #10 from owner/a\n\nfeat(web): rename a column\n\nMore."),
+      made("m11", "Merge pull request #11 from owner/b"),
+      made("c", "fix: a fix\n\nMerge pull request #12 from owner/c"),
+    ]);
+    expect(Object.fromEntries(titles)).toEqual({ 10: "feat(web): rename a column" });
   });
 });
 
@@ -236,6 +322,15 @@ describe("changesOf", () => {
     ]);
     // Not for the commit that the notes leave out.
     expect(asked).not.toContain("commits/build/pulls");
+  });
+
+  it("gives each commit the title of its pull request", async () => {
+    hold([
+      made("one", "fix: a step", "old"),
+      made("merge", "Merge pull request #10 from owner/a\n\nfeat: the whole", "old", "one"),
+    ]);
+    const [step] = await changesOf("owner/tool", "promotion");
+    expect(step).toEqual({ message: "fix: a step", pullRequest: 10, title: "feat: the whole" });
   });
 
   it("compares from the start it is given, to carry the promotions before it", async () => {
@@ -315,6 +410,11 @@ describe("releaseNotesThatFit", () => {
 });
 
 describe("releasedAs", () => {
+  it("reads the lines that a release hides in a comment", () => {
+    const hidden = [{ tag_name: "v1", body: "Notes.\n\n<!--\nPromotion: #854\n-->" }];
+    expect(releasedAs(hidden, 854)).toBe("v1");
+  });
+
   const releases = [
     { tag_name: "v2026.12.24", body: "### Fixes\n\n- a fix\n\nPromotion: #854" },
     { tag_name: "v2026.12.20", body: "Promotion: #7" },

@@ -1,7 +1,12 @@
+import type { SyntaxNode } from "@lezer/common";
+
+import { callsHttp } from "./checks";
+import { databaseFieldOf } from "./database";
+import { classInfoOf } from "./read-file";
 import { said } from "./say";
 import { argumentsOf, findAll, importedBy, type Source } from "./syntax";
 import type { IndexedWorkflow, Problem } from "./types";
-import { calleeOf } from "./workflow";
+import { calleeOf, functionParts, thisMember } from "./workflow";
 
 // What the types do not catch of the signed-in users (ADR 0069): a workflow that would run without
 // its caller, and code that writes who people are and their role.
@@ -83,4 +88,65 @@ export function callerless(workflows: readonly IndexedWorkflow[]): Problem[] {
         ...launched,
       ];
     });
+}
+
+/**
+ * What a transaction of a route, `this.db.transaction(async (tx) => …)`, holds that it cannot undo:
+ * a workflow run (it uses the engine's own connection) and an HTTP call. Said where they are, as
+ * the engine's `transaction(…)` block says it of its own (`checkTransactions`, ADR 0062).
+ */
+export function inRouteTransactions(
+  path: string,
+  source: Source,
+  imports: Record<string, string>,
+): Problem[] {
+  const problems: Problem[] = [];
+  // A run in a transaction in a transaction is one mistake, said once.
+  const flagged = new Set<number>();
+  const calls = findAll(source.top, (node) => node.name === "CallExpression");
+  for (const call of calls) {
+    const callee = calleeOf(call);
+    if (callee?.name !== "MemberExpression" || callee.lastChild?.name !== "PropertyName") continue;
+    if (source.of(callee.lastChild) !== "transaction") continue;
+    // The database of the class only: another `transaction` (a cache, a service) is not its own.
+    const field = thisMember(callee.firstChild, source);
+    let body: SyntaxNode | null = call.parent;
+    while (body && body.name !== "ClassBody") body = body.parent;
+    if (field === undefined || !body) continue;
+    if (databaseFieldOf(classInfoOf(body, source, imports).fields) !== field) continue;
+    const fn = functionParts(argumentsOf(call)[0], source);
+    if (!fn) continue;
+    const route = findAll(source.top, (node) => node.name === "MethodDeclaration").find(
+      (method) => method.from <= call.from && call.to <= method.to,
+    );
+    const name = route?.getChild("PropertyDefinition");
+    for (const inner of findAll(fn.body, (node) => node.name === "CallExpression")) {
+      const target = calleeOf(inner);
+      if (
+        !flagged.has(inner.from) &&
+        target?.name === "MemberExpression" &&
+        source.of(target.lastChild as SyntaxNode) === "run" &&
+        thisMember(target.firstChild, source) === "workflows"
+      ) {
+        flagged.add(inner.from);
+        problems.push({
+          severity: "error",
+          code: "launch-in-transaction",
+          ...said("part.routeLaunch"),
+          path,
+          at: source.at(inner),
+        });
+      }
+    }
+    if (callsHttp(fn.body, source)) {
+      problems.push({
+        severity: "warning",
+        code: "http-in-transaction",
+        ...said("problem.httpInBlock", { step: name ? source.of(name) : "route" }),
+        path,
+        at: source.at(call),
+      });
+    }
+  }
+  return problems;
 }

@@ -67,15 +67,15 @@ Avec les écritures permises, l'assistant travaille sur le code comme vous dans 
 des fichiers d'une branche en brouillons, puis les commite. Il peut travailler sur n'importe quelle
 branche sauf celles d'un environnement protégé, que l'outil refuse.
 
-| Outil                                                        | Ce qu'il fait                                                                                                                                      |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)                                                                                           |
-| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes                                                                                    |
-| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié                                                                              |
-| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier ; la suppression nettoie les imports                                                                            |
-| `commit_changes`                                             | Lance les contrôles (40 s au plus ; `skipChecks` les saute), puis commite                                                                          |
-| `list_extensions`, `preview_extension`, `add_extension`      | Les extensions d'une branche ; ce que l'ajout entraîne ; l'ajout en brouillons, jamais commité, jamais malgré un conflit déclaré par une extension |
-| `create_branch`, `compare_branches`, `merge_branches`        | Les branches ; la fusion lance les contrôles et demande avant une migration risquée                                                                |
+| Outil                                                        | Ce qu'il fait                                                                                                                                               |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)                                                                                                    |
+| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes                                                                                             |
+| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié                                                                                       |
+| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier ; la suppression nettoie les imports                                                                                     |
+| `commit_changes`                                             | Lance les contrôles (40 s au plus ; `skipChecks` les saute), puis commite                                                                                   |
+| `list_extensions`, `preview_extension`, `add_extension`      | Les extensions d'une branche ; ce que l'ajout entraîne ; l'ajout en brouillons, jamais commité, jamais malgré un conflit déclaré par une extension          |
+| `create_branch`, `compare_branches`, `merge_branches`        | Les branches ; la fusion lance les contrôles et demande avant une migration risquée ; écrire une table dit déjà ce que son changement peut faire aux lignes |
 
 Chaque `write_file` répond avec les problèmes que trouvent les vérifications de l'éditeur, pour que
 l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'est enregistré. `read_index` signale aussi un module que rien n'importe. Ni

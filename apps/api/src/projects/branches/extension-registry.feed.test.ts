@@ -83,6 +83,23 @@ describe("the signed registry, read from the site of the owner", () => {
     expect(await readFile(kept, "utf8")).toBe(current);
   });
 
+  it("keeps the kept copy when the sequence read is equal to it", async () => {
+    const current = await signed(5);
+    await writeFile(kept, current);
+    // Same sequence, other validity: a second signature of number 5 is not news.
+    const payload = JSON.stringify({
+      sequence: 5,
+      validUntil: "2998-01-01T00:00:00.000Z",
+      extensions: {},
+    });
+    const signature = b64(
+      await crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(payload)),
+    );
+    answer = () => new Response(JSON.stringify({ payload, signature }));
+    await feed().refresh();
+    expect(await readFile(kept, "utf8")).toBe(current);
+  });
+
   it("refuses a body over the limit", async () => {
     const current = await signed(5);
     await writeFile(kept, current);

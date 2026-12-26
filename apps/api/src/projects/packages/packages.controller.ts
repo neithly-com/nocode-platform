@@ -24,7 +24,13 @@ import {
   changePackageSchema,
   packageChangedSchema,
   packageDetailsQuerySchema,
+  packageDownloadsQuerySchema,
+  packageDownloadsSchema,
   packageDetailsSchema,
+  packageAvatarQuerySchema,
+  packageAvatarSchema,
+  packageLogoQuerySchema,
+  packageLogoSchema,
   packageSearchQuerySchema,
   packagePopularQuerySchema,
   packagePopularSchema,
@@ -80,6 +86,36 @@ export class PackagesController {
     return this.packages.popular(query.frameworks);
   }
 
+  /** The logo of a package, as a small `data:` URL or null: never an error (see the schema). */
+  @Get("logo")
+  @ForReaders()
+  @SerializeOptions({ schema: packageLogoSchema })
+  @ApiOkResponse({ standardSchema: packageLogoSchema })
+  @ApiBadRequestResponse({
+    description: "Not the name of a package of the registry",
+    standardSchema: error,
+  })
+  readPackageLogo(
+    @Query({ schema: packageLogoQuerySchema }) query: z.output<typeof packageLogoQuerySchema>,
+  ) {
+    return this.packages.logo(query.name);
+  }
+
+  /** The picture of a collaborator, as a small `data:` URL or null: never an error (see the schema). */
+  @Get("avatar")
+  @ForReaders()
+  @SerializeOptions({ schema: packageAvatarSchema })
+  @ApiOkResponse({ standardSchema: packageAvatarSchema })
+  @ApiBadRequestResponse({
+    description: "Not the name of a package of the registry",
+    standardSchema: error,
+  })
+  readPackageAvatar(
+    @Query({ schema: packageAvatarQuerySchema }) query: z.output<typeof packageAvatarQuerySchema>,
+  ) {
+    return this.packages.avatar(query.name, query.maintainer);
+  }
+
   /** The page of a package: manifest, readme, install scripts, flags. */
   @Get("details")
   @ForReaders()
@@ -94,6 +130,23 @@ export class PackagesController {
     @Query({ schema: packageDetailsQuerySchema }) query: z.output<typeof packageDetailsQuerySchema>,
   ) {
     return this.packages.details(query.name, query.version);
+  }
+
+  /** The downloads of each of the last 52 weeks, for the chart of the page of a package. */
+  @Get("downloads")
+  @ForReaders()
+  @SerializeOptions({ schema: packageDownloadsSchema })
+  @ApiOkResponse({ standardSchema: packageDownloadsSchema })
+  @ApiBadRequestResponse({
+    description: "Not the name of a package of the registry",
+    standardSchema: error,
+  })
+  readPackageDownloads(
+    @Query({ schema: packageDownloadsQuerySchema }) query: z.output<
+      typeof packageDownloadsQuerySchema
+    >,
+  ) {
+    return this.packages.downloads(query.name);
   }
 
   /** Adds, updates or removes a package as drafts of a branch: nothing is committed. */

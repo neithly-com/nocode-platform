@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -484,6 +484,39 @@ describe("neithly-studio extension", () => {
     expect(JSON.parse(plan).operations[0].paths).toEqual(
       expect.arrayContaining(["LICENSE", "COPYING", "NOTICE.md"]),
     );
+  });
+
+  it("builds the plans of an extension in short functions, and its settings with their variables", async () => {
+    const folder = join(root, "short");
+    await cp(join(import.meta.dirname, "../../extension-sdk/fixtures/author"), folder, {
+      recursive: true,
+    });
+    await writeFile(join(folder, "extension.json"), `{ "manifest": 2 }\n`);
+    await writeFile(
+      join(folder, "src", "register.route.ts"),
+      `export default route.post("/auth/register", { access: "public" }, () => 1);\n`,
+    );
+
+    const io = output();
+    expect(await run(["extension", "build", folder], {}, io)).toBe(0);
+    expect(io.text).not.toContain("✗");
+    const read = async (path: string) => JSON.parse(await readFile(join(folder, path), "utf8"));
+    const { operations } = await read("plans/hashing=scrypt,registration=true.json");
+    expect(operations.slice(1)).toEqual([
+      { op: "table", name: "basic_auth_users", file: "src/users.table.ts" },
+      { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
+      { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
+      { op: "node", file: "src/hash-password.node.ts", category: "basic-auth" },
+      { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
+      { op: "route", method: "GET", path: "/auth/me", file: "src/me.route.ts" },
+      { op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" },
+      { op: "route", method: "GET", path: "/auth/key", file: "src/secret-key.route.ts" },
+    ]);
+    expect(operations[0].paths).not.toContain("neithly.d.ts");
+    expect((await read("extension.json")).settings.secret).toMatchObject({
+      env: "BASIC_AUTH_SECRET",
+      generate: 32,
+    });
   });
 
   it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {

@@ -39,3 +39,18 @@ whose jobs need that one (#1088).
   branch is pushed, the job fails and its message gives the link that opens the pull request.
 - A CI started by name has no base to compare with, so it runs every job for one Markdown file.
 - The changelog of `main` is one release behind its GitHub Releases, as before.
+
+## Revised on 25 December 2026: a line per pull request
+
+The notes had a line per commit. For the first release (2,300 commits), that made notes that GitHub
+refuses for their length, and lines that only their author understood.
+
+- **A line is now a pull request**, by its title, whose type decides the section. A pull request titled
+  `refactor`, `test`, `ci` or `chore` is not in the notes, even with a `fix` among its commits. One
+  whose title has no type keeps a line per commit.
+- **The documentation has no section**: most of it is about the repository, and a feature brings its
+  guide.
+- **A commit that breaks something is still listed**, whatever the title of its pull request.
+
+Rejected: keeping a line per commit and showing only the first ones. What is cut would be chosen by
+order, not by what matters.

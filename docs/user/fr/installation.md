@@ -50,11 +50,10 @@ volumes:
 Sans Compose, ou sans l'updater, l'outil seul tient en une commande :
 
 ```bash
-docker run -d --name neithly-studio --restart unless-stopped --log-driver local \
-  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data \
-  -e ALLOWED_HOSTS=tool.example.com \
-  ghcr.io/neithly-com/neithly-studio:latest
+docker run -d --name neithly-studio --restart unless-stopped --log-driver local -p 127.0.0.1:8080:80 -v neithly-studio-data:/data -e ALLOWED_HOSTS=tool.example.com ghcr.io/neithly-com/neithly-studio:latest
 ```
+
+La commande tient sur une ligne, pour qu'elle marche aussi dans PowerShell et dans l'invite de commandes de Windows.
 
 L'outil répond en http sur le port 8080 du serveur : envoyez votre proxy inverse (Caddy, Traefik…) vers lui, le proxy s'occupe du HTTPS. `ALLOWED_HOSTS` est votre domaine ; sur votre propre machine, laissez-le de côté et ouvrez <http://localhost:8080>.
 

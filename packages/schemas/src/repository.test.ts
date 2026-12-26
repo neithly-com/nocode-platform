@@ -118,4 +118,11 @@ describe("draftConflicts", () => {
     expect(draftConflicts(`<<<<<<< Votre brouillon${between}>>>>>>> Le dépôt\n`)).toBe(true);
     expect(draftConflicts("mine\n")).toBe(false);
   });
+
+  it("finds the marks of an update of an extension, which names its two sides (#1462)", () => {
+    const text = "<<<<<<< Today\nmine\n=======\ntheirs\n>>>>>>> Update of Basic Auth 1.2.0\n";
+    expect(draftConflicts(text)).toBe(true);
+    // A line that only looks like the start of a mark is not one.
+    expect(draftConflicts("<<<<<<< Today\nmine\n")).toBe(false);
+  });
 });

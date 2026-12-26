@@ -20,6 +20,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { byVersion, type Fetch, GitHub } from "#src/extensions/github";
+import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import type { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import type { ExecutorClient } from "#src/projects/repository/executor-client";
@@ -93,6 +94,20 @@ function github(
   return { asked, gitHub: new GitHub(get) };
 }
 
+type Listing = Awaited<ReturnType<MarketplaceService["listingOf"]>>;
+
+/** The registry as the service sees it: the repository of each id it lists, or one that is down. */
+const registryOf = (listed: Record<string, string> | "down" = {}) =>
+  ({
+    listingOf: async (id: string): Promise<Listing> => {
+      if (listed === "down") return { state: "unknown" };
+      const repository = listed[id.toLowerCase()];
+      return repository === undefined
+        ? { state: "unlisted" }
+        : { state: "listed", repository, path: "" };
+    },
+  }) as unknown as MarketplaceService;
+
 /** The service over `installed`, with the uses its projects would have. */
 function service(
   gitHub: GitHub,
@@ -101,6 +116,7 @@ function service(
   toolVersion?: string,
   /** The projects whose branches have each module, by its key. */
   added: Record<string, { projectId: string; projectName: string; branches: string[] }[]> = {},
+  registry: Record<string, string> | "down" = {},
 ) {
   class Testing extends ExtensionsService {
     protected override async uses() {
@@ -124,6 +140,7 @@ function service(
       executor as unknown as ExecutorClient,
       { TOOL_VERSION: toolVersion },
       {} as ProjectExtensionsService,
+      registryOf(registry),
     ),
   };
 }
@@ -153,11 +170,11 @@ describe("the extensions of the instance", () => {
   it("lists those installed, official from the official repositories, with the applications of their kind", async () => {
     const installed = temporary();
     cpSync(FIXTURE_EXTENSIONS, installed, { recursive: true });
-    const { extensions } = service(github({}).gitHub, installed, { fastapi: [use] });
+    const { extensions } = service(github({}).gitHub, installed, { "example-python": [use] });
     const { extensions: listed } = await extensions.list();
     expect(listed).toEqual([
       expect.objectContaining({
-        id: "neithly-com--fastapi",
+        id: "neithly-com--example-python",
         tier: "official",
         source: expect.objectContaining({ repository: "neithly-com/neithly-studio-extensions" }),
         model: true,
@@ -165,6 +182,74 @@ describe("the extensions of the instance", () => {
         uses: [use],
       }),
     ]);
+  });
+
+  it("serves the icon and the banner an extension names, and nothing the tool may not show", async () => {
+    const installed = temporary();
+    const folder = join(installed, "hello");
+    mkdirSync(join(folder, "assets"), { recursive: true });
+    const manifest = (more: object) =>
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "alice/hello",
+        name: "Hello",
+        version: "1.2.0",
+        targets: ["nestjs"],
+        ...more,
+      });
+    writeFileSync(
+      join(folder, ".source.json"),
+      JSON.stringify({
+        repository: "alice/extensions",
+        folder: "hello",
+        ref: "v1",
+        commit: COMMIT,
+        installedAt: "2026-12-24T00:00:00Z",
+      }),
+    );
+    const svg = (inside: string) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">${inside}<rect width="8" height="8"/></svg>`;
+    writeFileSync(join(folder, "assets", "icon.svg"), svg(""));
+    writeFileSync(join(folder, "assets", "bad.svg"), svg("<script>alert(1)</script>"));
+    writeFileSync(join(folder, "assets", "fake.png"), "not an image at all");
+    // A link out of the folder, to a file that would pass as an image.
+    writeFileSync(join(installed, "outside.svg"), svg(""));
+    symlinkSync(join(installed, "outside.svg"), join(folder, "assets", "link.svg"));
+    writeFileSync(join(folder, "extension.json"), manifest({ icon: "assets/icon.svg" }));
+    const { extensions } = service(github({}).gitHub, installed);
+
+    const [item] = (await extensions.list()).extensions;
+    expect(item).toMatchObject({
+      icon: "/extensions/alice--hello/images/icon?v=1.2.0",
+      banner: null,
+    });
+    const icon = await extensions.image("alice--hello", "icon");
+    expect(icon.type).toBe("image/svg+xml");
+    expect(icon.data.toString()).toContain("<svg");
+    // No banner named: nothing to serve.
+    await expect(extensions.image("alice--hello", "banner")).rejects.toMatchObject({
+      response: { problem: "no_image" },
+    });
+    await expect(extensions.image("nobody--here", "icon")).rejects.toMatchObject({
+      response: { problem: "no_image" },
+    });
+
+    // A SVG with a script, a file that is no image, a file not there, a file of the extension
+    // that is not an image, a link that leaves the folder. (A path with `..` never gets in: the manifest schema refuses it.)
+    for (const icon of [
+      "assets/bad.svg",
+      "assets/fake.png",
+      "assets/none.png",
+      ".source.json",
+      "assets/link.svg",
+    ]) {
+      writeFileSync(join(folder, "extension.json"), manifest({ icon }));
+      const fresh = service(github({}).gitHub, installed).extensions;
+      await expect(fresh.image("alice--hello", "icon")).rejects.toMatchObject({
+        response: { problem: "no_image" },
+      });
+    }
   });
 
   it("counts the applications a module is added to, from the lock of the branches (#1729)", async () => {
@@ -222,6 +307,7 @@ describe("the extensions of the instance", () => {
       new FakeExecutor() as unknown as ExecutorClient,
       {},
       modules as unknown as ProjectExtensionsService,
+      registryOf(),
     );
     const { extensions: listed } = await extensions.list();
     expect(listed[0]!.uses).toEqual([use]);
@@ -407,6 +493,69 @@ describe("the extensions of the instance", () => {
     expect(existsSync(join(installed, "alice--django", "extension.json"))).toBe(true);
     await expect(install("theirs")).rejects.toMatchObject({ problem: "invalid_extension" });
     expect(existsSync(join(installed, "bob--flask"))).toBe(false);
+  });
+
+  describe("the identity of an extension (ADR 0101)", () => {
+    const manifest2 = (id: string) => {
+      const { type: _type, ...rest } = django();
+      return JSON.stringify({ ...rest, manifest: 2, kind: "app-kind", id });
+    };
+    const install = (
+      repository: string,
+      registry: Record<string, string> | "down",
+      installed = temporary(),
+    ) => {
+      const { gitHub } = github(
+        { "extension.json": manifest2("alice/django") },
+        undefined,
+        {},
+        repository,
+      );
+      return {
+        installed,
+        ...service(gitHub, installed, {}, undefined, {}, registry),
+      };
+    };
+
+    it("takes an extension of the registry from the repository the registry names, whoever owns it now", async () => {
+      // alice gave her extension to the organization acme: the id stays alice/django.
+      const { extensions, store } = install("acme/django", { "alice/django": "acme/django" });
+      expect(
+        await extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" }),
+      ).toMatchObject({ id: "alice--django" });
+      expect(store.find("alice--django")?.source.repository).toBe("acme/django");
+    });
+
+    it("updates an extension installed from where it was, from where the registry says it is now", async () => {
+      const installed = temporary();
+      const before = install("alice/django", {}, installed);
+      await before.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" });
+      const moved = install("acme/django", { "alice/django": "acme/django" }, installed);
+      await moved.extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" });
+      expect(moved.store.find("alice--django")?.source.repository).toBe("acme/django");
+    });
+
+    it("refuses the same id from another repository than the registry names, even one of the same owner name", async () => {
+      // The account alice was renamed and someone took the name: their repository is not the link.
+      const { extensions, store } = install("alice/django", { "alice/django": "acme/django" });
+      await expect(
+        extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" }),
+      ).rejects.toMatchObject({ problem: "id_taken" });
+      expect(store.find("alice--django")).toBeUndefined();
+    });
+
+    it("keeps the rule of the owner for an extension the registry does not list", async () => {
+      for (const registry of [{}, "down"] as const) {
+        const fresh = install("acme/django", registry);
+        await expect(
+          fresh.extensions.install({ repository: "acme/django", folder: "", ref: "v1.0.0" }),
+        ).rejects.toMatchObject({ problem: "invalid_extension" });
+        const own = install("alice/django", registry);
+        await expect(
+          own.extensions.install({ repository: "alice/django", folder: "", ref: "v1.0.0" }),
+        ).resolves.toMatchObject({ id: "alice--django" });
+      }
+    });
   });
 
   it("refuses an extension that needs a newer tool, and takes it on a tool built from its source", async () => {

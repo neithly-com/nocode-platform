@@ -5,13 +5,14 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./nestjs": "./src/nestjs.ts",
+    "./nestjs": "./src/nestjs/index.ts",
+    "./table": "./src/table/index.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
     "lint": "oxlint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author"
   },
   "dependencies": {
     "zod": "catalog:"
@@ -24,21 +25,27 @@
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/supertest": "catalog:",
+    "drizzle-orm": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "supertest": "catalog:",
+    "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
     "@nestjs/common": "catalog:",
-    "@nestjs/core": "catalog:"
+    "@nestjs/core": "catalog:",
+    "drizzle-orm": "catalog:"
   },
   "peerDependenciesMeta": {
     "@nestjs/common": {
       "optional": true
     },
     "@nestjs/core": {
+      "optional": true
+    },
+    "drizzle-orm": {
       "optional": true
     }
   }

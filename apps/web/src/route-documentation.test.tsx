@@ -5,7 +5,10 @@ import { page } from "vitest/browser";
 // The documentation tab of a route of a controller: its Swagger decorators, read from the code.
 import { setPreferences } from "#src/lib/preferences";
 import { renderApp } from "#src/testing";
-import { AT, indexOf, INDEXED, pause, served, worker } from "#src/visual-edit/fixtures";
+import { AT, indexOf, INDEXED, pause, SOON, served, worker } from "#src/visual-edit/fixtures";
+
+// The first screen of a cold start, with other files running: the editor takes seconds to show.
+const COLD = { timeout: 20_000 };
 
 const CTRL = "apps/api/src/clients/clients.controller.ts";
 const TEXT = `import { Controller, Get } from "@nestjs/common";
@@ -32,22 +35,19 @@ it("shows what a route says of itself for Swagger, in a tab of its own", async (
   served.shipOrder = TEXT;
   setPreferences({ editorView: "organigram" });
   await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
-  await pause(3000);
-  const tab = [...document.querySelectorAll('[role="tab"]')].find(
-    (b) => b.textContent === "Documentation",
-  ) as HTMLElement;
-  tab.click();
-  await pause(1500);
+  // What the test needs is waited for on screen, not for a time: on a cold start, run with other
+  // files, the editor takes longer than any pause chosen here (#1865).
+  await page.getByRole("tab", { name: "Documentation" }).click(COLD);
   await expect
-    .element(page.getByPlaceholder("Ce que fait la route, en quelques mots"))
+    .element(page.getByPlaceholder("Ce que fait la route, en quelques mots"), COLD)
     .toHaveValue("Lister les clients");
   await expect
-    .element(page.getByLabelText("Description de limit"))
+    .element(page.getByLabelText("Description de limit"), SOON)
     .toHaveValue("Nombre de clients par page");
   await expect
-    .element(page.getByLabelText("Description de la réponse 400"))
+    .element(page.getByLabelText("Description de la réponse 400"), SOON)
     .toHaveValue("Une entrée n'est pas valide");
-  await expect.element(page.getByText(/Exemple de réponse 200/)).toBeVisible();
+  await expect.element(page.getByText(/Exemple de réponse 200/), SOON).toBeVisible();
   // The JSON is cut into coloured tokens: its text is read whole.
   expect(document.querySelector("pre")?.textContent).toContain('"name": "Atelier Verrier"');
 });
@@ -57,22 +57,34 @@ it("writes the summary of a route in its controller", async () => {
   served.shipOrder = TEXT.replace(/ {2}@ApiOperation[^\n]*\n/, "");
   setPreferences({ editorView: "organigram" });
   await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
-  await pause(3000);
-  (
-    [...document.querySelectorAll('[role="tab"]')].find(
-      (tab) => tab.textContent === "Documentation",
-    ) as HTMLElement
-  ).click();
-  await pause(800);
+  await page.getByRole("tab", { name: "Documentation" }).click(COLD);
   const field = page.getByPlaceholder("Ce que fait la route, en quelques mots");
-  await field.fill("Lister les clients");
+  await field.fill("Lister les clients", SOON);
   (document.activeElement as HTMLElement).blur();
-  await pause(2500);
-  const code = [...document.querySelectorAll(".cm-content")]
-    .map((node) => node.textContent)
-    .join("");
-  expect(code).toContain("ApiOperation");
-  expect(code).toContain("Lister les clients");
+  await expect
+    .poll(
+      () => [...document.querySelectorAll(".cm-content")].map((node) => node.textContent).join(""),
+      SOON,
+    )
+    .toMatch(/ApiOperation[\s\S]*Lister les clients/);
+});
+
+it("shows the description of a route in Markdown, with the bar that writes it", async () => {
+  await page.viewport(1500, 1100);
+  served.shipOrder = TEXT;
+  setPreferences({ editorView: "organigram" });
+  await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
+  await page.getByRole("tab", { name: "Documentation" }).click();
+  const source = page.getByRole("textbox", { name: "Description", exact: true });
+  await source.fill("**Gras**");
+  await expect
+    .element(page.getByRole("complementary").getByText("Gras", { exact: true }))
+    .toBeVisible();
+  expect(document.querySelector("aside strong")?.textContent).toBe("Gras");
+  await source.fill("un");
+  (source.element() as HTMLTextAreaElement).select();
+  await page.getByRole("button", { name: "Gras" }).click();
+  await expect.element(source).toHaveValue("**un**");
 });
 
 const codeOf = () =>
@@ -90,6 +102,7 @@ it("adds a route to the controller, and takes one out", async () => {
   await page.getByRole("button", { name: "Créer" }).click();
   await pause(2500);
   expect(codeOf()).toContain('@Get("ping")');
+  await page.getByRole("tab", { name: "Réglages" }).click();
   await page.getByRole("button", { name: "Supprimer la route" }).click();
   await page.getByRole("button", { name: "Supprimer", exact: true }).click();
   await pause(2500);
