@@ -282,6 +282,110 @@ describe("installing a module", () => {
     expect(again.merges).toEqual([]);
   });
 
+  describe("the names a new version no longer has (#1970)", () => {
+    const table = (name: string, columns: string[]) =>
+      `export const users = defineTable(\n  snakeCase.table("${name}", {\n${columns
+        .map((column) => `    ${column}: text(),\n`)
+        .join("")}  }),\n);\n`;
+    const FILE = "src/users.table.ts";
+    const OURS = `packages/neithly-com--basic-auth/${FILE}`;
+    const given = table("basic_auth_users", ["id", "email", "expires"]);
+    const read = (text: string) => (path: string) => (path === FILE ? text : EXTENSION_FILES[path]);
+    const installed = (renames?: InstallInput["renames"]) =>
+      applied(
+        PROJECT,
+        install(PROJECT, { extensionFile: read(given), ...(renames ? { renames } : {}) }).changes,
+      );
+    const update = (
+      project: Record<string, string>,
+      text: string,
+      {
+        version = "2.0.0",
+        plan: next = plan(true),
+        ...more
+      }: Partial<InstallInput> & {
+        version?: string;
+      } = {},
+    ) =>
+      install(project, {
+        extension: { ...basicAuth, version },
+        plan: next,
+        extensionFile: read(text),
+        baseFile: read(given),
+        ...more,
+      }).gone;
+    const key = "neithly-com--basic-auth";
+    const renamed = (name: string) => {
+      const next = plan(true);
+      for (const each of next.operations) if (each.op === "table") each.name = name;
+      return next;
+    };
+
+    it("are a column, a table, a variable and a setting", () => {
+      const project = installed();
+      expect(update(project, table("basic_auth_users", ["id", "email", "expiresAt"]))).toEqual([
+        {
+          key,
+          names: [
+            { kind: "column", table: "basic_auth_users", name: "expires", original: "expires" },
+          ],
+        },
+      ]);
+      const next = renamed("basic_auth_accounts");
+      next.operations = next.operations.filter(
+        (each) => each.op !== "env" || each.name !== "BASIC_AUTH_TOKEN_TTL",
+      );
+      expect(
+        update(project, table("basic_auth_accounts", ["id"]), { plan: next, settings: {} }),
+      ).toEqual([
+        {
+          key,
+          // The columns go with their table: said once.
+          names: [
+            { kind: "table", name: "basic_auth_users", original: "basic_auth_users" },
+            {
+              kind: "variable",
+              name: "BASIC_AUTH_TOKEN_TTL",
+              original: "BASIC_AUTH_TOKEN_TTL",
+            },
+            { kind: "setting", name: "registration", original: "registration" },
+          ],
+        },
+      ]);
+    });
+
+    it("are not those the person gave, which an update keeps", () => {
+      const project = installed({
+        basic_auth_users: { name: "members", columns: { email: "mail" } },
+      });
+      expect(project[OURS]).toContain('"members"');
+      // The author renames the table and drops a column: the person's table stays theirs.
+      expect(
+        update(project, table("basic_auth_accounts", ["id", "email"]), {
+          plan: renamed("basic_auth_accounts"),
+        }),
+      ).toEqual([
+        {
+          key,
+          names: [{ kind: "column", table: "members", name: "expires", original: "expires" }],
+        },
+      ]);
+      // A column renamed by the person, then dropped by the author: said by the name it has.
+      expect(update(project, table("basic_auth_users", ["id", "expires"]))).toEqual([
+        { key, names: [{ kind: "column", table: "members", name: "mail", original: "email" }] },
+      ]);
+    });
+
+    it("are none when nothing goes, on a first install, or in the same version", () => {
+      const project = installed();
+      expect(
+        update(project, table("basic_auth_users", ["id", "email", "expires", "more"])),
+      ).toEqual([]);
+      expect(install(PROJECT, { extensionFile: read(given) }).gone).toEqual([]);
+      expect(update(project, table("basic_auth_users", ["id"]), { version: "1.0.0" })).toEqual([]);
+    });
+  });
+
   it("refuses a table name that is not one, and a column the table does not have", () => {
     const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n  }),\n);\n`;
     const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
