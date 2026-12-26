@@ -86,7 +86,7 @@ export type InstallInput = {
   sdkFiles: SdkFiles;
   /**
    * The address all its routes are mounted under (`/billing`). Absent keeps what an update finds in
-   * the lock; an empty string takes it away (ADR 0102).
+   * the lock; an empty string takes it away (ADR 0103).
    */
   baseAddress?: string;
   /**
@@ -304,14 +304,14 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   return [...problems];
 }
 
-/**
- * A path as the requests that match it see it: neither the names of its parameters, nor its case,
- * nor a slash at its end make a difference to Express.
- */
 /** Where a route of `locked` answers, under its base address (the global prefix is the project's). */
 const addressOf = (locked: LockedExtension, path: string) =>
   `${locked.baseAddress ?? ""}${path === "/" && locked.baseAddress ? "" : path}`;
 
+/**
+ * A path as the requests that match it see it: neither the names of its parameters, nor its case,
+ * nor a slash at its end make a difference to Express.
+ */
 const shapeOf = (path: string) =>
   path
     .toLowerCase()

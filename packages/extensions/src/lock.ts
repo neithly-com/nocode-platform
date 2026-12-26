@@ -146,7 +146,7 @@ const lockedExtension = z.object({
   overrides: z.record(z.string(), routeOverride),
   /**
    * The address its routes are all mounted under, after the global prefix of the project
-   * (`/billing`); absent when it has none. Kept through its updates (ADR 0102).
+   * (`/billing`); absent when it has none. Kept through its updates (ADR 0103).
    */
   baseAddress: z.string().regex(BASE_ADDRESS).optional(),
 });

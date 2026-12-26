@@ -320,6 +320,7 @@ export const addExtensionSchema = z.object({
    * out, an update keeps the one it has; an empty string takes it away.
    */
   baseAddress: z
+    // Same rule as `BASE_ADDRESS` of `@repo/extensions` (lock.ts): this package cannot import it.
     .union([z.literal(""), z.string().regex(/^\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/)])
     .optional(),
   /**
