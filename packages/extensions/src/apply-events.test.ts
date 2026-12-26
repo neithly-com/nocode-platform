@@ -10,6 +10,7 @@ import {
 } from "./apply";
 import { buildPlans } from "./build";
 import { extensionSchema } from "./extension";
+import { problemsOfPlan } from "./plan";
 
 // An extension that sends events (ADR 0097): how an application declares them, and what an update
 // may do to them.
@@ -310,4 +311,57 @@ it("refuses two events that one constant would name", () => {
     },
   );
   expect(problems).toEqual([expect.stringMatching(/would both be called stripeConnectPaidEvent$/)]);
+});
+
+describe("installing an extension that runs a workflow of the project", () => {
+  // The plan names the call, as the file of an event is named: the tool needs the engine for it.
+  const calling = (project: Record<string, string>) => {
+    const plan = buildPlans({ id: "acme/stripe", targets: ["nestjs"] }, {}).plans[0]!.plan;
+    return install(
+      project,
+      {},
+      {
+        plan: {
+          ...plan,
+          operations: [...plan.operations, { op: "call" as const, workflow: "new-person" }],
+        },
+      },
+    );
+  };
+
+  it("writes the call in the lock, at the version that says it", () => {
+    const { problems, after } = calling(PROJECT);
+    expect(problems).toEqual([]);
+    const lock = readLock(after[LOCK_FILE]);
+    expect(lock.version).toBe(8);
+    expect(lock.extensions[KEY]!.calls).toEqual(["new-person"]);
+  });
+
+  it("is refused in an application without the engine, as an extension with events is", () => {
+    const { "apps/api/src/workflows/workflows.module.ts": _, ...bare } = PROJECT;
+    expect(calling(bare).problems).toEqual([
+      expect.stringMatching(/^apps\/api has no workflow engine, .*acme\/stripe/),
+    ]);
+  });
+
+  it("is refused in an application whose engine is older than the call", () => {
+    const old = {
+      ...PROJECT,
+      "apps/api/src/workflows/workflows.module.ts": "export class WorkflowsModule {}\n",
+    };
+    expect(calling(old).problems).toEqual([expect.stringMatching(/has no workflow engine/)]);
+  });
+
+  it("names the workflow twice as an error of the plan", () => {
+    const plan = buildPlans({ id: "acme/stripe", targets: ["nestjs"] }, {}).plans[0]!.plan;
+    const twice = {
+      ...plan,
+      operations: [
+        ...plan.operations,
+        { op: "call" as const, workflow: "a" },
+        { op: "call" as const, workflow: "a" },
+      ],
+    };
+    expect(problemsOfPlan(twice, "plan")).toContain("The call of a is there twice");
+  });
 });

@@ -184,7 +184,9 @@ export const nestjsSocket: Socket = (lock, folder, read) => {
   };
   // What a kind alone cannot tell: an API may have been made without the engine, or before it.
   const sender = Object.values(lock.extensions).find(
-    (locked) => locked.apps.includes(folder) && (locked.events ?? []).length > 0,
+    (locked) =>
+      locked.apps.includes(folder) &&
+      ((locked.events ?? []).length > 0 || (locked.calls ?? []).length > 0),
   );
   if (sender && !read(engineFile(folder))?.includes("static forFeature(")) {
     return {
