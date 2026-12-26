@@ -7,6 +7,8 @@ import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
 import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
 
+import { previousVersion } from "#src/previous-version";
+
 /**
  * `neithly-studio extension build | check` (ADR 0051): what an author of an extension runs in its
  * folder. `build` writes the plans of a module from its `extension.ts` and the suffixes of its
@@ -160,5 +162,7 @@ export async function checkExtensionFolder(folder: string) {
   } catch {
     manifest = undefined;
   }
-  return checkExtension({ manifest, definition: definitionIn(files), files, images });
+  const { version } = (manifest ?? {}) as { version?: unknown };
+  const previous = await previousVersion(folder, version);
+  return checkExtension({ manifest, definition: definitionIn(files), files, images, previous });
 }

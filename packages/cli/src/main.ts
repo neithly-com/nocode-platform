@@ -41,7 +41,8 @@ For the author of an extension (ADR 0051). init starts a module in an empty fold
 a model: a screen (screens, the default), nodes of the editor (nodes) or a sign-in. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
 the extension without building a project: its manifest, its description, icon, README and license,
-its plans against those build writes, its permissions against what its plans do.
+its plans against those build writes, its permissions against what its plans do, and the names gone
+since the version before in its git history, which its changelog has to explain.
 Exit code: 0 it passes, 1 it does not, 2 the command was misused or the folder could not be read.
 `;
 

@@ -58,6 +58,19 @@ pnpm neithly-studio extension check <folder>
 
 `check` says what is missing before you publish. Then push it to a public GitHub repository and import it in the tool.
 
+### When a version drops or renames something
+
+The tool renames nothing in the projects of others. Before an update, it lists the tables, columns, variables and settings the new version no longer has, beside what your changelog says of them. So write a `CHANGELOG.md` (or the file `docs.changelog` names), one heading by version, and name each of them as code:
+
+```md
+## 2.0.0 - 2026-12-26
+
+- The table `users` is now `accounts`: rename it, the rows are kept.
+- `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.
+```
+
+`check` compares your extension with its version before, in the history of git, and refuses a name that is gone and that your changelog does not explain. It needs the whole history: a shallow clone holds no version before.
+
 ## Next
 
 - [Extension SDK](../reference/extensions.md)
