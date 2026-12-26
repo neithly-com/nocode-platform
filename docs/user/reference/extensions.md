@@ -46,7 +46,7 @@ What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the 
 
 The same extension, in functions that say their name first and give the editor the types. They make what the functions above make, which still work.
 
-> `neithly-studio extension build` does not read them yet: publish with the functions above until it does.
+> An extension that uses them needs `"engines": { "neithly-studio": ">=2026.12.26" }` in `extension.json`: an older Neithly Studio has none of them.
 
 | Function                                          | Import from                 | Same as                                                                             |
 | ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
@@ -81,6 +81,9 @@ export default route.get(
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
+- `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
+- A node without `category` is listed under the name of the extension.
+- `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 
 ## Providers, services and the person who calls
 
