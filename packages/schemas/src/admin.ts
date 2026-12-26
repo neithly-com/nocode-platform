@@ -99,13 +99,13 @@ export const ADMIN_FEATURES = [
   // Revision 24: the filters of the rows may be grouped, `{ "any": [...] }` or `{ "all": [...] }`,
   // up to 4 levels (`rows.groups`).
   "rows.groups",
-  // Revision 29: the filter `duplicate` keeps the rows whose value, or values over several columns,
-  // another row holds too; no value of a row comes out (`rows.duplicates`).
-  "rows.duplicates",
   // Revision 25 (ADR 0074): the calls of the workflows run in the request over the last hours, and
   // why the last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
   // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
   "calls",
+  // Revision 29: the filter `duplicate` keeps the rows whose value, or values over several columns,
+  // another row holds too; no value of a row comes out (`rows.duplicates`).
+  "rows.duplicates",
   // Revision 26: the role of a person who signs in to the APIs, and whether they are blocked, changed
   // by a route of its own (ADR 0069). Only an app whose project has such people lists it.
   "people",
