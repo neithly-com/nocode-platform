@@ -413,6 +413,7 @@
     "settingElsewhere": "The setting {{setting}} goes from {{before}} to {{after}} in {{apps}} too: an extension has the same settings in the whole project.",
     "noManifest": "apps/{{folder}} has no package.json.",
     "tableTaken": "The table {{table}} is the table of {{other}} already.",
+    "tableInProject": "The project has a table {{table}} already, in {{path}}: give that of the extension another name.",
     "tableTwice": "Two tables of the module are named {{table}}.",
     "notRenamable": "{{table}}: The table is not declared the way modules do, so it cannot be renamed.",
     "badTableName": "{{table}}: {{name}} is not a table name: lower-case letters, digits and _.",
