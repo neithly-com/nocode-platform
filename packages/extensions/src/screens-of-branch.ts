@@ -9,7 +9,7 @@ import {
   readScreens,
   textProblems,
 } from "./screens";
-import { type RegistryVerdict, isOfficial } from "./signature";
+import { type RegistryVerdict, isOfficial, own } from "./signature";
 
 /**
  * The screens a branch shows (ADR 0090): those of the files as they are in its changes over its
@@ -99,11 +99,11 @@ export async function screensOfBranch(input: {
         result.hidden.push({
           extension,
           reason: "no_registry",
-          version: lock.extensions[extension]?.version ?? "",
+          version: own(lock.extensions, extension)?.version ?? "",
         });
         continue;
       }
-      const version = lock.extensions[extension]?.version ?? "";
+      const version = own(lock.extensions, extension)?.version ?? "";
       const verdict = await isOfficial(input.verdict, extension, version, texts);
       if (!verdict.official) {
         result.hidden.push({ extension, reason: verdict.reason, version });

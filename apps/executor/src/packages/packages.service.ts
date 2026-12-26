@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 
 import { type AppEnv, ENV } from "#src/env";
 import { InvalidRequest } from "#src/names";
+import { Avatars } from "#src/packages/avatars";
 import { Logos } from "#src/packages/logos";
 import {
   fixedVersion,
@@ -27,21 +28,56 @@ export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
   fixedVersion: string | null;
 };
 
+/** One week of downloads: its first and its last day (`YYYY-MM-DD`) and their sum. */
+export type DownloadWeek = { from: string; to: string; downloads: number };
+
+/**
+ * The days npm counted, cut in blocks of seven that end on the last day it has (the most recent
+ * week is the freshest, and a week of fewer days is left out rather than drawn as a drop).
+ */
+export function weeksOf(days: readonly { day: string; downloads: number }[]): DownloadWeek[] {
+  const weeks: DownloadWeek[] = [];
+  for (let end = days.length; end - 7 >= 0 && weeks.length < 52; end -= 7) {
+    const block = days.slice(end - 7, end);
+    weeks.unshift({
+      from: block[0]!.day,
+      to: block[6]!.day,
+      downloads: block.reduce((sum, entry) => sum + entry.downloads, 0),
+    });
+  }
+  return weeks;
+}
+
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
 /** The most a day-by-day answer of npm may weigh: it is about 3 KB. */
 const MAX_DOWNLOADS_BYTES = 100_000;
 const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
-const DOWNLOADS_RANGE = "https://api.npmjs.org/downloads/range/last-month";
+const DOWNLOADS_RANGE = "https://api.npmjs.org/downloads/range/last-year";
 
 @Injectable()
 export class PackagesService {
   private readonly registry: Registry;
   private readonly publicRegistry: boolean;
   private readonly logos = new Logos();
+  private readonly avatars = new Avatars();
 
   constructor(@Inject(ENV) env: AppEnv) {
     this.registry = new Registry(env.NPM_REGISTRY);
     this.publicRegistry = env.NPM_REGISTRY.replace(/\/+$/, "") === PUBLIC_REGISTRY;
+  }
+
+  /**
+   * The picture of a collaborator of a package as a `data:` URL, or null (Gravatar has none for
+   * their address, the registry gave none, anything failed): the console draws the initials.
+   */
+  async avatar(name: string, maintainer: string) {
+    try {
+      const addresses = await this.registry.maintainerAddresses(name);
+      return await this.avatars.of(addresses.get(maintainer) ?? null);
+    } catch (error) {
+      if (error instanceof InvalidRequest) throw error;
+      return null;
+    }
   }
 
   /**
@@ -150,11 +186,11 @@ export class PackagesService {
   }
 
   /**
-   * The downloads of each of the last 30 days, for the chart of a package page. Like the weekly
+   * The downloads of each of the last 52 weeks, for the chart of a package page. Like the weekly
    * figure it comes from the public service of npm only, and null (not an error) says it could not
    * be had, so the page shows "no data yet" instead of failing.
    */
-  async dailyDownloads(name: string): Promise<{ day: string; downloads: number }[] | null> {
+  async dailyDownloads(name: string): Promise<DownloadWeek[] | null> {
     const clean = packageName(name);
     if (!this.publicRegistry) return null;
     const kept = this.dailyKept.get(clean);
@@ -168,10 +204,7 @@ export class PackagesService {
   }
 
   /** What npm said of the last month for a package, an hour: the figures move slowly. */
-  private readonly dailyKept = new Map<
-    string,
-    { at: number; days: { day: string; downloads: number }[] | null }
-  >();
+  private readonly dailyKept = new Map<string, { at: number; days: DownloadWeek[] | null }>();
 
   private async readDailyDownloads(clean: string) {
     try {
@@ -192,7 +225,8 @@ export class PackagesService {
           ? [{ day: entry.day, downloads: entry.downloads }]
           : [],
       );
-      return days.length > 0 ? days : null;
+      const weeks = weeksOf(days);
+      return weeks.length > 0 ? weeks : null;
     } catch {
       return null;
     }

@@ -141,6 +141,25 @@ describe("isOfficial", () => {
     });
   });
 
+  it("takes a folder or a version named like a member of Object as unknown, never as a crash", async () => {
+    const known = await verdict(await body());
+    for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      expect(await isOfficial(known, name, "1.0.0", files)).toEqual({
+        official: false,
+        reason: "unknown",
+      });
+      expect(await isOfficial(known, "permissions", name, files)).toEqual({
+        official: false,
+        reason: "unknown",
+      });
+      // A file named so is not one the registry signed.
+      expect(await isOfficial(known, "permissions", "1.0.0", { ...files, [name]: "{}" })).toEqual({
+        official: false,
+        reason: "extra_file",
+      });
+    }
+  });
+
   it("refuses a revoked extension even with the right hashes", async () => {
     const known = await verdict(await body({ revoked: ["permissions@1.0.0"] }));
     expect(await isOfficial(known, "permissions", "1.0.0", files)).toEqual({

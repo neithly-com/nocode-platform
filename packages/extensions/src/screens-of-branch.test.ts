@@ -94,6 +94,24 @@ describe("screensOfBranch", () => {
     expect(result.hidden).toEqual([]);
   });
 
+  it("lists the screens of a branch holding a folder named like a member of Object", async () => {
+    const all = {
+      ...files(SCREEN),
+      "packages/constructor/main.screen.json": SCREEN,
+      "packages/__proto__/main.screen.json": SCREEN,
+      "packages/toString/main.screen.json": SCREEN,
+    };
+    const result = await screensOfBranch({
+      paths: Object.keys(all),
+      read: reading(all),
+      verdict: await verdictFor({ "main.screen.json": SCREEN }),
+      mode: "official",
+    });
+    // The honest extension is still drawn; the others are hidden as unknown, nothing throws.
+    expect(result.screens.map((each) => each.extension)).toEqual(["hello"]);
+    expect(result.hidden.map((each) => each.reason)).toEqual(["unknown", "unknown", "unknown"]);
+  });
+
   it("reads the language files with the screens, and signs them with the screens", async () => {
     const keyed = JSON.stringify({ ...JSON.parse(SCREEN), title: { key: "title" } });
     const en = JSON.stringify({ title: "Hello" });
