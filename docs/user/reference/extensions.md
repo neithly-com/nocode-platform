@@ -55,6 +55,7 @@ The same extension, in functions that say their name first and give the editor t
 | `field(name, schema)`                             | `@repo/extension-sdk`       | A field of a node, and its name                                                     |
 | `table(name, columns)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                       |
 | `secret(column)`                                  | `@repo/extension-sdk/table` | `privateColumn`                                                                     |
+| `event(name, content)`                            | `@repo/extension-sdk`       | An event, in a `*.event.ts` file: see below                                         |
 | `toggle(name)`, `choice(name, [...])`             | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                 |
 | `text(name)`, `number(name)`, `generated(name)`   | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
 
@@ -76,7 +77,7 @@ export default route.get(
 );
 ```
 
-- The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`.
+- The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`. Both are given `emit`.
 - `throw error(status, message, { code })` answers `{ message, code }`. Without `code`, it is that of the status: `not_found`.
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
@@ -86,6 +87,52 @@ export default route.get(
 - `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.
 - A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
+
+## Events
+
+An extension sends events, and the workflows of the project start on them or wait for them.
+
+```ts
+// src/payment-received.event.ts
+import { event } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default event("Payment received", { orderId: z.string(), amount: z.number() });
+```
+
+```ts
+// src/webhook.route.ts
+import { route } from "@repo/extension-sdk";
+import { z } from "zod";
+
+import paymentReceived from "./payment-received.event";
+
+export default route.post(
+  "/webhook",
+  { access: "public", body: { orderId: z.string(), amount: z.number() } },
+  async ({ body, emit }) => {
+    await emit(paymentReceived, body);
+    return { received: true };
+  },
+);
+```
+
+> It needs `"engines": { "neithly-studio": ">=2026.12.27" }`, and lists its events in `permissions.events`: `["payment-received"]`.
+
+- The event is named by its file: `acme--stripe.payment-received` in the project. Its text can change at any time.
+- The file says the whole content of the event, and imports no other file of the extension.
+- `emit` returns once the event is recorded, and throws when it could not be: send it last, so that the caller tries again. Each call starts the workflows once more.
+- In a step of a workflow, the event of a node is recorded with that step.
+- Its content is kept in the database of the project: send an id rather than a whole record.
+- An event never changes in a way that breaks the workflows on it. An optional field may be added. A field removed, renamed, of another type or newly required is a new event, in a new file: the update is refused otherwise.
+- An event the new version no longer sends stays in the project, in the `kept/` folder of the package, as long as a file of the application uses it.
+- The application needs the workflow engine: the install says so when it has none.
+
+The code of the project imports it from the list of its extensions:
+
+```ts
+import { stripePaymentReceivedEvent } from "#src/extensions";
+```
 
 ## Providers, services and the person who calls
 

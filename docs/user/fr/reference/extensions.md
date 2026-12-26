@@ -55,6 +55,7 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 | `field(nom, schéma)`                              | `@repo/extension-sdk`       | Un champ d'un nœud, et son nom                                                          |
 | `table(nom, colonnes)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                           |
 | `secret(colonne)`                                 | `@repo/extension-sdk/table` | `privateColumn`                                                                         |
+| `event(nom, contenu)`                             | `@repo/extension-sdk`       | Un événement, dans un fichier `*.event.ts` : voir plus bas                              |
 | `toggle(nom)`, `choice(nom, [...])`               | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                     |
 | `text(nom)`, `number(nom)`, `generated(nom)`      | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
 
@@ -76,7 +77,7 @@ export default route.get(
 );
 ```
 
-- Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`.
+- Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`. Tous deux reçoivent `emit`.
 - `throw error(statut, message, { code })` répond `{ message, code }`. Sans `code`, c'est celui du statut : `not_found`.
 - Ce que rend la route est vérifié et réduit à `output`. `status` change son statut, 200 sinon.
 - `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
@@ -86,6 +87,52 @@ export default route.get(
 - `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
 - Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
+
+## Événements
+
+Une extension envoie des événements, et les workflows du projet démarrent dessus ou les attendent.
+
+```ts
+// src/payment-received.event.ts
+import { event } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default event("Payment received", { orderId: z.string(), amount: z.number() });
+```
+
+```ts
+// src/webhook.route.ts
+import { route } from "@repo/extension-sdk";
+import { z } from "zod";
+
+import paymentReceived from "./payment-received.event";
+
+export default route.post(
+  "/webhook",
+  { access: "public", body: { orderId: z.string(), amount: z.number() } },
+  async ({ body, emit }) => {
+    await emit(paymentReceived, body);
+    return { received: true };
+  },
+);
+```
+
+> Elle demande `"engines": { "neithly-studio": ">=2026.12.27" }`, et liste ses événements dans `permissions.events` : `["payment-received"]`.
+
+- L'événement porte le nom de son fichier : `acme--stripe.payment-received` dans le projet. Son texte peut changer à tout moment.
+- Le fichier dit tout le contenu de l'événement, et n'importe aucun autre fichier de l'extension.
+- `emit` rend la main une fois l'événement enregistré, et lève une erreur s'il n'a pas pu l'être : envoyez-le en dernier, pour que l'appelant réessaie. Chaque appel lance les workflows une fois de plus.
+- Dans une étape d'un workflow, l'événement d'un nœud est enregistré avec cette étape.
+- Son contenu est gardé dans la base du projet : envoyez un identifiant plutôt qu'une fiche entière.
+- Un événement ne change jamais d'une façon qui casse les workflows qui s'en servent. On peut ajouter un champ facultatif. Un champ retiré, renommé, d'un autre type ou devenu obligatoire est un nouvel événement, dans un nouveau fichier : sinon la mise à jour est refusée.
+- Un événement que la nouvelle version n'envoie plus reste dans le projet, dans le dossier `kept/` du paquet, tant qu'un fichier de l'application s'en sert.
+- L'application a besoin du moteur de workflows : l'installation le dit quand elle ne l'a pas.
+
+Le code du projet l'importe depuis la liste de ses extensions :
+
+```ts
+import { stripePaymentReceivedEvent } from "#src/extensions";
+```
 
 ## Fournisseurs, services et la personne qui appelle
 
