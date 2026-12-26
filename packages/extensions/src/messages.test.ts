@@ -51,6 +51,13 @@ describe("messages the console says in its own words (#1730)", () => {
       extension: "Some extension",
       asked: "^17.0.0",
     },
+    {
+      code: "settingElsewhere",
+      setting: "registration",
+      before: "true",
+      after: "false",
+      apps: "apps/api, apps/web",
+    },
     { code: "noManifest", folder: "web" },
     { code: "tableTaken", table: "posts_items", other: "Some other" },
     { code: "tableTwice", table: "posts_items" },

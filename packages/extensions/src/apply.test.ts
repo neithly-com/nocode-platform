@@ -526,6 +526,25 @@ describe("installing a module", () => {
     );
     expect(update(named)).toEqual(["members", "members"]);
   });
+
+  it("says a setting that changes in an application the person did not choose (#1960)", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const project = {
+      ...once,
+      "apps/admin/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/admin/src/app.module.ts": APP_MODULE,
+      "apps/admin/.env.example": "",
+    };
+    const off = { plan: plan(false), settings: { registration: false } };
+    const admin = { folder: "admin", kind: "nestjs" };
+    const api = { folder: "api", kind: "nestjs" };
+    expect(install(project, { ...off, apps: [admin] }).warnings).toEqual([
+      "The setting registration goes from true to false in apps/api too: an extension has the same settings in the whole project",
+    ]);
+    // Chosen with the other, or with the same setting: nothing to say.
+    expect(install(project, { ...off, apps: [api, admin] }).warnings).toEqual([]);
+    expect(install(project, { apps: [admin] }).warnings).toEqual([]);
+  });
 });
 
 describe("the hook points of an application (ADR 0076)", () => {

@@ -724,6 +724,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(checks.length > 0 ? { checks } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
+  if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
   if (input.checkRelations !== false) problems.push(...lockProblems(lock));
@@ -742,6 +743,32 @@ export function planInstall(input: InstallInput): InstallResult {
       columns: columnsOf(content),
     })),
   };
+}
+
+/**
+ * The settings that change in an application the person did not choose here: an extension has one
+ * set of them for the whole project (#1960).
+ */
+function changedElsewhere(
+  previous: LockedExtension,
+  settings: InstallInput["settings"],
+  apps: readonly TargetApp[],
+) {
+  const others = previous.apps.filter((folder) => !apps.some((app) => app.folder === folder));
+  if (others.length === 0) return [];
+  return Object.entries(settings).flatMap(([setting, value]) => {
+    const before = previous.settings[setting];
+    if (before === undefined || before === value) return [];
+    return [
+      messageText({
+        code: "settingElsewhere",
+        setting,
+        before: String(before),
+        after: String(value),
+        apps: others.map((folder) => `apps/${folder}`).join(", "),
+      }),
+    ];
+  });
 }
 
 /** The hook points an update plugs the extension into, or no longer, one line each. */

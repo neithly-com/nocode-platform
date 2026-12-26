@@ -34,6 +34,8 @@ const TEMPLATES = {
   catalogKept: "{{package}}: the project's {{kept}} is kept, the extension asks {{asked}}",
   otherMajor:
     "{{package}}: the project uses {{kept}} and {{extension}} needs {{asked}}, another major version: change the project's version first",
+  settingElsewhere:
+    "The setting {{setting}} goes from {{before}} to {{after}} in {{apps}} too: an extension has the same settings in the whole project",
   noManifest: "apps/{{folder}} has no package.json",
   tableTaken: "The table {{table}} is the table of {{other}} already",
   tableTwice: "Two tables of the module are named {{table}}",
