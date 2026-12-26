@@ -44,7 +44,7 @@ import {
   useNearestModule,
   useServesKey,
 } from "#src/components/new-element";
-import { useFolderError } from "#src/components/new-element-dialog";
+import { useFailure, useFolderError } from "#src/components/new-element-dialog";
 import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { ScheduleFields } from "#src/components/schedule-fields";
@@ -144,11 +144,12 @@ export function NewWorkflowDialog({
   const [schedule, setSchedule] = useState(defaultSchedule);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string>();
   const nameRef = useRef<HTMLInputElement>(null);
 
   const slug = typedSlug ?? slugOf(name);
   const routePath = typedPath ?? `/${slug}`;
+  // A refusal is about what was sent: another folder, name or route makes it stale.
+  const [failure, setFailure] = useFailure([place, trigger, method, name, routePath, access]);
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   const elements = index.data?.elements ?? [];

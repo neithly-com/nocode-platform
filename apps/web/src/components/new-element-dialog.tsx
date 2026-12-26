@@ -66,12 +66,31 @@ async function createBeside({
   }
 }
 
+/**
+ * What failed on « Create », said until one of `inputs` (what the user can still change: the
+ * folder, a name) is not what was sent. A refusal about a folder left by the one chosen after it
+ * is stale, and the window has no other moment to compute it again.
+ */
+export function useFailure(inputs: readonly unknown[]) {
+  const [said, setSaid] = useState<{ text: string; at: readonly unknown[] }>();
+  const current =
+    said !== undefined &&
+    said.at.length === inputs.length &&
+    said.at.every((one, at) => Object.is(one, inputs[at]));
+  // Dropped for good, not hidden: back at the first folder, nothing was refused there yet.
+  if (said !== undefined && !current) setSaid(undefined);
+  const failure = current ? said.text : undefined;
+  const setFailure = (text: string | undefined) =>
+    setSaid(text === undefined ? undefined : { text, at: inputs });
+  return [failure, setFailure] as const;
+}
+
 /** What a window of a new element holds while it creates: tried, sending, what failed. */
-export function useCreation() {
+export function useCreation(inputs: readonly unknown[] = []) {
   const queryClient = useQueryClient();
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useFailure(inputs);
   return {
     tried,
     setTried,

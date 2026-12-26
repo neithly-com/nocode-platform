@@ -61,8 +61,8 @@ export function useModuleElement({
   nothing: string;
 }) {
   const { t } = useTranslation("creating");
-  const creation = useCreation();
   const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
+  const creation = useCreation([elementFolder.place]);
   const nameRef = useRef<HTMLInputElement>(null);
   const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
