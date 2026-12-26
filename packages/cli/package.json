@@ -22,6 +22,7 @@
     "@repo/environment-reader": "workspace:*",
     "@repo/extension-sdk": "workspace:*",
     "@repo/extensions": "workspace:*",
+    "@repo/generator": "workspace:*",
     "@repo/schemas": "workspace:*",
     "zod": "catalog:"
   },

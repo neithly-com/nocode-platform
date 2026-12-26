@@ -1054,6 +1054,9 @@ importers:
       '@repo/extensions':
         specifier: workspace:*
         version: link:../extensions
+      '@repo/generator':
+        specifier: workspace:*
+        version: link:../generator
       '@repo/schemas':
         specifier: workspace:*
         version: link:../schemas

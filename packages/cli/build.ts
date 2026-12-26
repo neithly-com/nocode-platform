@@ -4,6 +4,7 @@ import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
+import { runtimeFiles } from "@repo/extensions/runtime-files";
 import { rspack } from "@rspack/core";
 
 import { licencesOf } from "#src/licences";
@@ -33,6 +34,33 @@ writeFileSync(
 );
 
 /**
+ * What `extension dev` makes a test project from (ADR 0105): the base of the generator and the files
+ * of the runtime of the extensions, carried in the command like the page above.
+ */
+const repository = join(import.meta.dirname, "../..");
+const embeddedBase: Record<string, string> = {};
+const collectBase = (dir: string) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (["node_modules", ".turbo", "dist", ".venv", "__pycache__"].includes(entry.name)) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) collectBase(path);
+    else {
+      const name = relative(join(repository, "packages/generator/base"), path)
+        .split("\\")
+        .join("/");
+      embeddedBase[name] = gzipSync(readFileSync(path)).toString("base64");
+    }
+  }
+};
+collectBase(join(repository, "packages/generator/base"));
+const embeddedSdk = runtimeFiles(join(repository, "packages/extension-sdk"));
+const devAssets = join(import.meta.dirname, "dist-dev-assets.generated.ts");
+writeFileSync(
+  devAssets,
+  `import type { RuntimeFile } from "@repo/extensions/project-runtime";\nexport const EMBEDDED_BASE: Record<string, string> = ${JSON.stringify(embeddedBase)};\nexport const EMBEDDED_SDK: RuntimeFile[] = ${JSON.stringify(embeddedSdk)};\n`,
+);
+
+/**
  * Bundles the command into `dist/neithly-studio.js`, which runs on Node with nothing installed beside
  * it but the models of `extension init`. `dist` is also the package `neithly-studio` of npm. Node alone cannot run the packages of the workspace: they import each
  * other without an extension, and their classes use syntax it does not strip.
@@ -52,7 +80,7 @@ const compiler = rspack({
   },
   resolve: {
     extensions: [".ts", ".js"],
-    alias: { "#src/preview-assets$": generated },
+    alias: { "#src/preview-assets$": generated, "#src/dev-assets-embedded$": devAssets },
   },
   // Where the command is once built, not where its source was.
   node: { __dirname: false },

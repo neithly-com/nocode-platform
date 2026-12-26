@@ -69,12 +69,19 @@ export async function readExtension(folder: string) {
 const SDK_IMPORT =
   /^\s*import\s+(type\s+)?\{[^}]*\}\s+from\s+["'](?:@neithly-com\/sdk|@repo\/extension-sdk)["'];?[ \t]*$/gm;
 
+/** `:12` when the stack of an error from `extension.ts` says the line, else nothing. */
+function lineOf(error: unknown) {
+  const line = /extension\.ts:(\d+)/.exec((error as Error).stack ?? "")?.[1];
+  return line === undefined ? "" : `:${line}`;
+}
+
 /**
  * What `extension.ts` gives, run with the SDK of the CLI: its conditions are functions. It may
  * import the SDK only, so that it runs without the packages of the extension installed.
  */
 export function evaluateDefinition(text: string): BuildDefinition {
-  const code = text.replaceAll(SDK_IMPORT, "");
+  // The lines of the imports stay, empty: an error is told at the line of the file the author sees.
+  const code = text.replaceAll(SDK_IMPORT, (match) => "\n".repeat(match.split("\n").length - 1));
   if (/^\s*import\s/m.test(code)) {
     throw new ExtensionError("extension.ts imports only from @repo/extension-sdk");
   }
@@ -88,7 +95,7 @@ export function evaluateDefinition(text: string): BuildDefinition {
   try {
     runInNewContext(script, { ...sdk, result }, { filename: "extension.ts", timeout: 1000 });
   } catch (error) {
-    throw new ExtensionError(`extension.ts fails: ${(error as Error).message}`);
+    throw new ExtensionError(`extension.ts${lineOf(error)} fails: ${(error as Error).message}`);
   }
   const value = result.value as BuildDefinition | undefined;
   if (typeof value?.id !== "string") {

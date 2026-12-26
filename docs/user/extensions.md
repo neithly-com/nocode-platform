@@ -126,6 +126,8 @@ pnpm neithly-studio extension check <folder>
 
 To see the screens of your extension while you write them, run `pnpm neithly-studio extension preview <folder>` and open the address it prints (on your machine only). The page redraws when you save a file, lists the missing texts of each language, and writes nothing in your folder. Counts and simulations come from made-up data; the screen of a third-party extension is never shown in the tool itself.
 
+To try your extension where it really lives, run `pnpm neithly-studio extension dev <folder>`. It makes a test project in `<folder>/.neithly-studio` (hidden, and out of git), installs your extension in it the way the tool does, and runs its API; each time you save a file, the extension is installed again and the API restarts. The extensions yours requires are installed too, from the folders beside it or given with `--with <folder>` (repeat it for several). `--set name=value` picks the setting a plan is for, and `--port` the port of the API (3000). It needs `pnpm` and the network, and refuses an extension with tables for now. A mistake in `extension.ts` is told with its line.
+
 A `LICENSE` file at the root of your module is copied into each project that adds it, so that its
 notice goes with your code.
 
