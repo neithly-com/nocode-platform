@@ -10,7 +10,7 @@ import { expect, it, onTestFinished } from "vitest";
 const DRIZZLE_KIT = join(import.meta.dirname, "../node_modules/drizzle-kit/bin.cjs");
 
 /** An extension with a table `users`, an enum `status` and an index `by_state`, as another has. */
-const users = (exported: string) => `import { table } from "@neithly/sdk/table";
+const users = (exported: string) => `import { table } from "@neithly-com/sdk/table";
 import { index, pgEnum, uuid } from "drizzle-orm/pg-core";
 
 export const status = pgEnum("status", ["on", "off"]);

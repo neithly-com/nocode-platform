@@ -1319,6 +1319,9 @@ export class FakeExecutor implements Public<ExecutorClient> {
     { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
   ];
 
+  /** Whether a package change brings the files back to the branch's (an added package removed). */
+  packageFilesRestored = false;
+
   /** What `verifyPackages` answers the tests. */
   lockfileConsistent = true;
 
@@ -1352,7 +1355,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
       throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
     }
     this.packageChanges.push({ ...input, projectId });
-    return { files: this.packageFiles, installed: true };
+    return { files: this.packageFiles, installed: true, restored: this.packageFilesRestored };
   }
 
   /** What `relockPackages` answers the tests, and the drafts it was given. */

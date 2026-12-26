@@ -32,6 +32,19 @@ describe("the licences distributed with the image", () => {
   });
 });
 
+describe("the licences of the packages of npm", () => {
+  // The owner put the SDK alone under MIT: the command is the tool, and keeps its licence.
+  it("gives the SDK the MIT licence, and leaves the command that of the tool", async () => {
+    const licence = async (name: string) =>
+      (JSON.parse(await read(`packages/${name}/package.json`)) as { license: string }).license;
+
+    expect(await licence("extension-sdk")).toBe("MIT");
+    expect(await read("packages/extension-sdk/LICENSE")).toMatch(/^MIT License\n/);
+    expect(await licence("cli")).toBe("LicenseRef-PolyForm-Internal-Use-1.0.0");
+    expect(await read("LICENSING.md")).toContain("[MIT License](packages/extension-sdk/LICENSE)");
+  });
+});
+
 describe("the licences distributed with the desktop application", () => {
   it("installs the licence of the tool with it", async () => {
     const config = await read("apps/desktop/electron-builder.yml");

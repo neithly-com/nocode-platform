@@ -1,6 +1,6 @@
 # Extension SDK
 
-What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
+What an extension is written with: `@neithly-com/sdk`, under the MIT license (`@repo/extension-sdk` is the same, by the name it has in a project). `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
 
 ## Contributions
 
@@ -52,22 +52,22 @@ The same extension, in functions that say their name first and give the editor t
 
 > An extension that uses them needs `"engines": { "neithly-studio": ">=2026.12.26" }` in `extension.json`: an older Neithly Studio has none of them.
 
-| Function                                          | Import from                 | Same as                                                                             |
-| ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                       |
-| `node(name, options, handler)`                    | `@repo/extension-sdk`       | `defineNode`                                                                        |
-| `signIn(name, handler)`                           | `@repo/extension-sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
-| `hook.beforeRequest`, `.personCreated`            | `@repo/extension-sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
-| `hook.nestModule(module)`                         | `@repo/extension-sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
-| `check(name, handler)`                            | `@repo/extension-sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
-| `field(name, schema)`                             | `@repo/extension-sdk`       | A field of a node, and its name                                                     |
-| `table(name, columns)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                       |
-| `secret(column)`                                  | `@repo/extension-sdk/table` | `privateColumn`                                                                     |
-| `toggle(name)`, `choice(name, [...])`             | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                 |
-| `text(name)`, `number(name)`, `generated(name)`   | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
+| Function                                          | Import from              | Same as                                                                             |
+| ------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@neithly-com/sdk`       | `defineRoute`                                                                       |
+| `node(name, options, handler)`                    | `@neithly-com/sdk`       | `defineNode`                                                                        |
+| `signIn(name, handler)`                           | `@neithly-com/sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
+| `hook.beforeRequest`, `.personCreated`            | `@neithly-com/sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
+| `hook.nestModule(module)`                         | `@neithly-com/sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
+| `check(name, handler)`                            | `@neithly-com/sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
+| `field(name, schema)`                             | `@neithly-com/sdk`       | A field of a node, and its name                                                     |
+| `table(name, columns)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                       |
+| `secret(column)`                                  | `@neithly-com/sdk/table` | `privateColumn`                                                                     |
+| `toggle(name)`, `choice(name, [...])`             | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                 |
+| `text(name)`, `number(name)`, `generated(name)`   | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
 
 ```ts
-import { error, route } from "@repo/extension-sdk";
+import { error, route } from "@neithly-com/sdk";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -90,6 +90,7 @@ export default route.get(
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
+- An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
 - The enums, the indexes and the named `unique` of a table file take the same prefix: `pgEnum("status", …)` is `basic_auth_status`. With `defineTable`, write it yourself: `check` asks for it.
 - The project exports each table under a name of its own, `export default` included: `users` of Basic Auth is `basicAuthUsers` in `@repo/db`. Your code keeps importing `users` from its file. Write a `pgEnum` in a `*.table.ts` file and export it, or the migration does not make it.
@@ -104,7 +105,7 @@ export default route.get(
 `signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
 
 ```ts
-import { signIn } from "@repo/extension-sdk";
+import { signIn } from "@neithly-com/sdk";
 
 export default signIn("Email and password", async ({ request, settings, db }) => {
   // The user as { id, roles? }, or null when the request is not for this sign-in.
@@ -138,7 +139,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 
 ## Testing
 
-| Function, in `@repo/extension-sdk/testing` | Calls                               |
+| Function, in `@neithly-com/sdk/testing`    | Calls                               |
 | ------------------------------------------ | ----------------------------------- |
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |

@@ -14,7 +14,7 @@ const PROJECT: Record<string, string> = {
   "packages/db/package.json": `{ "name": "@repo/db" }\n`,
 };
 
-const FROM = `import { table } from "@neithly/sdk/table";\n`;
+const FROM = `import { table } from "@neithly-com/sdk/table";\n`;
 const USERS = `${FROM}
 export const status = pgEnum("status", ["on", "off"]);
 

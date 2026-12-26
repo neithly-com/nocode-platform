@@ -300,9 +300,10 @@ export function SimulateView({
               <p className="text-xs text-muted-foreground">{t("simulate.cost.note")}</p>
             )}
             <Consequence tone={result.draftChanges > 0 ? "warning" : "note"}>
-              {t("simulate.rules")}
-              {result.draftChanges > 0 &&
-                ` ${t("simulate.drafts", { count: result.draftChanges })}`}
+              {/* One string: a `false` child would draw an empty second bullet (#1903). */}
+              {result.draftChanges > 0
+                ? `${t("simulate.rules")} ${t("simulate.drafts", { count: result.draftChanges })}`
+                : t("simulate.rules")}
             </Consequence>
           </>
         )}

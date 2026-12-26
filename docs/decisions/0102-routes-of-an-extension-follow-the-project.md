@@ -17,6 +17,8 @@ published would change addresses and answers in running applications, so it is d
 - A route is mounted under the global prefix of the project, unless the project leaves it out
   (`setGlobalPrefix("api", { exclude })`). The OpenAPI document of the application lists the real
   address.
+- The hooks at `api.request@1` still see neither the admin API nor a reading of `/health` (ADR 0076):
+  both are recognised under the global prefix too (#2034).
 - Each request runs behind the global guards (`useGlobalGuards`, `APP_GUARD`) and around the global
   interceptors of the project, as for a controller. A guard that refuses, or an exception of Nest,
   is the answer. Of such an exception, the status, the message and a string `code` are kept.

@@ -78,10 +78,13 @@ describe("building the plans of a module", () => {
     );
   });
 
-  it("leaves the types of the author's editor in their folder", () => {
+  it("leaves what the author's folder has for itself in it: its types, its lockfile, its tests' settings", () => {
     const built = buildPlans(definition, {
       ...BASIC_AUTH,
-      "neithly.d.ts": "declare module '@neithly/sdk' {}\n",
+      "package-lock.json": "{}\n",
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+      "vitest.config.ts": "export default {};\n",
+      "neithly.d.ts": "declare module '@neithly-com/sdk' {}\n",
     });
     expect(built.plans).toEqual(buildPlans(definition, BASIC_AUTH).plans);
   });
