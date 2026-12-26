@@ -19,6 +19,7 @@ import {
   importsPackage,
   type Lock,
   type LockedExtension,
+  KEPT_FOLDER,
   keptPath,
   LOCK_FILES,
   lockSource,
@@ -52,6 +53,7 @@ import {
   readExtensionFile,
   readPlan,
 } from "@repo/extensions/store";
+import { declaresTable } from "@repo/extensions/tables";
 import { compareVersions, parseVersion } from "@repo/extensions/versions";
 import type {
   AddExtension,
@@ -619,7 +621,7 @@ export class ProjectExtensionsService {
         // A manifest that does not read brought nothing that can be told.
       }
     }
-    const linesOf = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.linesWith(projectId, branch, names);
     return (app: string, name: string) =>
       linesOf(name)?.some(
         (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
@@ -636,7 +638,7 @@ export class ProjectExtensionsService {
     lock: Lock,
     names: ReadonlySet<string>,
   ) {
-    const linesOf = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.linesWith(projectId, branch, names);
     const extensions = Object.entries(lock.extensions);
     const theirs = extensions.map(([key]) => `packages/${key}/`);
     const written = new Set(
@@ -654,10 +656,50 @@ export class ProjectExtensionsService {
   }
 
   /**
-   * The lines that name each package, in the branch as the editor shows it, its drafts included;
+   * The file of the project that declares a table one of its extensions would add (#1969). Asked of
+   * the names new to the project only. A search cut short says none: the migration then refuses.
+   */
+  private async projectTables(
+    projectId: string,
+    branch: string,
+    lock: Lock,
+    installs: readonly InstallInput[],
+    reader: (path: string) => Promise<string | undefined>,
+  ) {
+    const names = new Set(
+      installs.flatMap(({ extension, plan, renames }) => {
+        const own = [lock.extensions[extension.key], lock.kept?.[extension.key]]
+          .flatMap((each) => each?.tables ?? [])
+          .map((table) => table.file);
+        return plan.operations.flatMap((each) =>
+          each.op === "table" && !own.includes(each.file)
+            ? [renames?.[each.name]?.name ?? each.name]
+            : [],
+        );
+      }),
+    );
+    const linesOf = await this.linesWith(projectId, branch, names);
+    const declared = new Map<string, string>();
+    for (const name of names) {
+      const paths = new Set(
+        (linesOf(name) ?? [])
+          .map((line) => line.path)
+          .filter((path) => path.startsWith("packages/db/src/"))
+          .filter((path) => !path.startsWith(`${KEPT_FOLDER}/`)),
+      );
+      // The whole file: the name of a table with indexes is on a line of its own.
+      for (const path of paths) {
+        if (declaresTable((await reader(path)) ?? "", name)) declared.set(name, path);
+      }
+    }
+    return (name: string) => declared.get(name);
+  }
+
+  /**
+   * The lines that hold each name, in the branch as the editor shows it, its drafts included;
    * nothing for one whose search was cut short or failed.
    */
-  private async packageLines(projectId: string, branch: string, names: Iterable<string>) {
+  private async linesWith(projectId: string, branch: string, names: Iterable<string>) {
     const found = new Map<string, { path: string; text: string }[]>();
     await Promise.all(
       [...names].map(async (name) => {
@@ -873,7 +915,8 @@ export class ProjectExtensionsService {
       ),
     );
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
-    for (const install of installs) install.usedInProject = usedInProject;
+    const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
+    for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,
     });

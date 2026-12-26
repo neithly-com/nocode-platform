@@ -6,11 +6,11 @@
 
 import { eventName } from "./event-files";
 
-const camel = (text: string) =>
+export const camel = (text: string) =>
   text.replace(/[^A-Za-z0-9]+(.)?/g, (_, next: string | undefined) => (next ?? "").toUpperCase());
 
 /** A name code can hold: none starts with a digit. */
-const safe = (name: string) => (/^\d/.test(name) ? `_${name}` : name);
+export const safe = (name: string) => (/^\d/.test(name) ? `_${name}` : name);
 
 /** The name of a node in the lists of the tool: its file without its folder and suffix. */
 export const nodeName = (file: string) =>

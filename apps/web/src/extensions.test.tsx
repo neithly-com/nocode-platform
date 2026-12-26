@@ -1708,6 +1708,56 @@ describe("adding a module to a project", () => {
     await expect.element(name).toHaveValue("members");
   });
 
+  it("lets a table be renamed when the project has one of its name already (#1969)", async () => {
+    const path = "packages/db/src/tables/basic-auth-users.table.ts";
+    const message: Message = { code: "tableInProject", table: "basic_auth_users", path };
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as { tables?: Record<string, { name?: string }> };
+        const name = body.tables?.["basic_auth_users"]?.name ?? "basic_auth_users";
+        const isTaken = name === "basic_auth_users";
+        const said = isTaken ? [{ text: messageText(message), message }] : [];
+        return HttpResponse.json({
+          ...preview,
+          tables: [name],
+          renamable: [{ original: "basic_auth_users", name, columns: [{ key: "id", name: "id" }] }],
+          problems: said.map((each) => each.text),
+          said,
+        });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await goOn(dialog);
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent(
+        `Le projet a déjà une table basic_auth_users, dans ${path} : donnez un autre nom à celle de l'extension.`,
+      );
+    // The last step says it as well, and adds nothing until the table has another name.
+    await goOn(dialog, 1);
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeDisabled();
+    await dialog.getByRole("button", { name: "Retour" }).click();
+    await dialog.getByRole("textbox", { name: "Nom de la table" }).fill("members");
+    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await goOn(dialog, 1);
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeEnabled();
+  });
+
   it("does not add it while its plan has a problem, and says the problem", async () => {
     worker.use(
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
