@@ -66,15 +66,16 @@ export function askedBefore(text: string | undefined): Record<string, string> {
 
 /**
  * The entries of the catalog an install writes: the packages the project lacks, and those only this
- * extension uses, which follow it from the range it brought to the one it asks now (#1958). Any
- * other keeps the project's version: with a warning, or refused when the two are of different
+ * extension uses, which follow it from the range it brought to the one it asks now (#1958). At a
+ * first install, an entry nothing uses is what an extension removed left: it follows too. Any other
+ * keeps the project's version: with a warning, or refused when the two are of different
  * majors, as the code of the extension would run with a library it was not written for.
  */
 export function catalogEntries(input: {
   catalog: ReadonlyMap<string, string>;
   asked: Record<string, string>;
-  /** What the version installed asked for. */
-  before: Record<string, string>;
+  /** What the version installed asked for; absent at a first install. */
+  before: Record<string, string> | undefined;
   /** Whether anything but the extension uses the package. */
   usedElsewhere: (name: string) => boolean;
   extension: string;
@@ -85,7 +86,9 @@ export function catalogEntries(input: {
   for (const [name, range] of Object.entries(input.asked)) {
     const known = input.catalog.get(name);
     if (known === range) continue;
-    if (known === undefined || (input.before[name] === known && !input.usedElsewhere(name))) {
+    // A range that is not the one it brought was changed by the person.
+    const isChanged = input.before !== undefined && input.before[name] !== known;
+    if (known === undefined || (!isChanged && !input.usedElsewhere(name))) {
       written[name] = range;
     } else if (!rangesMeet(known, range) && !sameMajor(known, range)) {
       problems.push(

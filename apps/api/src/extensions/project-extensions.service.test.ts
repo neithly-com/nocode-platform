@@ -329,6 +329,17 @@ function service(
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
   const formatted: string[] = [];
+  const searchIn = (files: Record<string, string>, { query }: { query: string }) => ({
+    ...searched,
+    files: Object.keys(files)
+      .filter((path) => files[path]!.includes(query))
+      .map((path) => ({
+        path,
+        lines: files[path]!.split("\n")
+          .map((text, index) => ({ line: index + 1, text }))
+          .filter((each) => each.text.includes(query)),
+      })),
+  });
   const executor = {
     file: async (_: string, __: string, path: string) => {
       if (!(path in project)) throw new ExecutorError(404, "not_found", `No ${path}`);
@@ -338,17 +349,7 @@ function service(
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    search: async (_: string, { query }: { query: string }) => ({
-      ...searched,
-      files: Object.keys(project)
-        .filter((path) => project[path]!.includes(query))
-        .map((path) => ({
-          path,
-          lines: project[path]!.split("\n")
-            .map((text, index) => ({ line: index + 1, text }))
-            .filter((each) => each.text.includes(query)),
-        })),
-    }),
+    search: async (_: string, query: { query: string }) => searchIn(project, query),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -398,6 +399,9 @@ function service(
         },
       };
     },
+    // The files of the branch, the drafts over them.
+    search: async (_: string, query: { query: string }) =>
+      searchIn({ ...project, ...drafted }, query),
     saveMany: async (
       _: string,
       input: {
@@ -717,6 +721,10 @@ describe("updating a module of a project", () => {
       const { extensions: other } = service({ ...project, ...used });
       expect((await other.preview("p", "alice--pay", body)).problems).toEqual(refusal);
     }
+    // A file not committed yet counts as well.
+    const drafted = { "apps/api/src/bill.ts": 'import Stripe from "stripe";\n' };
+    const { extensions: draft } = service(project, { drafted });
+    expect((await draft.preview("p", "alice--pay", body)).problems).toEqual(refusal);
     // A search cut short cannot tell: the version of the project is not touched.
     const { extensions: cut } = service(project, { truncated: true });
     expect((await cut.preview("p", "alice--pay", body)).problems).toEqual(refusal);

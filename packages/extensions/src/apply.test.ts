@@ -447,6 +447,20 @@ describe("installing a module", () => {
       expect(install(installed(), { plan: asking("^3.0.0") }).problems).toEqual([refusal]);
     });
 
+    it("refuses another major at a first install too, unless nothing uses what the catalog has", () => {
+      const older = {
+        ...PROJECT,
+        "pnpm-workspace.yaml": `${PROJECT["pnpm-workspace.yaml"]}  "@node-rs/argon2": ^1.0.0\n`,
+      };
+      expect(install(older, { usedInProject: () => true }).problems).toEqual([
+        "@node-rs/argon2: the project uses ^1.0.0 and Basic Auth needs ^2.0.2, another major version: change the project's version first",
+      ]);
+      // What the removal of an extension leaves in the catalog does not stop the next one.
+      const left = install(older, { usedInProject: () => false });
+      expect([left.problems, left.warnings]).toEqual([[], []]);
+      expect(rangeAfter(older, left)).toBe("^2.0.2");
+    });
+
     it("keeps a version of the same major the project uses, and says so", () => {
       const project = installed();
       const result = update(project, { plan: asking("^2.1.0"), usedInProject: () => true });

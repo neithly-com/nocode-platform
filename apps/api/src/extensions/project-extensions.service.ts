@@ -15,6 +15,7 @@ import {
   LOCK_FILES,
   lockSource,
   askedBy,
+  catalogOf,
   planInstallSet,
   planOverrides,
   planRemoveSet,
@@ -532,12 +533,11 @@ export class ProjectExtensionsService {
         // A manifest that does not read brought nothing that can be told.
       }
     }
-    const { sure, found } = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.packageLines(projectId, branch, names);
     return (app: string, name: string) =>
-      !sure ||
-      (found.get(name) ?? []).some(
+      linesOf(name)?.some(
         (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
-      );
+      ) ?? true;
   }
 
   /**
@@ -550,52 +550,48 @@ export class ProjectExtensionsService {
     lock: Lock,
     names: ReadonlySet<string>,
   ) {
-    const { sure, found } = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.packageLines(projectId, branch, names);
     const extensions = Object.entries(lock.extensions);
     const theirs = extensions.map(([key]) => `packages/${key}/`);
     const written = new Set(
       extensions.flatMap(([, { apps }]) => apps.map((app) => `apps/${app}/package.json`)),
     );
     return (name: string) =>
-      !sure ||
-      (found.get(name) ?? []).some(
+      linesOf(name)?.some(
         ({ path, text }) =>
           !theirs.some((folder) => path.startsWith(folder)) &&
           (importsPackage(text, name) ||
             (/(^|\/)package\.json$/.test(path) &&
               !written.has(path) &&
               text.trimStart().startsWith(`"${name}":`))),
-      );
+      ) ?? true;
   }
 
-  /** The lines of a branch that name each package; not `sure` when a search was cut or failed. */
-  private async packageLines(projectId: string, branch: string, names: ReadonlySet<string>) {
+  /**
+   * The lines that name each package, in the branch as the editor shows it, its drafts included;
+   * nothing for one whose search was cut short or failed.
+   */
+  private async packageLines(projectId: string, branch: string, names: Iterable<string>) {
     const found = new Map<string, { path: string; text: string }[]>();
-    let sure = true;
     await Promise.all(
       [...names].map(async (name) => {
-        try {
-          const search = await this.executor.search(projectId, {
+        const search = await this.drafts
+          .search(projectId, {
             branch,
             query: name,
             caseSensitive: true,
             wholeWord: false,
             regex: false,
-            drafts: [],
-          });
-          if (search.timedOut || search.truncated) sure = false;
-          found.set(
-            name,
-            search.files.flatMap((file) =>
-              file.lines.map((line) => ({ path: file.path, text: line.text })),
-            ),
-          );
-        } catch {
-          sure = false;
-        }
+          })
+          .catch(() => undefined);
+        if (search === undefined || search.timedOut || search.truncated) return;
+        const lines = search.files.flatMap(({ path, lines: hits }) =>
+          hits.map(({ text }) => ({ path, text })),
+        );
+        found.set(name, lines);
       }),
     );
-    return { sure, found };
+    return (name: string) => found.get(name);
   }
 
   private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {
@@ -733,10 +729,13 @@ export class ProjectExtensionsService {
         reason: step.reason,
       });
     }
-    // Only an update can move a package its extension brought before.
+    // Only a package the catalog has in another range may be raised: the others need no search.
+    const catalogNow = catalogOf(project.get("pnpm-workspace.yaml") ?? "");
     const asked = new Set(
-      installs.flatMap(({ extension: each, plan: its }) =>
-        lock.extensions[each.key] ? Object.keys(askedBy(its)) : [],
+      installs.flatMap(({ plan: its }) =>
+        Object.entries(askedBy(its)).flatMap(([name, range]) =>
+          (catalogNow.get(name) ?? range) === range ? [] : [name],
+        ),
       ),
     );
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);

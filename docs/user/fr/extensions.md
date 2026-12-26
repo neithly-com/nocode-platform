@@ -103,7 +103,7 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 | **Retirer du** projet                 | Des brouillons de la branche enlèvent son paquet, avec les extensions qui en ont besoin si vous le demandez. Les tables restent avec leurs lignes, sauf si vous cochez la case et tapez le nom                                                                                                                                                                                                     |
 
 - Les réglages d'un module sont les mêmes dans tout le projet. Quand vous l'ajoutez à une deuxième application avec un autre choix, la fenêtre dit ce qui change dans la première.
-- Une mise à jour monte la version d'un paquet npm que seul le module utilise. Un paquet que votre code utilise aussi garde votre version. Si le module a besoin d'une autre version majeure, la mise à jour est refusée : changez d'abord la version dans votre projet.
+- Une mise à jour monte la version d'un paquet npm que seul le module utilise. Un paquet que votre code utilise aussi garde votre version. Si le module a besoin d'une autre version majeure, l'ajout ou la mise à jour est refusé : changez d'abord la version dans votre projet.
 - Un chemin qu'un autre module a déjà est refusé.
 - Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
 - Les changements de routes sont dans `neithly-studio.extensions.json`. Une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.

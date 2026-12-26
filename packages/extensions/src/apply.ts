@@ -484,11 +484,11 @@ export function planInstall(input: InstallInput): InstallResult {
         } else {
           theirs = renamed.content;
           // On an update, a name the person gave stays; one they left alone follows the author's.
-          const taken = ours === undefined || ancestor === undefined || ours === ancestor;
-          const content = taken ? theirs : ours;
+          const isUntouched = ours === undefined || ancestor === undefined || ours === ancestor;
+          const content = isUntouched ? theirs : ours;
           const own = tableNameOf(content);
-          const kept = ancestor === undefined || own !== tableNameOf(ancestor);
-          const name = (kept ? own : tableNameOf(theirs)) ?? table.name;
+          const isNamedByPerson = !isUntouched && own !== tableNameOf(ancestor);
+          const name = (isNamedByPerson ? own : tableNameOf(theirs)) ?? table.name;
           shown.push({ original: table.name, file: path, name, content });
         }
       }
@@ -552,7 +552,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const entries = catalogEntries({
     catalog,
     asked: wanted,
-    before: previous ? askedBefore(input.baseFile?.(`plans/${previous.plan}.json`)) : {},
+    before: previous && askedBefore(input.baseFile?.(`plans/${previous.plan}.json`)),
     usedElsewhere: (name) =>
       (input.usedInProject?.(name) ?? true) ||
       Object.keys(lock.extensions).some(
