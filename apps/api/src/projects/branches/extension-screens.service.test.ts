@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Logger } from "@nestjs/common";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiEnv } from "#src/env";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
@@ -86,6 +87,23 @@ describe("the registry of official extensions, as the service holds it", () => {
     // Put right, the registry is vouched for again.
     await writeFile(join(dir, "extension-registry-sequence"), "2");
     expect(await service().officialFiles("permissions", "1.0.0")).toBeDefined();
+  });
+
+  it("says once, quietly, that no registry is held yet, and still warns of a real failure", async () => {
+    const log = vi.spyOn(Logger.prototype, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+    const held = service();
+    // No file yet: before the first signature, which is no fault.
+    expect(await held.officialFiles("permissions", "1.0.0")).toBeUndefined();
+    expect(await held.officialFiles("permissions", "1.0.0")).toBeUndefined();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+    // A file that is not a registry is a real failure: a warning on each read.
+    await writeFile(file, "not json");
+    expect(await held.officialFiles("permissions", "1.0.0")).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+    warn.mockRestore();
   });
 
   it("finds nothing for an extension or a version named like a member of Object", async () => {
