@@ -52,6 +52,21 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
+export {
+  type AskedColumn,
+  type ColumnAnswer,
+  type MatchProblem,
+  matchTables,
+  type TypeMatch,
+  withRealLinks,
+} from "./match-tables";
+export {
+  readTableTypes,
+  TABLE_TYPES_PATH,
+  type TypedTable,
+  USERS_TYPE,
+  withoutExtension,
+} from "./table-types";
 export { hiddenEffects } from "./helper-effects";
 export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";
 export { checkNewModule, createModule, moduleClassOf, modulePathOf } from "./create-module";
