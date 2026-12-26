@@ -46,7 +46,11 @@ import {
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { Install, InstallingTag } from "#src/components/extensions/listed-install";
-import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
+import {
+  listingOf,
+  type MarketplaceItem,
+  withListedIcon,
+} from "#src/components/extensions/listing";
 import {
   MaintenanceNotice,
   MaintenanceTag,
@@ -261,7 +265,7 @@ function Loaded({
         <div className={cn("flex min-w-0 flex-wrap items-start gap-4", withBanner && "-mt-8")}>
           {extension ? (
             <ExtensionMark
-              extension={extension}
+              extension={withListedIcon(extension, listing)}
               className={cn(
                 "size-14 [&_svg]:size-7",
                 withBanner && "size-16 rounded-xl border-4 border-background",
