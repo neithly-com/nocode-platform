@@ -140,8 +140,6 @@
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
     "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, as drafts on {{branch}}.",
-    "hooks": "Plugs into:",
-    "hookDetails": "{{hook}} ({{details}})",
     "hookAfter": "after {{names}}",
     "hookBefore": "before {{names}}",
     "hookPoints": {
@@ -149,10 +147,6 @@
       "nestjsModuleNote": "can change anything in the API",
       "apiRequest": "every request of the API"
     },
-    "tables": "Tables:",
-    "routes": "Routes:",
-    "env": "Variables:",
-    "dependencies": "Packages:",
     "allFiles": "See every file",
     "change": {
       "added": "+",
@@ -205,7 +199,22 @@
     "updateTogetherHint": "{{names}}. One set of drafts.",
     "stay": "Stay on version {{version}}",
     "stayHint": "Nothing changes.",
-    "updateRefused": "Update refused. Nothing is written: the version {{version}} stays in the project, and the reason is below."
+    "updateRefused": "Update refused. Nothing is written: the version {{version}} stays in the project, and the reason is below.",
+    "steps": {
+      "where": "Where to add it",
+      "tables": "Tables",
+      "brings": "What it brings"
+    },
+    "stepsLabel": "Steps of the addition",
+    "back": "Back",
+    "next": "Continue",
+    "brings": {
+      "hooks": "Plugs into",
+      "tables": "Tables",
+      "routes": "Routes",
+      "env": "Variables",
+      "packages": "Packages"
+    }
   },
   "remove": {
     "open": "Remove from {{project}}",
