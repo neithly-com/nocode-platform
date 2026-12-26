@@ -28,7 +28,8 @@ export type { PersonCheck, SignedIn } from "../provider/sign-in";
  *
  * Their routes are mounted on the HTTP adapter of the app before its own "not found", whatever the
  * platform under it; `services` lends them providers of the app by their token. The modules of
- * their hooks at `nestjs.imports@1` (ADR 0076) are imported with it.
+ * their hooks at `nestjs.imports@1` (ADR 0076) are imported with it, as what declares their events to
+ * the engine (ADR 0097).
  */
 
 /**
@@ -113,6 +114,7 @@ export class ExtensionsModule {
       global: true,
       imports: [
         ...hooksAt(extensions, "nestjs.imports@1").map(({ hook }) => hook.module),
+        ...extensions.flatMap((extension) => extension.modules ?? []),
         ...(hooked ? [RequestHooksModule] : []),
       ],
       providers: [

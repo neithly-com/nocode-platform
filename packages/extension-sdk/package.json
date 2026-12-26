@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./nestjs": "./src/nestjs/index.ts",
     "./table": "./src/table/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./workflow": "./src/workflow/index.ts"
   },
   "scripts": {
     "lint": "oxlint",

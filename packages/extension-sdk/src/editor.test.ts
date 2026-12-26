@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const FOLDER = join(import.meta.dirname, "../fixtures/author");
 const FILE = join(FOLDER, "src/typed.ts");
-const HEAD = `import { error, field, node, route } from "@neithly/sdk";
+const HEAD = `import { error, event, field, node, route } from "@neithly/sdk";
 import { z } from "zod";
 import "./users.table";
 `;
@@ -59,7 +59,7 @@ const inRoute = (parameter: string, body = "") =>
 describe("the editor", { timeout: 30_000 }, () => {
   it("offers what a route is given, and nothing else", () => {
     expect(offered(inRoute("{ | }"))).toEqual(
-      ["body", "db", "error", "headers", "params", "query", "request", "settings", "user"], //
+      ["body", "db", "emit", "error", "headers", "params", "query", "request", "settings", "user"], //
     );
   });
 
@@ -110,7 +110,13 @@ describe("the editor", { timeout: 30_000 }, () => {
   it("offers what a node is given, and the fields of its input", () => {
     const inNode = (parameter: string, body = "") =>
       `node("Hash", { input: { password: field("Password", z.string()) } }, async (${parameter}) => { ${body} });`;
-    expect(offered(inNode("{ | }"))).toEqual(["caller", "db", "input", "settings"]);
+    expect(offered(inNode("{ | }"))).toEqual(["caller", "db", "emit", "input", "settings"]);
     expect(offered(inNode("{ input }", "input.|"))).toEqual(["password"]);
+  });
+
+  it("offers the fields of the event sent", () => {
+    const sent = inRoute("{ emit }", "await emit(paid, { | });");
+    const paid = `const paid = event("Paid", { orderId: z.string(), amount: z.number() });\n`;
+    expect(offered(paid + sent)).toEqual(["amount", "orderId"]);
   });
 });
