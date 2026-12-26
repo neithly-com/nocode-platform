@@ -127,8 +127,12 @@ function DocumentationField({
     current: plain(current),
     disabled,
     onCommit: onDescribe,
+    // `now` as typed, not as written: a new line typed alone is all that `plain` takes off it, and
+    // the text typed next would join the line before it (the Maj+Entrée lost in the CI, #1762).
     onSync: (reading, typedSince) =>
-      setDraft((now) => (reading && typedSince(plain(now)) ? now : current)),
+      setDraft((now) =>
+        reading && (typedSince(plain(now)) || now !== plain(now)) ? now : current,
+      ),
   });
   const write = () => commit(plain(draft), plain(draft));
   return (
