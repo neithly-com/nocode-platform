@@ -182,10 +182,11 @@ function safeHref(href: string) {
  * The marks of a line: `code` first (nothing inside it is a mark), then links, bold, italic. No
  * class holds the mark that opens it, so a try ends at the next mark of its kind and a line of
  * opening marks reads in a time of its length: `[[x](…)` links `x`, as CommonMark does. The
- * address of a link may hold parentheses in pairs, one deep (`…/wiki/A_(b)`).
+ * address of a link may hold parentheses in pairs, one deep (`…/wiki/A_(b)`). An underscore inside
+ * a word is a letter of it (`created_at`), as CommonMark reads it.
  */
 const MARKS =
-  /`([^`]+)`|\[([^[\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g;
+  /`([^`]+)`|\[([^[\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|(?<![\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu;
 
 /**
  * Where a link of the console's own text goes in the console (the guide's links to its other

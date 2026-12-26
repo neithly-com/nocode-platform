@@ -22,11 +22,26 @@ docker pull ghcr.io/neithly-com/neithly-studio:latest &&
 docker rm -f "$tool"
 ```
 
-| Comment vous le lancez     | Remplacez les deux dernières lignes par                  |
-| -------------------------- | -------------------------------------------------------- |
-| Compose                    | `docker compose pull && docker compose up -d`            |
-| `docker run`               | Gardez-les, puis lancez le même `docker run` qu'au début |
-| Image construite vous-même | `git pull`, puis `docker build -t neithly-studio .`      |
+Sous PowerShell, la même copie, écrite pour lui : la sauvegarde est faite dans le conteneur puis récupérée avec `docker cp`, car le `>` de Windows PowerShell 5.1 réécrit le fichier et peut abîmer la copie. Rien n'est supprimé si la copie ou le téléchargement a échoué.
+
+```powershell
+$tool = docker ps -a --format '{{.Names}}' | Where-Object { $_ -in 'neithly-studio', 'nocode' } | Select-Object -First 1
+$db = docker exec -u postgres $tool psql -d postgres -Atc "select datname from pg_database where datname in ('neithly_studio', 'nocode') and datallowconn"
+docker exec -u postgres $tool pg_dump -Fc -f /tmp/before.dump $db
+if ($LASTEXITCODE -eq 0) {
+  docker cp "${tool}:/tmp/before.dump" before.dump
+  if ($LASTEXITCODE -eq 0) {
+    docker pull ghcr.io/neithly-com/neithly-studio:latest
+    if ($LASTEXITCODE -eq 0) { docker rm -f $tool }
+  }
+}
+```
+
+| Comment vous le lancez     | Remplacez les deux dernières lignes (`docker pull` et `docker rm -f`) par |
+| -------------------------- | ------------------------------------------------------------------------- |
+| Compose                    | `docker compose pull && docker compose up -d`                             |
+| `docker run`               | Gardez-les, puis lancez le même `docker run` qu'au début                  |
+| Image construite vous-même | `git pull`, puis `docker build -t neithly-studio .`                       |
 
 Le volume `neithly-studio-data` garde tout. Tirez le tag dont vous êtes parti : `staging`, `dev` ou une version.
 
@@ -150,6 +165,15 @@ ramènerait des données plus anciennes.
 ```bash
 docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
 docker exec -i -u postgres nocode pg_restore --create --exit-on-error -d postgres < before.dump
+docker restart nocode
+```
+
+Sous PowerShell, `<` est refusé : copiez d'abord le fichier dans le conteneur.
+
+```powershell
+docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
+docker cp before.dump nocode:/tmp/before.dump
+docker exec -u postgres nocode pg_restore --create --exit-on-error -d postgres /tmp/before.dump
 docker restart nocode
 ```
 

@@ -1313,6 +1313,13 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return this.packagesOfRegistry.hits.filter((hit) => hit.name.includes(text));
   }
 
+  /** What `packageDownloads` answers the tests, by package name. */
+  readonly downloadsOfRegistry: Record<string, { day: string; downloads: number }[]> = {};
+
+  async packageDownloads(name: string) {
+    return { days: this.downloadsOfRegistry[name] ?? null };
+  }
+
   async packageDetails(name: string) {
     const found = this.packagesOfRegistry.details[name];
     if (found === undefined)

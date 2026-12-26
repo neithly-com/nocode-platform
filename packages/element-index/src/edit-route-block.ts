@@ -1,6 +1,8 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { transactionNamesAt, transactionOf } from "./database";
 import { indentOf, refuse, type Writer } from "./edit-writer";
+import { classInfoOf, importsOf } from "./read-file";
 import {
   checkColumns,
   checkOrder,
@@ -10,7 +12,7 @@ import {
   writableOf,
 } from "./route-table";
 import { say } from "./say";
-import { children } from "./syntax";
+import { children, findAll } from "./syntax";
 
 /**
  * A block of a route, written in its method as a developer would (the organigram of a route): a
@@ -31,10 +33,15 @@ export type RouteBlock =
   /** A call of an address, with `fetch`: the response is kept, the route answers what it says. */
   | { does: "http"; method: string; url: string }
   /** A statement of the developer's own: it keeps a result the code after it may use. */
-  | { does: "code" };
+  | { does: "code" }
+  /** `this.db.transaction(async (tx) => { … })`, empty: the blocks put in it write through `tx`. */
+  | { does: "transaction" };
 
-/** Where a block goes in a route: after the statement that holds a part, first, or last. */
-export type BlockPlace = { after: number } | "first" | "last";
+/**
+ * Where a block goes in a route: after the statement that holds a part (in the method or in a
+ * transaction), first in the transaction that starts at `first`, or first or last in the method.
+ */
+export type BlockPlace = { after: number } | { first: number } | "first" | "last";
 
 const quoted = (text: string) => JSON.stringify(text);
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
@@ -59,13 +66,38 @@ function picked(columns: readonly RouteColumn[]) {
 /** The imports a block needs: `[name, module]`. */
 export type Needs = [string, string][];
 
-/** The code of a block, without its name or its `return`; what it needs imported. */
+type Written = { code: string; needs: Needs; keeps: "row" | "rows" | "value" | "nothing" };
+
+/**
+ * The code of a block, without its name or its `return`; what it needs imported. In a
+ * transaction, its queries go through the connection the transaction gives (`tx`), as a query
+ * through `this.db` there would not be part of it.
+ */
 function expressionOf(
   writer: Writer,
   member: SyntaxNode,
   classBody: SyntaxNode,
   block: RouteBlock,
-): { code: string; needs: Needs; keeps: "row" | "rows" | "value" | "nothing" } {
+  connection = "this.db",
+): Written {
+  const written = plainExpressionOf(writer, member, classBody, block);
+  if (connection !== "this.db" && block.does === "launch") refuse(say("part.transactionLaunch"));
+  return { ...written, code: written.code.replace(/^this\.db\b/, connection) };
+}
+
+function plainExpressionOf(
+  writer: Writer,
+  member: SyntaxNode,
+  classBody: SyntaxNode,
+  block: RouteBlock,
+): Written {
+  if (block.does === "transaction") {
+    return {
+      code: "this.db.transaction(async (tx) => {\n  // Write the blocks of this transaction here.\n})",
+      needs: [],
+      keeps: "nothing",
+    };
+  }
   if (block.does === "launch") {
     if (!IDENTIFIER.test(block.workflow)) {
       refuse(say("controller.notIdentifier", { name: block.workflow }));
@@ -180,8 +212,9 @@ function statementOf(
   classBody: SyntaxNode,
   block: RouteBlock,
   name?: string,
+  connection?: string,
 ) {
-  const { code, needs, keeps } = expressionOf(writer, member, classBody, block);
+  const { code, needs, keeps } = expressionOf(writer, member, classBody, block, connection);
   if (keeps === "nothing") return { text: `await ${code};`, needs };
   if (keeps === "value") {
     // What a call or a statement of the developer gives is kept for the code after it, and the
@@ -203,12 +236,33 @@ function statementOf(
 /** The block of statements of a route's method: refused when it has none. */
 const bodyOf = (member: SyntaxNode) => member.getChild("Block") ?? refuse(say("controller.gone"));
 
-/** The statement of the method's body that holds the offset: a block nests no part here. */
-function topLevelAt(writer: Writer, block: SyntaxNode, offset: number) {
+/**
+ * The statement that starts at the offset of a part, with the block it is in: of the method, or
+ * of a transaction in it. A part of another kind that holds statements is the statement itself.
+ */
+function statementAt(writer: Writer, block: SyntaxNode, offset: number) {
   const found = children(block).find(
     (statement) => statement.from <= offset && offset < statement.to,
   );
-  return found ?? refuse(say("controller.blockGone"));
+  if (!found) refuse(say("controller.blockGone"));
+  if (found.from === offset) return { statement: found, block };
+  const inner = findAll(found, (node) => node.name === "Block").find((nested) =>
+    children(nested).some((statement) => statement.from === offset),
+  );
+  const statement = inner && children(inner).find((each) => each.from === offset);
+  return inner && statement ? { statement, block: inner } : { statement: found, block };
+}
+
+/**
+ * What a block written in `block` connects with: `this.db`, or `tx` in a transaction of the route.
+ * A transaction is not put in another one, and the engine's launch is not put in one.
+ */
+function connectionIn(writer: Writer, classBody: SyntaxNode, block: SyntaxNode, kind: string) {
+  const klass = classInfoOf(classBody, writer.source, importsOf(writer.source));
+  const [name] = transactionNamesAt(block.firstChild ?? block, writer.source, klass);
+  if (name === undefined) return undefined;
+  if (kind === "transaction") refuse(say("part.transactionNested"));
+  return name;
 }
 
 /** Writes a new block at its place; what it needs imported is given back. */
@@ -219,23 +273,55 @@ export function addBlock(
   place: BlockPlace,
   block: RouteBlock,
 ): Needs {
-  const body = bodyOf(member);
-  const { text, needs, kept } = statementOf(writer, member, classBody, block);
-  const indent = `${indentOf(writer.lineAt(member.from).text)}${writer.unit}`;
+  const method = bodyOf(member);
+  // The block the new one goes in: the method's, or the function of a transaction.
+  let body = method;
+  let after: SyntaxNode | undefined;
+  if (typeof place === "object" && "first" in place) {
+    const found = statementAt(writer, method, place.first).statement;
+    const container = transactionOf(
+      found,
+      writer.source,
+      classInfoOf(classBody, writer.source, importsOf(writer.source)),
+    );
+    if (!container) refuse(say("part.holdsNone"));
+    body = container.fn.body;
+  } else if (typeof place === "object") {
+    const found = statementAt(writer, method, place.after);
+    body = found.block;
+    after = found.statement;
+    if (after.name === "ReturnStatement" || after.name === "ThrowStatement") {
+      refuse(say("part.afterEnd"));
+    }
+  }
+  const connection = connectionIn(writer, classBody, body, block.does);
+  const {
+    text: written,
+    needs,
+    kept,
+  } = statementOf(writer, member, classBody, block, undefined, connection);
+  const first = children(body)[0];
+  const indent = first
+    ? indentOf(writer.lineAt(first.from).text)
+    : `${indentOf(writer.lineAt(body.from).text)}${writer.unit}`;
+  // A statement of several lines (a transaction) follows the indentation of its place.
+  const text = written.replaceAll("\n", `\n${indent}`);
   const statements = children(body);
   const last = statements.at(-1);
   // A route that answers nothing yet (`return [];`) answers with what the block reads.
   if (
     kept !== undefined &&
+    body === method &&
     last?.name === "ReturnStatement" &&
     /^return\s*(\[\s*\]|\{\s*\}|null|undefined)?\s*;?$/.test(writer.source.of(last))
   ) {
     writer.change(last.from, last.to, `return ${kept};`);
   }
-  if (place === "first" || (statements.length === 0 && place === "last")) {
-    const open = body.firstChild as SyntaxNode;
-    writer.change(open.to, open.to, `\n${indent}${text}`);
-  } else if (place === "last") {
+  const lead = indentOf(writer.lineAt(body.from).text);
+  const emptied = statements.length === 0;
+  if (after) {
+    writer.change(after.to, after.to, `\n${indent}${text}`);
+  } else if (place === "last" && !emptied) {
     if (last && (last.name === "ReturnStatement" || last.name === "ThrowStatement")) {
       const line = writer.lineAt(last.from);
       writer.change(line.from, line.from, `${indent}${text}\n`);
@@ -243,11 +329,10 @@ export function addBlock(
       writer.change(last.to, last.to, `\n${indent}${text}`);
     }
   } else {
-    const statement = topLevelAt(writer, body, place.after);
-    if (statement.name === "ReturnStatement" || statement.name === "ThrowStatement") {
-      refuse(say("part.afterEnd"));
-    }
-    writer.change(statement.to, statement.to, `\n${indent}${text}`);
+    // First in a block, or the only statement of an empty one: a block written `{}` is opened.
+    const open = body.firstChild as SyntaxNode;
+    const inline = emptied && !writer.source.of(body).includes("\n");
+    writer.change(open.to, open.to, `\n${indent}${text}${inline ? `\n${lead}` : ""}`);
   }
   return needs;
 }
@@ -260,11 +345,16 @@ export function setBlock(
   at: number,
   block: RouteBlock,
 ): Needs {
-  const statement = topLevelAt(writer, bodyOf(member), at);
+  const { statement, block: inside } = statementAt(writer, bodyOf(member), at);
+  const connection = connectionIn(writer, classBody, inside, block.does);
   const old = writer.source.of(statement);
   const kept = /^const\s+(?:\[\s*)?([A-Za-z_$][\w$]*)/.exec(old)?.[1];
   const returned = statement.name === "ReturnStatement";
-  const { text, needs, kept: keptNow } = statementOf(writer, member, classBody, block, kept);
+  const {
+    text,
+    needs,
+    kept: keptNow,
+  } = statementOf(writer, member, classBody, block, kept, connection);
   // What the rest of the method reads under that name must still be what it was.
   const shape = (code: string) => (/^const\s+\[/.test(code) ? "row" : "rows");
   if (kept !== undefined && !returned) {
@@ -276,7 +366,7 @@ export function setBlock(
   }
   if (returned) {
     // `return this.db…;` keeps no name: only the query itself is the answer.
-    const { code } = expressionOf(writer, member, classBody, block);
+    const { code } = expressionOf(writer, member, classBody, block, connection);
     writer.change(statement.from, statement.to, `return ${code};`);
   } else {
     writer.change(statement.from, statement.to, text);
@@ -286,7 +376,7 @@ export function setBlock(
 
 /** Takes the block at `at` off, with its line. */
 export function removeBlock(writer: Writer, member: SyntaxNode, at: number) {
-  const statement = topLevelAt(writer, bodyOf(member), at);
+  const { statement } = statementAt(writer, bodyOf(member), at);
   const line = writer.lineAt(statement.from);
   const end = writer.lineAt(statement.to);
   writer.change(line.from, Math.min(writer.text.length, end.to + 1), "");

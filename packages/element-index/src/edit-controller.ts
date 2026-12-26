@@ -91,7 +91,7 @@ const COMMON = "@nestjs/common";
 
 /** The names a write needs from each module, imported once the write is made. */
 const needed = new WeakMap<Writer, Map<string, Set<string>>>();
-function ensureImport(writer: Writer, name: string, module: string) {
+function needImport(writer: Writer, name: string, module: string) {
   const modules = needed.get(writer) ?? new Map<string, Set<string>>();
   needed.set(writer, modules);
   modules.set(module, (modules.get(module) ?? new Set()).add(name));
@@ -162,7 +162,7 @@ function writeDoc(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-d
   const first = member.getChildren("Decorator")[0] ?? member;
   const indent = indentOf(writer.lineAt(first.from).text);
   writer.change(first.from, first.from, `@ApiOperation({ ${said.join(", ")} })\n${indent}`);
-  ensureImport(writer, "ApiOperation", SWAGGER);
+  needImport(writer, "ApiOperation", SWAGGER);
 }
 
 /** The first controller class of the file: its body, its prefix and its methods. */
@@ -182,9 +182,9 @@ function controllerOf(writer: Writer) {
  * database under the `DB` token of `#src/database`, so it is asked for with `@Inject(DB)`.
  */
 function ensureDb(writer: Writer, body: SyntaxNode) {
-  ensureImport(writer, "type Db", "@repo/db");
-  ensureImport(writer, "Inject", COMMON);
-  ensureImport(writer, "DB", "#src/database");
+  needImport(writer, "type Db", "@repo/db");
+  needImport(writer, "Inject", COMMON);
+  needImport(writer, "DB", "#src/database");
   const constructor = body
     .getChildren("MethodDeclaration")
     .find(
@@ -242,7 +242,7 @@ function writeRead(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-
     `{\n${indent}${writer.unit}return this.db.select(${projectionOf(edit.table, edit.columns)}).from(${edit.table})${order};\n${indent}}`,
   );
   ensureDb(writer, body);
-  ensureImport(writer, edit.table, "@repo/db");
+  needImport(writer, edit.table, "@repo/db");
 }
 
 function removeRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-remove" }>) {
@@ -394,21 +394,21 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   writer.change(close.from, close.from, `${empty ? "" : "\n"}${written}\n`);
   const code = methods.join("\n");
   for (const name of code.match(/(?<=@)[A-Z]\w*(?=\()/g) ?? []) {
-    if (name === "ForKey") ensureImport(writer, name, "#src/apps/api-key.guard");
-    else if (name === "ForUser") ensureImport(writer, name, "#src/apps/user.guard");
-    else if (name === "ApiOperation") ensureImport(writer, name, SWAGGER);
-    else ensureImport(writer, name, COMMON);
+    if (name === "ForKey") needImport(writer, name, "#src/apps/api-key.guard");
+    else if (name === "ForUser") needImport(writer, name, "#src/apps/user.guard");
+    else if (name === "ApiOperation") needImport(writer, name, SWAGGER);
+    else needImport(writer, name, COMMON);
   }
   for (const name of ["NotFoundException", "BadRequestException"]) {
-    if (code.includes(name)) ensureImport(writer, name, COMMON);
+    if (code.includes(name)) needImport(writer, name, COMMON);
   }
   if (
     edit.table !== undefined &&
     new RegExp(`\\(${edit.table.replaceAll("$", "\\$")}[).,]`).test(code)
   ) {
     ensureDb(writer, body);
-    ensureImport(writer, edit.table, "@repo/db");
-    if (/\beq\(/.test(code)) ensureImport(writer, "eq", "drizzle-orm");
+    needImport(writer, edit.table, "@repo/db");
+    if (/\beq\(/.test(code)) needImport(writer, "eq", "drizzle-orm");
   }
 }
 
@@ -430,14 +430,14 @@ export function editController(
         edit,
         edit.remove === true,
       );
-      for (const [name, module] of needs) ensureImport(writer, name, module);
+      for (const [name, module] of needs) needImport(writer, name, module);
     } else if (edit.kind === "route-block-add" || edit.kind === "route-block-set") {
       const { member, body } = routeOf(writer, edit.route);
       const needs =
         edit.kind === "route-block-add"
           ? addBlock(writer, member, body, edit.place, edit.block)
           : setBlock(writer, member, body, edit.at, edit.block);
-      for (const [name, module] of needs) ensureImport(writer, name, module);
+      for (const [name, module] of needs) needImport(writer, name, module);
       if (!["launch", "http", "code"].includes(edit.block.does)) ensureDb(writer, body);
     } else if (edit.kind === "route-block-remove") {
       removeBlock(writer, routeOf(writer, edit.route).member, edit.at);

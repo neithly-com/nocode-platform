@@ -24,6 +24,8 @@ import {
   changePackageSchema,
   packageChangedSchema,
   packageDetailsQuerySchema,
+  packageDownloadsQuerySchema,
+  packageDownloadsSchema,
   packageDetailsSchema,
   packageLogoQuerySchema,
   packageLogoSchema,
@@ -111,6 +113,23 @@ export class PackagesController {
     @Query({ schema: packageDetailsQuerySchema }) query: z.output<typeof packageDetailsQuerySchema>,
   ) {
     return this.packages.details(query.name, query.version);
+  }
+
+  /** The downloads of each of the last 30 days, for the chart of the page of a package. */
+  @Get("downloads")
+  @ForReaders()
+  @SerializeOptions({ schema: packageDownloadsSchema })
+  @ApiOkResponse({ standardSchema: packageDownloadsSchema })
+  @ApiBadRequestResponse({
+    description: "Not the name of a package of the registry",
+    standardSchema: error,
+  })
+  readPackageDownloads(
+    @Query({ schema: packageDownloadsQuerySchema }) query: z.output<
+      typeof packageDownloadsQuerySchema
+    >,
+  ) {
+    return this.packages.downloads(query.name);
   }
 
   /** Adds, updates or removes a package as drafts of a branch: nothing is committed. */

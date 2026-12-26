@@ -300,8 +300,11 @@
       "readmeFailed": "Its README could not be read.",
       "noReadme": "It has no README.",
       "changelog": "Changelog",
-      "source": "From {{repository}}, folder {{path}}"
-    }
+      "source": "From {{repository}}, folder {{path}}",
+      "installing": "Installing {{version}}…",
+      "retry": "Try again"
+    },
+    "installingTag": "Installing…"
   },
   "tag": {
     "of": "Brought by the extension {{name}}"
