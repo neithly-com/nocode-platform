@@ -669,6 +669,28 @@ export default defineNode({
     expect(short).toEqual(long);
     expect(short[0]!.fields).toHaveLength(2);
   });
+
+  it("lists a short node that says no category under the name of its extension", () => {
+    const path = "packages/ada--basic-auth/src/hash.node.ts";
+    const text = `import { node } from "@repo/extension-sdk";
+export default node("Hash", { input: {} }, () => ({}));
+`;
+    expect(readFile(path, text).elements).toEqual([
+      expect.objectContaining({ extension: "ada--basic-auth", category: "basic-auth" }),
+    ]);
+    const long = text.replace(
+      'node("Hash", { input: {} }, () => ({}))',
+      "defineNode({ input: {} })",
+    );
+    expect(readFile(path, long).elements[0]).not.toHaveProperty("category");
+  });
+
+  it("does not take a function of the project called node for that of the SDK", () => {
+    const text = `import { node } from "./tree";
+export default node("Hash", { input: {} }, () => ({}));
+`;
+    expect(readFile("packages/ada--auth/src/hash.node.ts", text).elements).toEqual([]);
+  });
 });
 
 describe("indexProject", () => {

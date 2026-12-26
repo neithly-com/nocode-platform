@@ -688,18 +688,19 @@ function nodeSettings(call: SyntaxNode, source: Source) {
     const schema = shapeOf(settings.get("input"), source);
     return { settings, name: settings.get("name"), schema, fieldLabels };
   }
-  if (callee !== "node") return undefined;
+  if (callee !== "node" || !fromSdk("node", source)) return undefined;
   // Each field is `field("Password", z.string())`: its name, then its schema.
   const settings = source.properties(second);
+  const named = fromSdk("field", source) !== null;
   const partsOf = (value: SyntaxNode) =>
-    value.name === "CallExpression" && source.path(calleeOf(value))?.join(".") === "field"
+    named && value.name === "CallExpression" && source.path(calleeOf(value))?.join(".") === "field"
       ? argumentsOf(value)
       : [];
   const fields = fieldsOf(settings.get("input"), source, (value) => partsOf(value)[1] ?? value);
   const fieldLabels = [...source.properties(settings.get("input"))].map(
     ([name, value]) => [name, labelOf(partsOf(value)[0], source)] as const,
   );
-  return { settings, name: first, schema: fields && { fields }, fieldLabels };
+  return { settings, name: first, schema: fields && { fields }, fieldLabels, short: true };
 }
 
 /** The node of a `*.node.ts`, exported by default: none when written otherwise. */
@@ -713,7 +714,12 @@ function readNodes(path: string, source: Source): IndexedNode[] {
   const { settings, schema } = read;
   const label = labelOf(read.name, source);
   const description = labelOf(settings.get("description"), source);
-  const category = source.string(settings.get("category"));
+  const extension = /^packages\/([^/]+)\//.exec(path)?.[1];
+  // `node()` may leave it out, for the name of its extension: `basic-auth` of `ada--basic-auth`, as
+  // the plan says it.
+  const category =
+    source.string(settings.get("category")) ??
+    ("short" in read ? extension?.replace(/^.*?--/, "") : undefined);
   const icon = source.string(settings.get("icon"));
   const fieldLabels = read.fieldLabels.flatMap(([name, label]) =>
     label ? [[name, label] as const] : [],
@@ -723,9 +729,7 @@ function readNodes(path: string, source: Source): IndexedNode[] {
       kind: "node",
       path,
       at: source.at(exported),
-      ...(/^packages\/([^/]+)\//.exec(path)?.[1] === undefined
-        ? {}
-        : { extension: /^packages\/([^/]+)\//.exec(path)![1] }),
+      ...(extension === undefined ? {} : { extension }),
       slug: path.slice(path.lastIndexOf("/") + 1).replace(/\.node\.ts$/, ""),
       ...(label ? { label } : {}),
       ...(description ? { description } : {}),
@@ -770,9 +774,10 @@ export const PRIVATE_COLUMN = "privateColumn";
 
 /** The same in the short writing of an extension: `secret(text())`, of `@repo/extension-sdk/table`. */
 export const SECRET_COLUMN = "secret";
-/** Whether `secret` is that of the SDK: a project may have a function of its own by that name. */
-const fromSdkTable = (source: Source) =>
-  /^(@neithly\/sdk|@repo\/extension-sdk)\/table$/.test(importsOf(source)[SECRET_COLUMN] ?? "");
+const SDK = /^(?:@neithly\/sdk|@repo\/extension-sdk)(\/table)?$/;
+/** Whether `name` is that of the SDK: a project may have a function of its own by that name. */
+const fromSdk = (name: string, source: Source) => SDK.exec(importsOf(source)[name] ?? "");
+const fromSdkTable = (source: Source) => fromSdk(SECRET_COLUMN, source)?.[1] !== undefined;
 
 /**
  * What a column is made of, under `privateColumn(…)` when it is private: the builder it wraps, or
