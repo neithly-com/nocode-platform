@@ -831,7 +831,7 @@ it("offers to try again when the change failed, and sends the same request", asy
   expect(sent[1]).toEqual(sent[0]);
 });
 
-it("says the files are back as committed when a package added then removed leaves nothing (#1902)", async () => {
+it("says the files are back as committed when a package added then removed leaves nothing (#2036)", async () => {
   worker.use(
     http.post(`*/projects/${PROJECT}/packages`, () =>
       HttpResponse.json({ drafts: [], installed: true, restored: true }),

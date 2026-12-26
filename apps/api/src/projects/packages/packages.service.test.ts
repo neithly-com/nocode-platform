@@ -101,7 +101,7 @@ describe("PackagesService", () => {
     expect(savePackageFiles).not.toHaveBeenCalled();
   });
 
-  it("gives the drafts up when the change brings the files back to the branch's (#1902)", async () => {
+  it("gives the drafts up when the change brings the files back to the branch's (#2036)", async () => {
     const { service, executor, held, savePackageFiles, discardPackageDrafts } = setup();
     await withMain(executor);
     executor.packageFilesRestored = true;
@@ -116,7 +116,7 @@ describe("PackagesService", () => {
     expect(savePackageFiles).not.toHaveBeenCalled();
   });
 
-  it("keeps a draft the change did not write, whatever the files say (#1902)", async () => {
+  it("keeps a draft the change did not write, whatever the files say (#2036)", async () => {
     const { service, executor, held, saved, discardPackageDrafts } = setup();
     await withMain(executor);
     executor.packageFilesRestored = true;

@@ -92,7 +92,8 @@ import {
   type PackagesInput,
   packagePaths,
   packagesChange,
-  sameDependencies,
+  sameManifest,
+  sameWorkspace,
   pnpmArguments,
   scriptDecisions,
   staleDecisions,
@@ -1416,28 +1417,38 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * Whether a change brought the packages back to what the branch asks: every manifest it wrote
-   * asks for the packages of the committed one (a package added and removed before any commit).
-   * The lockfile and the workspace file are what follows from the manifests, so the committed ones
-   * hold again: they are not compared as text, which pnpm does not write back byte for byte (an
-   * empty `dependencies`, the blocks it drops). False with no manifest among the files.
+   * Whether a change brought the files back to what the branch holds (a package added and removed
+   * before any commit): every manifest and the workspace file it wrote are the committed ones,
+   * apart from what pnpm drops by itself. Whole files, not only the dependencies: a script or a
+   * setting edited by hand among the drafts is not a change that came back. The lockfile follows
+   * from the manifests and is not compared as text, which pnpm does not write back byte for byte.
+   * False with no manifest among the files.
    */
   private async matchesBranch(
     projectId: string,
     branch: string,
     files: readonly { path: string; content: string }[],
   ) {
-    const manifests = files.filter((file) => file.path.endsWith("package.json"));
-    if (manifests.length === 0) return false;
+    const compared = files.filter(
+      (file) => file.path.endsWith("package.json") || file.path === "pnpm-workspace.yaml",
+    );
+    if (!compared.some((file) => file.path.endsWith("package.json"))) return false;
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
-      for (const file of manifests) {
+      for (const file of compared) {
+        const workspace = file.path === "pnpm-workspace.yaml";
+        let held: string | null;
         try {
-          const held = await repository.readFile(branch, file.path, MAX_FILE_BYTES);
-          if (held.content === null || !sameDependencies(held.content, file.content)) return false;
+          held = (await repository.readFile(branch, file.path, MAX_FILE_BYTES)).content;
         } catch {
-          return false;
+          // A workspace file the branch lacks is an empty one; a missing manifest is no match.
+          if (!workspace) return false;
+          held = null;
         }
+        const same = workspace
+          ? sameWorkspace(held, file.content)
+          : held !== null && sameManifest(held, file.content);
+        if (!same) return false;
       }
       return true;
     });
