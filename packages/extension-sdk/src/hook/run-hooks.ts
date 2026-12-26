@@ -65,9 +65,10 @@ export async function answerBefore(
   extensions: readonly InstalledExtension[],
   services: Record<string, unknown>,
   environment: Record<string, string | undefined> = process.env,
-  prefix = "",
+  /** The path without the global prefix of the project, when it has one. */
+  projectPath = request.path,
 ): Promise<RouteResult | undefined> {
-  if (isUnhooked({ ...request, path: unprefixed(request.path, prefix) })) return undefined;
+  if (isUnhooked({ ...request, path: projectPath })) return undefined;
   for (const { extension, hook } of hooksAt(extensions, "api.request@1")) {
     try {
       const result = await hook.run(request, contextOf(extension, services, environment));

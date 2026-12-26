@@ -879,6 +879,23 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
     },
   );
 
+  it.each([
+    ["api", ["health"], "/health", "/api/health"],
+    [":tenant", ["docs/health"], "/acme/health", "/docs/health"],
+  ])(
+    "read the prefix %s only where the project puts it (%s left out)",
+    async (prefix, exclude, unseen, seenPath) => {
+      const seen: string[] = [];
+      const server = await withRoutes([stopping("one", seen)], [], (nest) =>
+        nest.setGlobalPrefix(prefix, { exclude }),
+      );
+      await request(server).get(seenPath).set("x-stop", "one").expect(418);
+      seen.length = 0;
+      await request(server).get(unseen).set("x-stop", "one").expect(200, "own");
+      expect(seen).toEqual([]);
+    },
+  );
+
   it("see the other routes that the paths of the tool fit, or keep them from answering", async () => {
     const seen: string[] = [];
     const tenant = defineRoute({

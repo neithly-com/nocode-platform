@@ -191,6 +191,17 @@ export class ExtensionRoutes implements OnModuleInit {
     return isAdminPath(unprefixed(path, this.config().getGlobalPrefix()));
   }
 
+  /**
+   * The path of a request as the project names it: without its global prefix, unless the project
+   * leaves that address, or its health, out of the prefix.
+   */
+  private projectPath({ method, path }: ExtensionRequest) {
+    const config = this.config();
+    const bare = unprefixed(path, config.getGlobalPrefix());
+    const isLeftOut = (each: string) => prefixed(config, method, each) === each;
+    return isLeftOut(path) || (/^\/health$/i.test(bare) && isLeftOut("/health")) ? path : bare;
+  }
+
   /** Where a route answers: under the global prefix of the project, as a controller of it does. */
   private addressOf(mounted: MountedRoute) {
     return prefixed(this.config(), mounted.route.method, mounted.path);
@@ -211,12 +222,13 @@ export class ExtensionRoutes implements OnModuleInit {
       let result: RouteResult | undefined;
       try {
         services ??= this.services();
+        const asked = requestOf(request);
         result = await answerBefore(
-          requestOf(request),
+          asked,
           this.extensions,
           services,
           process.env,
-          this.config().getGlobalPrefix(),
+          this.projectPath(asked),
         );
       } catch (error) {
         // That request fails, and the log names the extension: the route is not left unguarded.
