@@ -1,12 +1,15 @@
-import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { screensOfBranch } from "@repo/extensions/screens-of-branch";
-import { type RegistryVerdict, verifyRegistry } from "@repo/extensions/signature";
+import { type RegistryVerdict, own, verifyRegistry } from "@repo/extensions/signature";
 import type { ExtensionScreens } from "@repo/schemas";
 
 import { ENV, type ApiEnv } from "#src/env";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { registryFile } from "#src/projects/branches/extension-registry.feed";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -17,8 +20,11 @@ import { RepositoryService } from "#src/projects/repository/repository.service";
 @Injectable()
 export class ExtensionScreensService {
   private readonly logger = new Logger(ExtensionScreensService.name);
-  /** The highest sequence of a registry this instance has accepted: an older one is a replay. */
-  private lastSequence = 0;
+  /**
+   * The highest sequence of a registry this instance has accepted: an older one is a replay. It is
+   * kept in a file beside the extensions (`/data` in the image), so that a restart does not forget it.
+   */
+  private lastSequence: number | undefined;
 
   constructor(
     @Inject(ENV) private readonly env: ApiEnv,
@@ -26,10 +32,43 @@ export class ExtensionScreensService {
     @Inject(DraftsService) private readonly drafts: DraftsService,
   ) {}
 
+  private get sequenceFile() {
+    return join(dirname(this.env.EXTENSIONS_DIR), "extension-registry-sequence");
+  }
+
+  /** 0 only when none was ever kept; a file that cannot be read or makes no sense gives no registry. */
+  private async loadSequence() {
+    let text: string;
+    try {
+      text = await readFile(this.sequenceFile, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+      throw error;
+    }
+    const seen = Number(text.trim());
+    if (!Number.isSafeInteger(seen) || seen < 0) {
+      throw new Error("The kept sequence of the registry is not a number");
+    }
+    return seen;
+  }
+
+  /** Written whole, then moved into place: a stop in the middle never leaves half a number. */
+  private async keepSequence(sequence: number) {
+    try {
+      await mkdir(dirname(this.sequenceFile), { recursive: true });
+      const temporary = `${this.sequenceFile}.${randomUUID()}.tmp`;
+      await writeFile(temporary, String(sequence), "utf8");
+      await rename(temporary, this.sequenceFile);
+    } catch (error) {
+      // Memory still guards this run; a restart would forget it, which the log says.
+      this.logger.warn(`The sequence of the registry cannot be kept: ${String(error)}`);
+    }
+  }
+
   /** The registry the instance holds, null when it has none or when it does not check out. */
   private async registry(): Promise<Extract<RegistryVerdict, { ok: true }> | null> {
-    const { EXTENSION_REGISTRY_FILE: file, EXTENSION_REGISTRY_KEY: publicKey } = this.env;
-    if (!file || !publicKey) return null;
+    const file = registryFile(this.env);
+    const publicKey = this.env.EXTENSION_REGISTRY_KEY;
     try {
       const held = JSON.parse(await readFile(file, "utf8")) as {
         payload?: unknown;
@@ -40,14 +79,17 @@ export class ExtensionScreensService {
         payload: held.payload,
         signature: held.signature,
         publicKey,
-        lastSequence: this.lastSequence,
+        lastSequence: (this.lastSequence ??= await this.loadSequence()),
         now: new Date(),
       });
       if (!verdict.ok) {
         this.logger.warn(`The registry of official extensions is refused: ${verdict.reason}`);
         return null;
       }
-      this.lastSequence = Math.max(this.lastSequence, verdict.registry.sequence);
+      if (verdict.registry.sequence > this.lastSequence) {
+        this.lastSequence = verdict.registry.sequence;
+        await this.keepSequence(this.lastSequence);
+      }
       return verdict;
     } catch (error) {
       this.logger.warn(`The registry of official extensions cannot be read: ${String(error)}`);
@@ -58,12 +100,16 @@ export class ExtensionScreensService {
   /**
    * The hash of each signed file of a version, by its path in the package: what the registry says
    * the official version is. Undefined where the instance has no valid registry or it does not know
-   * that version.
+   * that version, and where the registry is past its date: what is already shown keeps working
+   * (`of`), but nothing new is vouched for (a screen restored) until a fresh registry is put in place.
    */
   async officialFiles(extension: string, version: string) {
     const verdict = await this.registry();
-    if (!verdict || verdict.registry.revoked.some((one) => one === extension)) return undefined;
-    return verdict.registry.extensions[extension]?.versions[version]?.screens;
+    if (!verdict || verdict.stale || verdict.registry.revoked.some((one) => one === extension)) {
+      return undefined;
+    }
+    const listed = own(verdict.registry.extensions, extension);
+    return listed ? own(listed.versions, version)?.screens : undefined;
   }
 
   async of(projectId: string, branch: string): Promise<ExtensionScreens> {

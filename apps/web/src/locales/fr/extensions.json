@@ -145,8 +145,6 @@
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
     "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, en brouillons sur {{branch}}.",
-    "hooks": "Se branche sur :",
-    "hookDetails": "{{hook}} ({{details}})",
     "hookAfter": "après {{names}}",
     "hookBefore": "avant {{names}}",
     "hookPoints": {
@@ -154,10 +152,6 @@
       "nestjsModuleNote": "peut tout modifier dans l'API",
       "apiRequest": "chaque requête de l'API"
     },
-    "tables": "Tables :",
-    "routes": "Routes :",
-    "env": "Variables :",
-    "dependencies": "Paquets :",
     "allFiles": "Voir tous les fichiers",
     "change": {
       "added": "+",
@@ -170,6 +164,7 @@
     "done": "{{name}} est ajouté en brouillons sur {{branch}}. Rien n'est commité : relisez les changements dans l'éditeur, puis commitez-les. Une table qu'il ajoute est créée par la migration que l'outil écrit à la fusion.",
     "openBranch": "Ouvrir la branche dans l'éditeur",
     "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches.",
+    "allProtected": "Toutes les branches du dépôt sont protégées, et une branche protégée ne reçoit pas de module : créez d'abord une autre branche.",
     "confirmUpdate": "Mettre à jour en brouillons",
     "update": "La version {{from}} est sur {{branch}} : ceci la met à jour en {{to}}. Les fichiers que vous avez modifiés gardent vos changements.",
     "sameVersion": "La version {{version}} est déjà sur {{branch}} : ceci applique les réglages choisis.",
@@ -215,7 +210,23 @@
     "updateTogetherHint": "{{names}}. Un seul jeu de brouillons.",
     "stay": "Rester sur la version {{version}}",
     "stayHint": "Aucun changement.",
-    "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous."
+    "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous.",
+    "steps": {
+      "where": "Où l'ajouter",
+      "settings": "Réglages",
+      "tables": "Tables",
+      "brings": "Ce qu'elle apporte"
+    },
+    "stepsLabel": "Étapes de l'ajout",
+    "back": "Retour",
+    "next": "Continuer",
+    "brings": {
+      "hooks": "Se branche sur",
+      "tables": "Tables",
+      "routes": "Routes",
+      "env": "Variables",
+      "packages": "Paquets"
+    }
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -359,6 +370,11 @@
       "checks": "Contrôle"
     }
   },
+  "community": {
+    "title": "Extension communautaire, écrite par {{author}}",
+    "body": "Son code tourne dans votre application : il peut lire toutes vos données et vos variables secrètes, et les envoyer ailleurs. Ajoutez-la seulement si vous faites confiance à {{author}}.",
+    "read": "Lire son code"
+  },
   "maintenance": {
     "chip": "Non maintenue",
     "hide": "Masquer les extensions non maintenues",
@@ -426,6 +442,8 @@
     "scopeUnmarked": "{{path}} est illisible : Portée est installée sans sa marque (scoped).",
     "removedWithChanges": "{{path}} est supprimé avec vos modifications : la nouvelle version ne l'a plus.",
     "catalogKept": "{{package}} : la version {{kept}} du projet est gardée, l'extension demande {{asked}}.",
+    "otherMajor": "{{package}} : le projet utilise {{kept}} et {{extension}} a besoin de {{asked}}, une autre version majeure. Changez d'abord la version du projet.",
+    "settingElsewhere": "Le réglage {{setting}} passe aussi de {{before}} à {{after}} dans {{apps}} : une extension a les mêmes réglages dans tout le projet.",
     "noManifest": "apps/{{folder}} n'a pas de fichier package.json : ajoutez-le d'abord.",
     "tableTaken": "La table {{table}} appartient déjà à {{other}} : choisissez un autre nom.",
     "tableTwice": "Deux tables de l'extension s'appellent {{table}} : donnez-leur des noms différents.",

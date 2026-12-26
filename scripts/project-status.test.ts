@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -404,6 +406,22 @@ describe("statusOfOpen", () => {
     expect(statusOfOpen(parent, undefined, STATUS.inProgress, true)).toBe(STATUS.inProgress);
     expect(statusOfOpen(parent, claim(STATUS.inReview), STATUS.inProgress, true)).toBe(
       STATUS.inReview,
+    );
+  });
+});
+
+describe("the workflow", () => {
+  // Each label of a new issue started a run that took a runner and wrote nothing: only the labels
+  // the script reads (its Area and Priority) are worth one.
+  it("ignores a label that is neither an area nor a priority", () => {
+    const workflow = readFileSync(
+      new URL("../.github/workflows/project-status.yml", import.meta.url),
+      "utf8",
+    );
+    expect(workflow).toContain("!startsWith(github.event.label.name, 'area:')");
+    expect(workflow).toContain("!startsWith(github.event.label.name, 'priority:')");
+    expect(workflow).toContain(
+      "github.event.action == 'labeled' || github.event.action == 'unlabeled'",
     );
   });
 });

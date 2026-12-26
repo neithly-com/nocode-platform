@@ -24,3 +24,5 @@ apps/desktop/test-results/
 
 # Local Claude Code permissions, never shared.
 .claude/settings.local.json
+# The packages of npm, packed by scripts/npm-packages.ts.
+/npm-packages/

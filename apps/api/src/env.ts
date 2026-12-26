@@ -2,6 +2,7 @@ import { Global, Module } from "@nestjs/common";
 import { dbEnv } from "@repo/db";
 import { nodeEnv, type RuntimeEnv } from "@repo/env";
 import { defaultExtensionsDir } from "@repo/env/tool-home";
+import { OFFICIAL_REGISTRY_KEY, OFFICIAL_REGISTRY_URL } from "@repo/extensions/official-key";
 import { loggerEnv } from "@repo/logger";
 import { queueEnv } from "@repo/queue";
 import { createEnv } from "@t3-oss/env-core";
@@ -67,10 +68,15 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // The screens of extensions (ADR 0090): `official` (the default) draws only those of extensions
       // the signed registry vouches for; `all` opens the door to others and is not offered yet.
       EXTENSION_SCREENS: z.enum(["official", "all"]).default("official"),
-      // The signed registry of official extensions: a file holding `{ payload, signature }`, and
-      // the raw Ed25519 public key (base64) that checks it. Without both, no extension is official.
+      // The signed registry of official extensions (ADR 0090): the raw Ed25519 public key that checks
+      // it, in the code of the tool by default, and where the tool reads it every hour. The last good
+      // copy is kept beside EXTENSIONS_DIR. `off` reads nothing from the network.
+      EXTENSION_REGISTRY_KEY: z.string().min(1).default(OFFICIAL_REGISTRY_KEY),
+      EXTENSION_REGISTRY_URL: z.union([z.literal("off"), z.url()]).default(OFFICIAL_REGISTRY_URL),
+      // A copy that comes with the image: used until a fresher one was read. Optional.
+      EXTENSION_REGISTRY_BUNDLED: z.string().min(1).optional(),
+      // Reads this file and nothing else (an air-gapped installation, tests): no fetch, no kept copy.
       EXTENSION_REGISTRY_FILE: z.string().min(1).optional(),
-      EXTENSION_REGISTRY_KEY: z.string().min(1).optional(),
       // The index of the marketplace (ADR 0051), published by the registration repository.
       MARKETPLACE_URL: z
         .url()

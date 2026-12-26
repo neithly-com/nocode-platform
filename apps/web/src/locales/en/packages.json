@@ -62,7 +62,7 @@
       "version": "Version",
       "published": "Published",
       "license": "Licence",
-      "maintainers": "Maintainers"
+      "created": "Created"
     },
     "unknown": "unknown",
     "dependenciesHeading": "Dependencies",
@@ -97,6 +97,7 @@
       "allowScripts": "Allow its install script",
       "doneNotInstalled": "Added to your changes: commit them when you choose. It could not be installed for the editor yet.",
       "nothing": "Nothing to change: the package is already as asked.",
+      "restored": "Back as committed: nothing is left to commit.",
       "cancel": "Cancel this change",
       "tag": "installing",
       "adding": "Adding to {{where}}…",
@@ -167,13 +168,17 @@
     },
     "backTo": "Back to {{name}}",
     "chart": {
-      "title": "Downloads, 30 days",
+      "title": "Downloads",
       "loading": "Loading…",
       "error": "The downloads could not be loaded.",
       "empty": "No data yet.",
-      "label": "Downloads of the last 30 days: {{count}} in total",
-      "caption": "{{total}} in 30 days, up to {{peak}} a day",
-      "day": "{{day}}: {{count}} downloads"
+      "label": "Weekly downloads over the last year: {{count}} in the latest week",
+      "week": "{{from}} to {{to}}"
+    },
+    "collaborators": {
+      "title": "Collaborators · {{count}}",
+      "more_one": "and {{count}} other",
+      "more_other": "and {{count}} others"
     }
   },
   "popular": {

@@ -87,11 +87,11 @@ describe("a route written by its method", () => {
 
     expect(await call(each)).toEqual({
       status: 404,
-      body: { message: "No such order", code: "not_found" },
+      body: { statusCode: 404, error: "Not Found", message: "No such order", code: "not_found" },
     });
     expect(await call(named)).toEqual({
       status: 409,
-      body: { message: "Taken", code: "email_taken" },
+      body: { statusCode: 409, error: "Conflict", message: "Taken", code: "email_taken" },
       headers: { "x-a": "1" },
     });
   });
@@ -166,7 +166,12 @@ describe("a route written by its method", () => {
     expect(await call(mine, {}, { user: { id: "u1" } })).toMatchObject({ body: { id: "u1" } });
     expect(await call({ ...mine, access: "public" })).toEqual({
       status: 401,
-      body: { message: "This route needs a user who is signed in", code: "unauthorized" },
+      body: {
+        statusCode: 401,
+        error: "Unauthorized",
+        message: "This route needs a user who is signed in",
+        code: "unauthorized",
+      },
     });
   });
 

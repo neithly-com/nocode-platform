@@ -311,6 +311,17 @@ export class Store {
     return this.db.transaction(work);
   }
 
+  /**
+   * The same store over a transaction of the caller: what a workflow run in it writes commits or
+   * rolls back with that transaction, and its own transactions are savepoints of it. A copy rather
+   * than a second constructor, so that the filter of the workflows it owns is built once.
+   */
+  within(tx: WorkflowDb): Store {
+    const copy = Object.create(this) as Store;
+    Object.defineProperty(copy, "db", { value: tx });
+    return copy;
+  }
+
   // The catalog.
 
   /**

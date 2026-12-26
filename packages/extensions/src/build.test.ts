@@ -78,10 +78,13 @@ describe("building the plans of a module", () => {
     );
   });
 
-  it("leaves the types of the author's editor in their folder", () => {
+  it("leaves what the author's folder has for itself in it: its types, its lockfile, its tests' settings", () => {
     const built = buildPlans(definition, {
       ...BASIC_AUTH,
-      "neithly.d.ts": "declare module '@neithly/sdk' {}\n",
+      "package-lock.json": "{}\n",
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+      "vitest.config.ts": "export default {};\n",
+      "neithly.d.ts": "declare module '@neithly-com/sdk' {}\n",
     });
     expect(built.plans).toEqual(buildPlans(definition, BASIC_AUTH).plans);
   });
@@ -130,6 +133,48 @@ describe("building the plans of a module", () => {
     expect(problems).toEqual([
       "src/odd.hook.ts: its hook point is not written as a string, as nestjs.imports@1",
     ]);
+  });
+
+  it("asks for the packages of the author's package.json, but the SDK and what only they use", () => {
+    const built = (manifest: unknown) =>
+      buildPlans(
+        { id: "alice/mails" },
+        {
+          "package.json": typeof manifest === "string" ? manifest : JSON.stringify(manifest),
+          "src/a.ts": "",
+        },
+      );
+    const { plans, problems } = built({
+      dependencies: { nodemailer: "^7.0.0", "@neithly-com/sdk": "^1.0.0", "@aws/sign": "~1.2.0" },
+      devDependencies: { vitest: "^5.0.0" },
+    });
+    expect(plans[0]!.plan.operations).toEqual([
+      { op: "files", paths: ["src/a.ts"] },
+      { op: "dependency", catalog: { "@aws/sign": "~1.2.0", nodemailer: "^7.0.0" } },
+    ]);
+    expect(planSchema.safeParse(plans[0]!.plan).success).toBe(true);
+    expect(problems).toEqual([]);
+    expect(built({ devDependencies: { vitest: "^5.0.0" } }).plans[0]!.plan.operations).toHaveLength(
+      1,
+    );
+
+    for (const range of [
+      "file:../mails",
+      "workspace:*",
+      "*",
+      "latest",
+      ">=1.0.0 <2.0.0",
+      "^1.0.0\n",
+      7,
+    ]) {
+      expect(built({ dependencies: { nodemailer: range } }).problems).toEqual([
+        `package.json: nodemailer is asked as ${JSON.stringify(range)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
+      ]);
+    }
+    expect(built({ dependencies: { NodeMailer: "^7.0.0" } }).problems).toEqual([
+      "package.json: NodeMailer is not the name of an npm package",
+    ]);
+    expect(built("{").problems).toEqual(["package.json cannot be read"]);
   });
 
   it("plans a check for each file ending .check.ts", () => {

@@ -1,5 +1,6 @@
 import { sayIn } from "@repo/schemas";
 import { createFileRoute } from "@tanstack/react-router";
+import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -53,6 +54,13 @@ function ExtensionScreenPage() {
       ) : read.data && found && branch ? (
         <PageBody width={found.screen.width === "wide" ? "wide" : "form"}>
           <PageHeading>{title}</PageHeading>
+          {/* Past its date the signed list still vouches for what it listed, and says it is not rechecked. */}
+          {read.data.stale && (
+            <p role="status" className="flex items-start gap-2 text-sm text-status-waiting">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {t("stale")}
+            </p>
+          )}
           <ScreenBody
             body={found.screen.body}
             where={{

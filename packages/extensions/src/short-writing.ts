@@ -6,11 +6,11 @@
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
 
-const FROM_SDK = String.raw`from\s*["'](?:@neithly/sdk|@repo/extension-sdk)`;
-const PUBLIC_NAME = /from\s*["']@neithly\/sdk["'/]/;
+const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`;
+const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
 const SHORT_NAME = new RegExp(
-  `\\bimport\\s*\\{[^}]*\\b(?:route|node|field|reply|error)\\b[^}]*\\}\\s*${FROM_SDK}["']`,
+  `\\bimport\\s*\\{[^}]*\\b(?:route|node|field|reply|error|signIn|roles|hook|check)\\b[^}]*\\}\\s*${FROM_SDK}["']`,
 );
 
 /** Whether a file needs the short functions: an older tool has none to give it. */
@@ -33,7 +33,7 @@ export function withTablePrefix(text: string, slug: string) {
   });
 }
 
-const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])@neithly\/sdk(?=["'/])/g;
+const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
  * A file of the extension `slug` as a project holds it: its tables under their whole name, and the
@@ -45,3 +45,10 @@ export function asInstalled(path: string, text: string, slug: string) {
   const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
   return path.endsWith(".table.ts") ? withTablePrefix(imported, slug) : imported;
 }
+
+/** What the plan names a sign-in by: its text in lower case, the words joined by dashes (the SDK says the same). */
+export const providerName = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-|-$/g, "");

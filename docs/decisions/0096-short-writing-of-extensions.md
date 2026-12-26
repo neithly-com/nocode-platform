@@ -18,6 +18,12 @@ database and of the settings. The SDK itself was three files, one of them of mor
 - **They make the objects `define…()` makes.** What runs a route or a node does not know which
   writing it came from, and the extensions already published keep working unchanged. `define…()`
   stays.
+- **Sign-in, hooks and checks the same way**: `signIn("Email and password", handler)`,
+  `hook.beforeRequest`, `hook.personCreated`, `hook.nestModule(module)` and
+  `check("Rules point to existing roles", handler)`. `signIn` makes an `auth` provider and its name
+  becomes the plan's, in lower case (`email-and-password`); a hook is named by what it is for, and the
+  point (`api.request@1`) is the tool's to know; a check says each fault with `problem(file, message)`
+  rather than returning a list. `build` reads the text of these calls as it reads the others.
 - **The types come from the code.** `body`, `params`, `input` and `output` are typed by what the
   file says. `settings` is typed by `extension.ts`, through one file of the author's folder
   (`neithly.d.ts`, which fills `Register`), and `db` by the import of a table. In a project,
@@ -56,7 +62,7 @@ flowchart LR
 - The tool reads sources without running them: `build`, the install and the editor read both
   writings, and make the same plan of the same extension.
 - Two things change in a file as it enters a project: `table("users")` takes its whole name,
-  `basic_auth_users`, and `@neithly/sdk`, the name an author installs the SDK by, becomes
+  `basic_auth_users`, and `@neithly-com/sdk`, the name an author installs the SDK by, becomes
   `@repo/extension-sdk`, the copy the project has. An alias of the package was rejected: the
   applications bundle `@repo/*` only, and would look for the other name once running.
 - The lock says how to read the settings kept in a variable (`variables`, version 5 of the lock). An

@@ -36,9 +36,13 @@ jobs:
   status:
     # A repository made from the template moves nothing. The merge queue makes a branch for each
     # group it tests: none is for an issue, and their runs would hold back the others.
+    # A label that is neither an area nor a priority changes nothing the script writes: those runs
+    # (a `bug` or `question` label on a new issue, one run each) took a runner for nothing.
     if: >-
       github.repository == 'neithly-com/neithly-studio' &&
-      !(github.event_name == 'create' && startsWith(github.event.ref, 'gh-readonly-queue/'))
+      !(github.event_name == 'create' && startsWith(github.event.ref, 'gh-readonly-queue/')) &&
+      !(github.event_name == 'issues' && (github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+      !startsWith(github.event.label.name, 'area:') && !startsWith(github.event.label.name, 'priority:'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { InstalledExtension } from "../extension/installed";
-import { routesToMount } from "./run-route";
+import { type MountedRoute, routesToMount } from "./run-route";
 
 /**
  * The routes of the extensions as OpenAPI 3.0 paths, for the document of the application (ADR 0051).
@@ -43,9 +43,15 @@ function parametersOf(schema: z.ZodType, place: "query" | "header" | "path") {
 
 const SECURITY = { key: [{ "api-key": [] }], user: [{ bearer: [] }] } as const;
 
-export function openApiPathsOf(extensions: readonly InstalledExtension[]): OpenApiPaths {
+export function openApiPathsOf(
+  extensions: readonly InstalledExtension[],
+  /** The address a route answers at, when the app serves it under a prefix. */
+  addressOf: (mounted: MountedRoute) => string = (mounted) => mounted.path,
+): OpenApiPaths {
   const paths: OpenApiPaths = {};
-  for (const { route, path, access } of routesToMount(extensions)) {
+  for (const mounted of routesToMount(extensions)) {
+    const { route, access } = mounted;
+    const path = addressOf(mounted);
     const input = route.input ?? {};
     const parameters = [
       ...(input.params ? parametersOf(input.params, "path") : []),

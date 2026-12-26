@@ -153,3 +153,31 @@ Two choices made on 24 Dec 2026, with the coordinator for the owner:
   stable order and an id per scenario so that a diff stays readable; it holds the id of a person,
   never a name or an e-mail. Rejected: one file per scenario. Built (`scenarios` of `simulate`); saying
   when that person no longer exists is a follow-up.
+
+## The sequence of the registry is kept in a file
+
+The highest `sequence` of the registry accepted is kept in `extension-registry-sequence`, in the
+directory that holds `EXTENSIONS_DIR` (`/data` in the image), written whole then moved into place.
+A file, not a table: nothing else needs a database for it, and it spares a migration. A file that
+cannot be read or is not a number gives no registry (nothing official) until it is put right; one
+that cannot be written is logged and the number stays in memory. That directory must be writable
+outside the image too, else a restart forgets the number.
+
+## The registry reaches each installation by itself (#1787)
+
+The public key is the default of the tool and the signed registry is read from the site of the
+registration repository, about hourly, kept on disk and checked on each read. Validity: 180 days,
+renewed by the owner with the same command (a reminder a month before the end). A registry past its
+date or that never came only hides the screens: the tool works without them. A revocation is known
+at the next read, so the validity weighs only on an installation that can never reach the site.
+Left for later: the copy of the registry in the image (#1896); the reminder before the end is an Action of the registration repository (neithly-studio-registry#7). Rejected: a setting to make by hand on each installation (nobody would), and the registry only in the
+image (a revocation would wait for a release).
+
+```mermaid
+flowchart LR
+  O["Owner, offline key: registry.ts sign"] -->|registry.json committed| R["neithly-studio-registry: Pages, beside index.json"]
+  R -->|"read about hourly"| T["Installation: check signature and sequence"]
+  T -->|"checks out"| K["Kept copy on disk"]
+  I["Copy in the image"] -.->|"no copy yet"| K
+  K --> S["Screens: official or hidden"]
+```

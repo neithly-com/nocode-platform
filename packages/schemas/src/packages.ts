@@ -64,10 +64,25 @@ export const packageDetailsQuerySchema = z.object({
 
 export const packageDownloadsQuerySchema = z.object({ name: z.string().min(1).max(214) });
 
-/** The downloads of each of the last 30 days; `days` is null when npm could not say. */
+/**
+ * The downloads of each of the last 52 weeks (the first and the last day of a week, `YYYY-MM-DD`,
+ * and their sum); `weeks` is null when npm could not say.
+ */
 export const packageDownloadsSchema = z.object({
-  days: z.array(z.object({ day: z.string(), downloads: z.number() })).nullable(),
+  weeks: z.array(z.object({ from: z.string(), to: z.string(), downloads: z.number() })).nullable(),
 });
+
+export const packageAvatarQuerySchema = z.object({
+  name: z.string().min(1).max(214),
+  maintainer: z.string().min(1).max(100),
+});
+
+/**
+ * The picture of a collaborator of a package: a small `data:` image URL, or null (none for them, or
+ * the service did not answer: the console draws their initials). It comes from the server, which
+ * keeps their address to itself, so that the browser calls no third-party site.
+ */
+export const packageAvatarSchema = z.object({ avatar: z.string().max(100_000).nullable() });
 
 /** What the page of a package shows: its manifest, its readme, its flags. */
 export const packageDetailsSchema = z.object({
@@ -78,6 +93,9 @@ export const packageDetailsSchema = z.object({
   license: z.string().nullable(),
   deprecated: z.string().nullable(),
   publishedAt: z.string().nullable(),
+  /** When the package was created, and when its latest version was published. */
+  createdAt: z.string().nullable(),
+  lastPublishedAt: z.string().nullable(),
   /** The scripts it runs when installed, by name, with their command. */
   installScripts: z.record(z.string(), z.string()),
   types: z.enum(["included", "none"]),
@@ -87,7 +105,8 @@ export const packageDetailsSchema = z.object({
   optionalPeers: z.array(z.string()),
   repository: z.string().nullable(),
   homepage: z.string().nullable(),
-  maintainers: z.int(),
+  /** The collaborators, by name: their addresses are not given. */
+  maintainers: z.array(z.object({ name: z.string() })),
   readme: z.string().nullable(),
   versions: z.array(z.object({ version: z.string(), publishedAt: z.string().nullable() })),
   flags: z.array(z.enum(PACKAGE_FLAGS)),
@@ -134,6 +153,11 @@ export const changePackageSchema = z.object({
 export const packageChangedSchema = z.object({
   drafts: z.array(draftSchema),
   installed: z.boolean(),
+  /**
+   * True when the change brought the package files back to what the branch holds (a package added
+   * and removed before any commit): its drafts are gone, there is nothing left to commit.
+   */
+  restored: z.boolean(),
 });
 
 export type PackageDetails = z.infer<typeof packageDetailsSchema>;
