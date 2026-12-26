@@ -1,8 +1,11 @@
 import type { PlaceColor } from "@repo/schemas";
-import { AppWindow, BadgeCheck, Blocks, Server, Users } from "lucide-react";
+import { AppWindow, BadgeCheck, Blocks, Link2, Server, Users, Wrench } from "lucide-react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -36,15 +39,30 @@ export function tagColorOf(id: string) {
 /** The icon of what an extension brings: a server for an API, a window for a web app; blocks for a module. */
 export const FAMILY_ICON = { api: Server, web: AppWindow } as const;
 
-/** The mark of an extension: the icon of its family, on a tile of its type's colour. */
+/**
+ * The mark of an extension: the icon its author gives, else the icon of its family on a tile of
+ * its type's colour. An icon that does not load (the tool refuses a file it may not show) is
+ * left for the family's.
+ */
 export function ExtensionMark({
   extension,
   className,
 }: {
-  extension: Pick<ExtensionItem, "type" | "family">;
+  extension: Pick<ExtensionItem, "type" | "family"> & { icon?: string | null };
   className?: string;
 }) {
+  const [broken, setBroken] = useState(false);
   const color = colorOf(extension);
+  if (extension.icon && !broken) {
+    return (
+      <img
+        src={extension.icon}
+        alt=""
+        onError={() => setBroken(true)}
+        className={cn("size-10 shrink-0 rounded-[10px] object-cover", className)}
+      />
+    );
+  }
   // A module brings no kind of application: blocks added to some.
   const Icon = extension.family === null ? Blocks : FAMILY_ICON[extension.family];
   return (
@@ -82,4 +100,64 @@ export function TierBadge({ tier }: { tier: ExtensionItem["tier"] }) {
 /** The projects of its uses, each once, in the order they come. */
 export function projectsOf(extension: Pick<ExtensionItem, "uses">) {
   return [...new Map(extension.uses.map((use) => [use.projectId, use])).values()];
+}
+
+/**
+ * The tags of an extension's card, the same row on « Installées » and on « Découvrir »: its type,
+ * then what it is made in (language, family) and the tools it needs, each only when known. The
+ * registry's listing says the type alone; the instance knows the rest of what it installed.
+ * `children` are the tags of the card's own, set between the family and the tools.
+ */
+export function ExtensionTags({
+  type,
+  language = null,
+  family = null,
+  tools = [],
+  children,
+}: {
+  type: ExtensionItem["type"];
+  language?: string | null;
+  family?: ExtensionItem["family"];
+  tools?: ExtensionItem["tools"];
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation("extensions");
+  const color = PLACE_COLOR[TYPE_COLOR[type]];
+  return (
+    <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
+      <li className={cn("rounded-md px-1.5 leading-5 font-medium", color.tint, color.text)}>
+        {t(`type.${type}`)}
+      </li>
+      {language !== null && <li className="rounded-md border px-1.5 leading-5">{language}</li>}
+      {family !== null && (
+        <li className="rounded-md border px-1.5 leading-5">{t(`family.${family}`)}</li>
+      )}
+      {children}
+      {tools.length > 0 && (
+        <Tooltip content={tools.map((tool) => `${tool.name} ${tool.version}`).join(" · ")}>
+          <li className="inline-flex items-center gap-1 rounded-md border px-1.5 leading-5">
+            <Wrench aria-hidden className="size-3 text-muted-foreground" />
+            {tools.map((tool) => tool.name).join(", ")}
+          </li>
+        </Tooltip>
+      )}
+    </ul>
+  );
+}
+
+/**
+ * « Non listée »: installed from its repository, not in the marketplace, so nobody checked it. A
+ * dashed pill, paler than the badges that vouch for an extension; the card around it is dashed too.
+ * What it means is its tooltip.
+ */
+export function UnlistedTag() {
+  const { t } = useTranslation("extensions");
+  return (
+    <Tooltip content={t("market.unlistedHint")}>
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed px-2 text-xs leading-5 text-muted-foreground [&_svg]:size-3">
+        <Link2 aria-hidden />
+        {t("market.unlisted")}
+      </span>
+    </Tooltip>
+  );
 }

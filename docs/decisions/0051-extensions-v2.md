@@ -53,13 +53,16 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 
 - **Fields**: `description` (one sentence), `categories`, `keywords`, `author`, `license` (an SPDX
   id), `repository`, `homepage`.
-- **Files**, named in the manifest and relative to its folder: `icon` (square SVG or PNG, 256
-  pixels), `banner` (1280 × 320, optional), `screenshots` (optional), `docs.readme`,
+- **Files**, named in the manifest and relative to its folder: `icon` (a square SVG, or a PNG of 256
+  pixels, at most 100 KB), `banner` (PNG, JPEG or WebP of 1280 × 320, at most 500 KB, optional), `screenshots` (optional), `docs.readme`,
   `docs.changelog` and `docs.locales` (`README.fr.md`…, shown in the language of the console).
 - The marketplace shows a card (icon, name, description, author, badge, installs) and a page
   (banner, the README rendered, screenshots, changelog, and what the plan does).
 - `check` refuses an extension without a description, an icon, a README or a license, and images
-  of the wrong size.
+  of the wrong format, size or weight. The author is not known, so a SVG is refused when it holds a
+  script, an embedded document, an event handler, an animated link or an address outside the file
+  (`packages/extensions/src/images.ts`); the API serves an installed extension's images itself,
+  from the first bytes, with `nosniff` and a sandbox policy, and only if they pass the same rules.
 
 ### Settings
 

@@ -16,7 +16,7 @@ With the project open, open the module and choose **Add to the applications of**
 
 The tool writes on a new branch, `ext/<owner>--<name>`. Review it and merge it.
 
-An extension marked **Not listed** was checked by nobody.
+An extension marked **Not listed** was checked by nobody: its card has a dashed outline and the tag at the top, and the tag says why when you point at it.
 
 ## Next
 

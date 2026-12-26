@@ -39,7 +39,17 @@ The path is also listed in `permissions` of `extension.json`: change both togeth
 
 ## 3. Build and check
 
-`init` wrote a grey placeholder icon at `assets/icon.png`: replace it with your own 256 × 256 PNG.
+`init` wrote a grey placeholder icon at `assets/icon.png`: replace it with your own. The tool shows it on the card and the page of your extension, and shows the banner at the top of the page. Name them in `extension.json`, relative to its folder:
+
+```json
+{ "icon": "assets/icon.svg", "banner": "assets/banner.png" }
+```
+
+- **Icon** (required): a square SVG, or a 256 × 256 PNG, at most 100 KB.
+- **Banner** (optional): a 1280 × 320 PNG, JPEG or WebP, at most 500 KB.
+- A SVG is plain drawing: a script, an embedded document (`<foreignObject>`, `<iframe>`), an event handler (`onload`…), an animated link, or any address outside the file (except `#id` and `data:` images) is refused by `check`, and the tool never shows such a file. Export it as a plain SVG.
+
+An image the tool may not show is left out: the card keeps the mark of its type.
 
 ```bash
 pnpm neithly-studio extension build <folder>
