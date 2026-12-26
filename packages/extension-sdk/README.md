@@ -94,18 +94,32 @@ export const passwords = table("passwords", { person: people.link().primaryKey()
   some with nothing in a new column. `name` may be several columns: it is only read.
 - `link()` makes a column that points at the row, and goes with it. With `{ onDelete: "set null" }` the row
   of your table stays and points at nothing. Nothing else: an extension never stops the project from
-  deleting a row of its own.
+  deleting a row of its own. A column emptied that way must stay optional: `extension check` refuses it with
+  `notNull()` or in a primary key, where PostgreSQL would refuse to delete the person.
 - Give the transaction in place of `db`, and all of it is in the transaction.
 
 An extension brings a type of its own with `tableType("Groups", { unique: true, columns: { … } })`, for one
 table of the project, or with `unique: false` for as many as it wants (`.tables()`). Two extensions may each
-bring a type of the same name: they are two types, told apart by the extension.
+bring a type of the same name: they are two types, told apart by the extension. Each is alone in a file that
+names it, `src/groups.type.ts`.
+
+The tool reads what is asked without running it, so it is written there in full: a label as a string, a
+column of Drizzle with nothing after it (`text()`, not `text().notNull()`), options that are `true`. It writes
+the key of the extension after them as it installs.
 
 Ask for a type before you make a table of your own. What the project may already hold, or wants to show
 and edit (people, groups, products), is a type: the project keeps its table, or lets the tool create one.
 Make a table with `table()` for what only your extension knows, such as a password or the state of a sync.
 
-What installs it does not ask for these columns yet (#1951): nothing is linked outside of the tests.
+A test gives tables that stand for those of a project, by the names the extension asks with:
+
+```ts
+import { testTables } from "@neithly-com/sdk/table/testing";
+
+testTables({ users: { table: clients, id: "id", columns: { email: "courriel" } } });
+```
+
+The tool does not ask for these columns yet (#1951), so it refuses to install such an extension.
 
 ## Roles and services between extensions
 

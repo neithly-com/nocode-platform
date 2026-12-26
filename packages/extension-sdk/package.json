@@ -9,6 +9,7 @@
     "./nestjs": "./src/nestjs/index.ts",
     "./screens": "./src/screens/index.ts",
     "./table": "./src/table/index.ts",
+    "./table/testing": "./src/table/testing.ts",
     "./table-types": "./src/table/table-types.ts",
     "./testing": "./src/testing.ts",
     "./reading": "./src/workflow/reading.ts",

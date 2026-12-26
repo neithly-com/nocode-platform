@@ -19,11 +19,12 @@ export default route.get(
 );
 ```
 
-| Import                     | What it has                                            |
-| -------------------------- | ------------------------------------------------------ |
-| `@neithly-com/sdk`         | `defineExtension`, `route`, `node`, `field`, `toggle`… |
-| `@neithly-com/sdk/table`   | `table` and `secret`; needs `drizzle-orm`              |
-| `@neithly-com/sdk/testing` | `callRoute`, `authenticate`, `callHook`                |
+| Import                           | What it has                                                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `@neithly-com/sdk`               | `defineExtension`, `route`, `node`, `field`, `toggle`…                                                                             |
+| `@neithly-com/sdk/table`         | `table` and `secret` for tables of its own; `users`, `tableType` and `column` to work on those of the project; needs `drizzle-orm` |
+| `@neithly-com/sdk/table/testing` | `testTables`: tables that stand for those of a project                                                                             |
+| `@neithly-com/sdk/testing`       | `callRoute`, `authenticate`, `callHook`                                                                                            |
 
 [Guide](https://github.com/neithly-com/neithly-studio/blob/main/docs/user/reference/extensions.md).
 MIT license, for this package alone: Neithly Studio has its own.
