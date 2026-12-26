@@ -164,3 +164,34 @@ describe("the events of a plan", () => {
     expect(sending("kept/paid.event.ts")).toEqual([expect.stringContaining("folder of the tool")]);
   });
 });
+
+describe("the services of a plan", () => {
+  const problems = (...operations: object[]) =>
+    problemsOfPlan(
+      planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: ["src/a.answer.ts", "src/b.answer.ts", "src/c.ts"] },
+          ...operations,
+        ],
+      }),
+      "stripe",
+    );
+  const answer = (service: string, file: string) => ({ op: "answer", service, file });
+
+  it("are those of the tool, each answered once, in the file of an answer", () => {
+    expect(problems({ op: "ask", service: "email" }, answer("email", "src/a.answer.ts"))).toEqual(
+      [],
+    );
+    expect(problems({ op: "ask", service: "pigeon" })).toEqual([
+      "operations.1.service: this version of the tool has no service pigeon",
+    ]);
+    expect(
+      problems(answer("email", "src/a.answer.ts"), answer("email", "src/b.answer.ts")),
+    ).toEqual(["The answer to email is there twice"]);
+    expect(problems(answer("email", "src/c.ts"))).toEqual([
+      "operations.1.file: an answer is in a file ending .answer.ts",
+    ]);
+  });
+});

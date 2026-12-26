@@ -2,6 +2,7 @@ import { eventName, KEPT_IN_PACKAGE } from "../event-files";
 import { type Lock, moduleOf } from "../lock";
 import { messageText } from "../messages";
 import { eventConstant, nodeFunction, nodeName, nodesObject } from "../node-names";
+import { PROJECT_ANSWERS } from "../services";
 import type { Socket } from "./index";
 
 /**
@@ -88,6 +89,13 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       );
       return constant;
     });
+    const answers = (locked.answers ?? [])
+      .filter(({ service }) => lock.services?.[service] === slug)
+      .map(({ file }) => {
+        const name = local();
+        imports.push(`import ${name} from "${moduleOf(slug, file)}";`);
+        return name;
+      });
     if (functions.length > 0) {
       calls.push(
         "",
@@ -110,6 +118,8 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         ...(nodes.length > 0 ? [`    nodes: { ${nodes.join(", ")} },`] : []),
         ...(hooks.length > 0 ? [`    hooks: [${hooks.join(", ")}],`] : []),
         ...(events.length > 0 ? [`    events: { ${events.join(", ")} },`] : []),
+        ...(answers.length > 0 ? [`    answers: [${answers.join(", ")}],`] : []),
+        ...(locked.allows?.length ? [`    allows: ${JSON.stringify(locked.allows)},`] : []),
         ...(declared.length > 0
           ? [`    modules: [eventsModule([${declared.join(", ")}], ENGINE_PARTS)],`]
           : []),
@@ -118,6 +128,20 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         ...(uses.length > 0 ? [`    uses: ${JSON.stringify(uses)},`] : []),
         "  },",
       ].join("\n"),
+    );
+  }
+  // What the code of the project answers, beside the extensions: it is given to them the same way.
+  const own = Object.entries(lock.services ?? {})
+    .filter(([, who]) => who === PROJECT_ANSWERS && entries.length > 0)
+    .map(([service]) => service)
+    .sort();
+  for (const service of own) {
+    imports.push(`import ${service}Answer from "#src/${service}.answer";`);
+  }
+  if (own.length > 0) {
+    const answers = own.map((service) => `${service}Answer`).join(", ");
+    entries.push(
+      `  { slug: ${JSON.stringify(PROJECT_ANSWERS)}, settings: {}, answers: [${answers}] },`,
     );
   }
   return [

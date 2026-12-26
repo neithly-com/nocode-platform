@@ -34,11 +34,17 @@ function sameQuotes(token: string) {
   return JSON.stringify(token.slice(1, -1).replace(/\\'/g, "'"));
 }
 
+/** The tokens of a code as they are written, each with where it is; neither space nor comment. */
+export const placedTokens = (text: string) =>
+  [...text.matchAll(TOKEN)]
+    .filter(([token]) => !SILENT.test(token))
+    .map((found) => ({ token: sameQuotes(found[0]), at: found.index, length: found[0].length }));
+
 /** The tokens of a code, the same whatever its formatter: no comment, no comma nor `;` at an end. */
-function tokensOf(text: string) {
-  const tokens = [...text.matchAll(TOKEN)]
-    .map(([token]) => sameQuotes(token))
-    .filter((token) => !SILENT.test(token) && token !== ";");
+export function tokensOf(text: string) {
+  const tokens = placedTokens(text)
+    .map(({ token }) => token)
+    .filter((token) => token !== ";");
   return tokens.filter(
     (token, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1] ?? ""),
   );
@@ -78,15 +84,15 @@ function withoutDocs(tokens: readonly string[]) {
 }
 
 /** The names a file imports, each with where it comes from: `z` is `zod#z`. */
-function importsOf(tokens: readonly string[]) {
+export function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
   const rest: string[] = [];
-  let from = -1;
+  // Looked for again once passed, and never again when there is none: read once, whatever the length.
+  let from = tokens.indexOf("from");
   for (let index = 0; index < tokens.length; index += 1) {
-    // Looked for once per `from`, not once per token: an event may have none.
-    if (from < index) from = tokens.indexOf("from", index);
-    if (from < 0) return { names, rest: [...rest, ...tokens.slice(index)] };
-    if (tokens[index] !== "import") {
+    if (from >= 0 && from < index) from = tokens.indexOf("from", index);
+    // Neither `import "./types"` nor `import("./types")` gives a name.
+    if (tokens[index] !== "import" || from < 0 || /^["(]/.test(tokens[index + 1] ?? "")) {
       rest.push(tokens[index]!);
       continue;
     }

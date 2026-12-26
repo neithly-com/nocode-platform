@@ -200,13 +200,24 @@ function shownAddress(address: string) {
   }
 }
 
+/** An address in a sentence, when it has a query, a fragment or credentials: another stays as said. */
+const ADDRESS_WITHIN = /https?:\/\/[^\s"'<>]*[?#@][^\s"'<>]*/gi;
+
+/** A text as the journal shows it: an address alone, a sentence that holds some, or no address. */
+function shownText(text: string) {
+  if (ADDRESS.test(text) && !/\s/.test(text)) return shownAddress(text);
+  // What starts as an address may have a space in its query: all that follows the query goes.
+  const cut = ADDRESS.test(text) ? text.replace(/[?#].*$/s, "") : text;
+  return cut.replace(ADDRESS_WITHIN, shownAddress);
+}
+
 /**
  * A value as the journal may show it: the secrets of its plain objects masked, at any depth, and
- * an address without its query.
+ * an address without its query, alone or in the text of a message.
  */
 export function masked(value: unknown, seen = new WeakSet<object>()): unknown {
   if (typeof value === "string") {
-    return ADDRESS.test(value) ? shownAddress(value) : value;
+    return shownText(value);
   }
   if (value === null || typeof value !== "object") {
     return value;

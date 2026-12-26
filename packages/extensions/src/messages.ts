@@ -38,6 +38,8 @@ const TEMPLATES = {
     "The setting {{setting}} goes from {{before}} to {{after}} in {{apps}} too: an extension has the same settings in the whole project",
   noManifest: "apps/{{folder}} has no package.json",
   tableTaken: "The table {{table}} is the table of {{other}} already",
+  tableInProject:
+    "The project has a table {{table}} already, in {{path}}: rename that of the extension",
   tableTwice: "Two tables of the module are named {{table}}",
   notRenamable: "{{table}}: The table is not declared the way modules do, so it cannot be renamed",
   badTableName: "{{table}}: {{name}} is not a table name: lower-case letters, digits and _",
@@ -67,6 +69,13 @@ const TEMPLATES = {
     "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}: it stays declared, and starts nothing any more",
   eventMaybeKept:
     "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use: it stays declared, and starts nothing any more",
+  serviceMissing:
+    "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}: each call fails until you choose who does in Project settings, Services",
+  serviceNotAllowed:
+    "{{id}} asks for the service {{service}}: each call fails until you allow it in Project settings, Services",
+  notAsked: "{{id}} does not ask for the service {{service}}",
+  serviceTaken: "{{name}} now answers the service {{service}}, which no one did",
+  cannotAnswer: "{{who}} does not answer the service {{service}}",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",

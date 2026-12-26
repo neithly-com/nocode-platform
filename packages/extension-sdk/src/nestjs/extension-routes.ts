@@ -25,6 +25,8 @@ import { errorBody } from "../route/error";
 import { openApiPathsOf } from "../route/openapi";
 import { RateLimiter } from "../route/rate-limit";
 import { type MountedRoute, type RawRequest, routesToMount, runRoute } from "../route/run-route";
+import { allowedIn, answersOf } from "../service/answers";
+import { lendAnswers } from "../service/service";
 import { loggable } from "./loggable";
 import { behindProject, handlerOf, prefixed } from "./project-rules";
 
@@ -85,6 +87,11 @@ export class ExtensionRoutes implements OnModuleInit {
     private readonly modules: ModuleRef,
   ) {
     this.hooked = hooksAt(extensions, "api.request@1").length > 0;
+    // As it is made, not as it starts: another module may send an e-mail in its own `onModuleInit`.
+    lendAnswers(
+      answersOf(extensions, () => this.services()),
+      allowedIn(extensions),
+    );
   }
 
   /** What the extensions lend to each other (`api.services@1`), made at the first read, by name. */

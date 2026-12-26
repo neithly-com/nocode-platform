@@ -57,6 +57,7 @@ import {
   NeededByNote,
 } from "#src/components/extensions/maintenance";
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
+import { ExtensionSettings } from "#src/components/extensions/settings/extension-settings";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
@@ -203,6 +204,15 @@ function Loaded({
       label: t("page.tabs.brings"),
       content: <Brings extension={extension} listed={listed} />,
     },
+    ...(extension?.type === "module" && project !== undefined
+      ? [
+          {
+            value: "settings" as const,
+            label: t("page.tabs.settings"),
+            content: <ExtensionSettings extension={extension} project={project} />,
+          },
+        ]
+      : []),
     {
       value: "dependencies" as const,
       label: t("page.tabs.dependencies"),

@@ -60,6 +60,7 @@ describe("messages the console says in its own words (#1730)", () => {
     },
     { code: "noManifest", folder: "web" },
     { code: "tableTaken", table: "posts_items", other: "Some other" },
+    { code: "tableInProject", table: "posts_items", path: "packages/db/src/tables/x.table.ts" },
     { code: "tableTwice", table: "posts_items" },
     { code: "notRenamable", table: "posts_items" },
     { code: "badTableName", table: "posts_items", name: "Basic Auth" },
@@ -138,6 +139,11 @@ describe("messages the console says in its own words (#1730)", () => {
       files: "apps/api/src/a.ts, apps/api/src/b.ts",
     },
     { code: "eventMaybeKept", name: "Basic Auth", version: "1.2.0", event: "payment-received" },
+    { code: "serviceMissing", id: "acme/stripe", service: "email", folder: "api" },
+    { code: "serviceNotAllowed", id: "acme/stripe", service: "email" },
+    { code: "notAsked", id: "acme--stripe", service: "email" },
+    { code: "serviceTaken", name: "E-mails by SMTP", service: "email" },
+    { code: "cannotAnswer", who: "acme--stripe", service: "email" },
     { code: "callsCut" },
   ])("reads back what it writes: $code", (message) => {
     expect(readMessage(messageText(message))).toEqual(message);

@@ -244,8 +244,10 @@ function searchedInput(input: unknown) {
   text = replaced(text, `(${SECRET_KEY})[{\\[].*$`, `\\1"${MASK}"`);
   text = replaced(text, `(${SECRET_KEY})("${CHARS}"|[^",{}\\[\\]]+)`, `\\1"${MASK}"`);
   // An address without its credentials, its query and its fragment.
-  text = replaced(text, `("https?://)(?:[^"/?#\\\\]|\\\\.)*@`, "\\1");
-  return replaced(text, `("https?://[^"?#]*)[?#]${CHARS}"`, `\\1"`);
+  text = replaced(text, `(https?://)(?:[^"/?#\\\\\\s]|\\\\.)*@`, "\\1");
+  text = replaced(text, `("https?://[^"?#]*)[?#]${CHARS}"`, `\\1"`);
+  // One in the text of a message: a line break is written \\n there, and what follows it goes too.
+  return replaced(text, `(https?://[^"?#\\s]*)[?#](?:[^"\\\\\\s]|\\\\.)*`, "\\1");
 }
 
 /**

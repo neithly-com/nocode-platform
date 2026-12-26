@@ -47,6 +47,18 @@ describe("what a plan does beyond the permissions of its manifest (E7)", () => {
     ]);
   });
 
+  it("names a service the manifest leaves out, asked for or answered", () => {
+    const services = plan(
+      { op: "ask", service: "email" },
+      { op: "answer", service: "files", file: "src/s3.answer.ts" },
+    );
+    expect(permissionProblems(services, read(), "plans/default.json")).toEqual([
+      "extension.json: permissions.asks does not name email, which plans/default.json has",
+      expect.stringMatching(/>=2026\.12\.28 or later, the first version with api\.answers@1$/),
+      "extension.json: permissions.answers does not name files, which plans/default.json has",
+    ]);
+  });
+
   it("names an event the manifest leaves out, and the first version of the tool that takes one", () => {
     const sends = plan({ op: "event", file: "src/said-hello.event.ts", label: "Said hello" });
     expect(permissionProblems(sends, read(), "plans/default.json")).toEqual([

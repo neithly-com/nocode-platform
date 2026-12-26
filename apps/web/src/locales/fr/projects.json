@@ -212,7 +212,8 @@
       "general": "Général",
       "repository": "Dépôt",
       "label": "Parties des réglages du projet",
-      "update": "Mise à jour"
+      "update": "Mise à jour",
+      "services": "Services"
     },
     "slug": "Identifiant",
     "sections": {

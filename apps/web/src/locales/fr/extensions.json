@@ -238,7 +238,8 @@
       "routes": "Routes",
       "env": "Variables",
       "packages": "Paquets"
-    }
+    },
+    "updateTitle": "Mettre à jour {{name}} de {{from}} à {{to}}"
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -352,7 +353,8 @@
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",
-      "dependencies": "Dépendances"
+      "dependencies": "Dépendances",
+      "settings": "Réglages"
     },
     "noDocs": "La marketplace ne la liste pas, elle n'a donc pas de documentation ici : ouvrez son dépôt depuis l'onglet Source.",
     "bringsKind": "Un type d'application pour « Nouvelle application ».",
@@ -458,6 +460,7 @@
     "settingElsewhere": "Le réglage {{setting}} passe aussi de {{before}} à {{after}} dans {{apps}} : une extension a les mêmes réglages dans tout le projet.",
     "noManifest": "apps/{{folder}} n'a pas de fichier package.json : ajoutez-le d'abord.",
     "tableTaken": "La table {{table}} appartient déjà à {{other}} : choisissez un autre nom.",
+    "tableInProject": "Le projet a déjà une table {{table}}, dans {{path}} : donnez un autre nom à celle de l'extension.",
     "tableTwice": "Deux tables de l'extension s'appellent {{table}} : donnez-leur des noms différents.",
     "notRenamable": "{{table}} : cette table ne peut pas être renommée, car elle n'est pas déclarée comme celles des extensions.",
     "badTableName": "{{table}} : {{name}} n'est pas un nom de table. Utilisez des minuscules, des chiffres et _.",
@@ -507,10 +510,96 @@
     "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
     "eventMaybeKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, que le projet utilise peut-être encore. Il reste déclaré, mais ne démarre plus rien.",
+    "serviceMissing": "{{id}} demande le service {{service}}, et personne n'y répond dans apps/{{folder}}. Chaque appel échoue tant que vous n'avez pas choisi qui répond dans Réglages du projet, Services.",
+    "serviceNotAllowed": "{{id}} demande le service {{service}}. Chaque appel échoue tant que vous ne l'avez pas autorisé dans Réglages du projet, Services.",
+    "notAsked": "{{id}} ne demande pas le service {{service}}.",
+    "serviceTaken": "{{name}} répond maintenant au service {{service}}, auquel personne ne répondait.",
+    "cannotAnswer": "{{who}} ne répond pas au service {{service}}.",
     "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
     "noRoute": "{{key}} n'a pas de route {{route}}."
+  },
+  "services": {
+    "title": "Services",
+    "name": {
+      "email": "E-mails",
+      "files": "Fichiers",
+      "notify": "Notifications",
+      "ai": "Modèle d'IA"
+    },
+    "does": {
+      "email": "Envoyer un e-mail",
+      "files": "Garder un fichier et le relire",
+      "notify": "Prévenir une personne",
+      "ai": "Poser une question à un modèle"
+    },
+    "allows": {
+      "email": "Envoyer un e-mail depuis votre adresse",
+      "files": "Garder un fichier et le relire",
+      "notify": "Prévenir une personne par votre service de messages",
+      "ai": "Interroger votre modèle, à vos frais"
+    },
+    "refused": {
+      "email": "Refusé : ses e-mails ne partiront pas, et l'erreur renverra à ce réglage.",
+      "files": "Refusé : elle ne pourra ni garder ni relire de fichier.",
+      "notify": "Refusé : ses messages ne partiront pas, et l'erreur renverra à ce réglage.",
+      "ai": "Refusé : ses questions au modèle échoueront."
+    },
+    "nobody": {
+      "email": "Personne n'envoie les e-mails dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un e-mail échouera, avec un message qui renvoie à ce réglage.",
+      "files": "Personne ne garde les fichiers dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un fichier échouera, avec un message qui renvoie à ce réglage.",
+      "notify": "Personne n'envoie les notifications dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin de prévenir une personne échouera, avec un message qui renvoie à ce réglage.",
+      "ai": "Aucun modèle d'IA ne répond dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un modèle échouera, avec un message qui renvoie à ce réglage."
+    },
+    "before": {
+      "email": "La version {{version}} n'envoyait pas d'e-mail.",
+      "files": "La version {{version}} ne gardait pas de fichier.",
+      "notify": "La version {{version}} n'envoyait pas de notification.",
+      "ai": "La version {{version}} ne se servait pas de votre modèle d'IA."
+    },
+    "intro": "Ce que {{name}} pourra faire avec les services du projet.",
+    "introMany": "Ce que {{names}} pourront faire avec les services du projet.",
+    "more_one": "{{name}} {{version}} demande un service de plus",
+    "more_many": "{{name}} {{version}} demande {{count}} services de plus",
+    "more_other": "{{name}} {{version}} demande {{count}} services de plus",
+    "new": "Nouveau",
+    "by": "Par {{name}}",
+    "byProject": "Par le code du projet",
+    "byNobody": "Personne ne répond",
+    "forExtension": "pour {{name}}",
+    "allow": "{{name}} : {{service}}",
+    "answers": "{{service}} : qui répond",
+    "nobodyChoice": "Personne",
+    "projectChoice": "Code du projet",
+    "elsewhere": "{{name}} répond, mais n'est pas dans {{apps}} : ajoutez-la à cette application, ou choisissez qui répond.",
+    "projectFile": "Votre code répond : complétez {{file}}, ajouté en brouillon.",
+    "page": {
+      "intro": "Ce que les extensions demandent au projet. Choisissez une fois qui répond : toutes les extensions passent par ce choix.",
+      "branch": "Branche",
+      "service": "Service",
+      "who": "Qui répond",
+      "askedBy": "Demandé par",
+      "refused": "Refusé",
+      "loading": "Lecture des services…",
+      "failed": "Les services n'ont pas pu être lus.",
+      "none": "Aucune extension de {{branch}} ne demande de service.",
+      "saved": "C'est écrit en brouillons sur {{branch}} : rien n'est commité.",
+      "open": "Relire dans l'éditeur",
+      "notSaved": "Le choix n'a pas été écrit : {{reason}}",
+      "nobody": "Personne ne répond : chaque appel échoue."
+    }
+  },
+  "settingsTab": {
+    "installedVersion": "Cette branche a la version {{installed}}, et cet outil la {{version}} : mettez-la à jour sur la branche pour changer ses applications et ses réglages.",
+    "absent": "{{name}} n'est pas sur {{branch}} : ajoutez-la à une application pour la régler.",
+    "reading": "Lecture de la branche…",
+    "unread": "Les extensions de la branche n'ont pas pu être lues.",
+    "services": "Services autorisés",
+    "kept": "Pour la retirer d'une application, retirez-la du projet, puis ajoutez-la à celles qui la gardent.",
+    "apply": "Appliquer en brouillons",
+    "applying": "Écriture…",
+    "failed": "Les réglages n'ont pas été appliqués : {{reason}}"
   }
 }

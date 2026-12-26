@@ -178,7 +178,7 @@ describe("the settings of a project", () => {
         .getByRole("tab")
         .elements()
         .map((tab) => tab.textContent),
-    ).toEqual(["Général", "Dépôt", "Mise à jour"]);
+    ).toEqual(["Général", "Dépôt", "Services", "Mise à jour"]);
     await expect
       .element(tabs.getByRole("tab", { name: "Général" }))
       .toHaveAttribute("aria-selected", "true");

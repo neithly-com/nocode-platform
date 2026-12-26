@@ -35,8 +35,11 @@ import {
   marketplaceDocsSchema,
   marketplaceSchema,
   projectExtensionsSchema,
+  projectServicesSchema,
   type RemoveProjectExtension,
   removeProjectExtensionSchema,
+  type SetProjectServices,
+  setProjectServicesSchema,
   type SetRouteOverrides,
   setRouteOverridesSchema,
 } from "@repo/schemas";
@@ -331,5 +334,28 @@ export class ExtensionsController {
     @Body({ schema: setRouteOverridesSchema }) body: SetRouteOverrides,
   ) {
     return this.projectExtensions.setOverrides(projectId, extensionId, body);
+  }
+
+  /** The services the extensions of a branch ask for (ADR 0104), who answers and who may use them. */
+  @Route.get("projects/:projectId/services", {
+    returns: { schema: projectServicesSchema, id: "ProjectServices" },
+  })
+  listProjectServices(
+    @Param({ schema: projectParams }) { projectId }: ProjectParams,
+    @Query({ schema: branchQuery }) { branch }: BranchQuery,
+  ) {
+    return this.projectExtensions.services(projectId, branch);
+  }
+
+  /** Chooses who answers the services of a branch, and which extensions may use them, as its drafts. */
+  @Route.put("projects/:projectId/services", {
+    returns: { schema: addedExtensionSchema, id: "AddedExtension", status: 200 },
+    errors: { 409: "Who is chosen does not answer it, or a protected branch" },
+  })
+  setProjectServices(
+    @Param({ schema: projectParams }) { projectId }: ProjectParams,
+    @Body({ schema: setProjectServicesSchema }) body: SetProjectServices,
+  ) {
+    return this.projectExtensions.setServices(projectId, body);
   }
 }
