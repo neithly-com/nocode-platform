@@ -73,7 +73,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      # To read the runs of this workflow.
+      # To check out the script, and to read the runs of this workflow.
+      contents: read
       actions: read
     outputs:
       tested: ${{ steps.lookup.outputs.tested }}

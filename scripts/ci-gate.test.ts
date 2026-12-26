@@ -43,13 +43,16 @@ describe("the push to dev the merge queue already passed", () => {
       "github.event_name == 'push' && github.ref == 'refs/heads/dev'",
     );
     expect(job("queue-tested")).toContain("actions: read");
+    expect(job("queue-tested")).toContain("contents: read");
   });
 
   it("skips ci, web-tests and generated-project only on a true answer, never check-project", () => {
     for (const name of ["ci", "web-tests", "generated-project"]) {
       expect(job(name)).toContain("needs.queue-tested.outputs.tested != 'true'");
-      // A skipped queue-tested (pull request, queue) must not skip them.
-      expect(job(name)).toContain("!cancelled()");
+      // A skipped queue-tested (pull request, queue) must not skip them: the condition of the job
+      // itself, not a comment, carries the status function.
+      const condition = /\n {4}if: (?:>-\n)?([^\n]*(?:\n {6}[^\n]*)*)/.exec(job(name))?.[1] ?? "";
+      expect(condition).toContain("!cancelled()");
     }
     expect(job("check-project")).not.toContain("queue-tested");
   });
