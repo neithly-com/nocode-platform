@@ -43,7 +43,9 @@ export type RouteReturns =
     }
   | { none: string }
   /** A navigation of the browser: the handler writes the redirect itself (`@Res()`). */
-  | { redirect: string };
+  | { redirect: string }
+  /** A body of no schema that the handler writes itself (`@Res()`): an image. */
+  | { raw: string };
 
 export interface RouteOptions {
   access?: RouteAccess;
@@ -72,6 +74,7 @@ function accessOf(access: RouteAccess | undefined) {
 /** The status, the shape and the OpenAPI of the answer of a route. */
 function answerOf(returns: RouteReturns, defaultStatus: 200 | 201) {
   if ("redirect" in returns) return [ApiResponse({ status: 302, description: returns.redirect })];
+  if ("raw" in returns) return [ApiResponse({ status: 200, description: returns.raw })];
   if ("none" in returns) {
     return [HttpCode(204), ApiNoContentResponse({ description: returns.none })];
   }

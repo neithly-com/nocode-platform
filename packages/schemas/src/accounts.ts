@@ -77,6 +77,7 @@ export const peopleSchema = z.object({ people: z.array(personSchema) });
 export type Person = z.infer<typeof personSchema>;
 
 export const personParams = z.object({ accountId: z.uuid() });
+export type PersonParams = z.output<typeof personParams>;
 
 /** The projects someone is assigned to, as a form sends them: a bound, not a limit of the tool. */
 const projectIdsSchema = z.array(z.uuid()).max(1000);
@@ -86,6 +87,7 @@ export const newRoleSchema = z.object({
   role: roleSchema,
   projectIds: projectIdsSchema.optional(),
 });
+export type NewRole = z.output<typeof newRoleSchema>;
 
 /** The longest an invitation stays valid, in days: a link left in a chat does not live for ever. */
 export const INVITATION_DAYS = 7;
@@ -95,6 +97,7 @@ export const newInvitationSchema = z.object({
   role: roleSchema,
   projectIds: projectIdsSchema.default([]),
 });
+export type NewInvitation = z.output<typeof newInvitationSchema>;
 
 /** A pending invitation, as the admins see it (ADR 0066). */
 export const invitationSchema = z.object({
@@ -116,6 +119,7 @@ export const createdInvitationSchema = invitationSchema.extend({
   token: z.string(),
 });
 export const invitationParams = z.object({ invitationId: z.uuid() });
+export type InvitationParams = z.output<typeof invitationParams>;
 export type Invitation = z.infer<typeof invitationSchema>;
 
 /** What the page of an invitation shows before the account is made. */
@@ -129,10 +133,12 @@ export const invitationStateSchema = z.object({
   projectNames: z.array(z.string()).max(3),
 });
 export const invitationToken = z.object({ token: z.string().min(20).max(200) });
+export type InvitationToken = z.output<typeof invitationToken>;
 
 export const acceptInvitationSchema = firstAccountSchema.extend({
   token: invitationToken.shape.token,
 });
+export type AcceptInvitation = z.output<typeof acceptInvitationSchema>;
 
 // The basics of an account (ADR 0061).
 
@@ -142,24 +148,29 @@ const currentPasswordSchema = z.string().min(1).max(PASSWORD_MAX).optional();
 export const profileSchema = z.object({
   name: firstAccountSchema.shape.name,
 });
+export type Profile = z.output<typeof profileSchema>;
 
 export const changePasswordSchema = z.object({
   currentPassword: currentPasswordSchema,
   password: passwordSchema,
 });
+export type ChangePassword = z.output<typeof changePasswordSchema>;
 
 export const changeEmailSchema = z.object({
   email: emailSchema,
   currentPassword: currentPasswordSchema,
 });
+export type ChangeEmail = z.output<typeof changeEmailSchema>;
 
 export const deleteAccountSchema = z.object({ password: currentPasswordSchema });
+export type DeleteAccount = z.output<typeof deleteAccountSchema>;
 
 /** How long a link to reset a password lasts, in minutes. */
 export const PASSWORD_RESET_MINUTES = 60;
 
 /** `force` signs the person out everywhere and stops their password at once, not only on use. */
 export const newPasswordResetSchema = z.object({ force: z.boolean().default(false) });
+export type NewPasswordReset = z.output<typeof newPasswordResetSchema>;
 
 export const createdPasswordResetSchema = z.object({
   /** The secret of the link, `/password-resets/<token>` in the console; shown once. */
@@ -173,6 +184,7 @@ export const resetPasswordSchema = z.object({
   token: invitationToken.shape.token,
   password: passwordSchema,
 });
+export type ResetPassword = z.output<typeof resetPasswordSchema>;
 
 export const sessionInfoSchema = z.object({
   id: z.string(),
@@ -184,6 +196,7 @@ export const sessionInfoSchema = z.object({
 export const sessionsSchema = z.object({ sessions: z.array(sessionInfoSchema) });
 export type SessionInfo = z.infer<typeof sessionInfoSchema>;
 export const sessionInfoParams = z.object({ sessionId: z.string().min(1).max(100) });
+export type SessionInfoParams = z.output<typeof sessionInfoParams>;
 
 export const SECURITY_EVENTS = [
   "sign_in",
@@ -284,7 +297,9 @@ export const avatarSchema = z.object({
     .regex(/^[A-Za-z0-9+/]+={0,2}$/)
     .max(Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 4),
 });
+export type Avatar = z.output<typeof avatarSchema>;
 export const avatarParams = z.object({ accountId: z.uuid() });
+export type AvatarParams = z.output<typeof avatarParams>;
 
 // The passkeys (ADR 0039): the browser asks the API for options, its authenticator answers them,
 // and the answer, which the API verifies, is sent back. The shape of that answer is the
