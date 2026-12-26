@@ -22,7 +22,7 @@ the tool trusted the name: whoever took the old account name on GitHub could pub
   maintainers review. The id, the key and the projects stay as they are.
 - **The tool checks the link, not the name of the account.** An extension the registry lists is
   imported or updated only from the repository the registry names; the same id from another
-  repository, one that holds the old name included, is refused (`id_taken`). The key comes from the
+  repository, one that holds the old name included once the registry has been told of the move, is refused (`id_taken`). The key comes from the
   owner of the id, not from the repository.
 - **An extension the registry does not list** (imported by hand) keeps the rule of before: the
   owner of its id is the owner of its repository.

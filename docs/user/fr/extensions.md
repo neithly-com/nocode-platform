@@ -139,7 +139,7 @@ Seul `status` est obligatoire. `replacedBy` est le `<propriétaire>/<nom>` d'une
 
 ### Déplacer une extension vers un autre compte
 
-L'identifiant d'une extension (`propriétaire/nom`) ne change plus une fois publié, même quand son dépôt passe à un autre compte, d'une personne ou d'une organisation, ou quand le compte est renommé. Le registre garde le lien entre l'identifiant et le dépôt, et l'outil suit ce lien, pas le nom du compte : personne ne récupère votre extension en reprenant l'ancien nom sur GitHub. Pour déplacer la vôtre :
+L'identifiant d'une extension (`propriétaire/nom`) ne change plus une fois publié, même quand son dépôt passe à un autre compte, d'une personne ou d'une organisation, ou quand le compte est renommé. Le registre garde le lien entre l'identifiant et le dépôt, et l'outil suit ce lien, pas le nom du compte. Prévenez les mainteneurs avant de renommer votre compte ou de transférer le dépôt, pour que le lien change d'abord : tant qu'il ne change pas, il désigne encore l'ancien dépôt. Pour déplacer la vôtre :
 
 1. Déplacez ou transférez le dépôt sur GitHub, et laissez `id` dans `extension.json` tel quel.
 2. Ouvrez une issue dans `neithly-studio-registry` avec l'identifiant et le nouveau dépôt. Les mainteneurs la relisent et changent `repository` dans `registry/<propriétaire>/<nom>.json` : eux seuls le peuvent.
