@@ -16,7 +16,7 @@ Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de**
 
 L'outil écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la.
 
-Une extension marquée **Non listée** n'a été vérifiée par personne.
+Une extension marquée **Non listée** n'a été vérifiée par personne : sa carte a un contour en pointillé et l'étiquette en haut, qui dit pourquoi quand on la survole.
 
 ## Ensuite
 

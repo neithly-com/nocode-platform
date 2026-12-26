@@ -6,7 +6,7 @@ import { crc32, deflateSync } from "node:zlib";
 
 import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
-import { checkExtension, type ImageSize, pngSize } from "@repo/extensions/check";
+import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
 import { screenJsonSchema } from "@repo/extensions/screens";
 
 /**
@@ -21,15 +21,16 @@ export class ExtensionError extends Error {}
 /** The most files and bytes read from a folder: an extension is a few sources. */
 const MAX_FILES = 2000;
 const MAX_BYTES = 5 * 1024 * 1024;
+const IMAGE = /\.(png|jpe?g|webp|svg)$/i;
 const SKIPPED = new Set(["node_modules", ".git", "dist"]);
 const TEXT = /\.(ts|tsx|js|mjs|json|md|sql|txt|yaml|yml|css|html)$/;
 /** A licence file is text, whatever it is called: it is often without an extension. */
 const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 
-/** The files of an extension, by their path in it with `/`: the texts, and the size of each PNG. */
+/** The files of an extension, by their path in it with `/`: the texts, and what each image is. */
 export async function readExtension(folder: string) {
   const files: Record<string, string> = {};
-  const images: Record<string, ImageSize> = {};
+  const images: Record<string, ImageInfo> = {};
   // Run at the root of a repository, `build` read its whole tree and stopped at "More than 2000
   // files": a folder with neither file of an extension is said to be none, and what to give (H12).
   const isExtension = await Promise.all(
@@ -59,7 +60,7 @@ export async function readExtension(folder: string) {
       if (count > MAX_FILES) throw new ExtensionError(`More than ${MAX_FILES} files in ${folder}`);
       const name = relative(folder, path).split(sep).join("/");
       if ((await stat(path)).size > MAX_BYTES) continue;
-      if (name.endsWith(".png")) images[name] = pngSize(await readFile(path));
+      if (IMAGE.test(name)) images[name] = readImage(await readFile(path));
       else if (TEXT.test(name) || LICENCE.test(name)) files[name] = await readFile(path, "utf8");
     }
   };

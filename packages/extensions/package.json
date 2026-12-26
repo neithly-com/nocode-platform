@@ -19,6 +19,7 @@
     "./lock": "./src/lock.ts",
     "./build": "./src/build.ts",
     "./check": "./src/check.ts",
+    "./images": "./src/images.ts",
     "./permissions": "./src/permissions.ts",
     "./secret-columns": "./src/secret-columns.ts",
     "./removal-list": "./src/removal-list.ts",
