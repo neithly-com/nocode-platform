@@ -1,0 +1,17 @@
+{
+  "$schema": "./screen.schema.json",
+  "ui": 1,
+  "id": "my-extension",
+  "title": { "key": "title" },
+  "at": "ui.project-page@1",
+  "body": [
+    { "type": "heading", "text": { "key": "heading" } },
+    {
+      "type": "field",
+      "document": "settings.json",
+      "path": "greeting",
+      "label": { "key": "greeting.label" },
+      "control": "text"
+    }
+  ]
+}

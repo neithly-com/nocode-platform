@@ -2,15 +2,13 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { stripTypeScriptTypes } from "node:module";
 import { join, relative, sep } from "node:path";
 import { runInNewContext } from "node:vm";
-import { crc32, deflateSync } from "node:zlib";
 
 import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
 import { checkExtension, type ImageSize, pngSize } from "@repo/extensions/check";
-import { screenJsonSchema } from "@repo/extensions/screens";
 
 /**
- * `neithly-studio extension init | build | check` (ADR 0051): what an author of an extension runs in its
+ * `neithly-studio extension build | check` (ADR 0051): what an author of an extension runs in its
  * folder. `build` writes the plans of a module from its `extension.ts` and the suffixes of its
  * files; `check` is the first level, the files alone.
  */
@@ -98,7 +96,7 @@ export function evaluateDefinition(text: string): BuildDefinition {
   return value;
 }
 
-function definitionIn(files: Record<string, string>) {
+export function definitionIn(files: Record<string, string>) {
   const text = files["extension.ts"];
   return text === undefined ? undefined : evaluateDefinition(text);
 }
@@ -162,140 +160,4 @@ export async function checkExtensionFolder(folder: string) {
     manifest = undefined;
   }
   return checkExtension({ manifest, definition: definitionIn(files), files, images });
-}
-
-/**
- * A plain 256 × 256 PNG for a module's icon, so that `check` passes right after `init`; the author
- * replaces it with theirs (H11). A grey square, in a few hundred bytes once deflated.
- */
-function placeholderIcon() {
-  const size = 256;
-  const chunk = (type: string, data: Buffer) => {
-    const head = Buffer.alloc(8);
-    head.writeUInt32BE(data.length);
-    head.write(type, 4, "ascii");
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])));
-    return Buffer.concat([head, data, crc]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header.set([8, 0, 0, 0, 0], 8); // 8 bits, grey, no interlace
-  // Each row: the filter byte 0, then the grey of its pixels.
-  const rows = Buffer.alloc(size * (size + 1), 0x9a);
-  for (let row = 0; row < size; row += 1) rows[row * (size + 1)] = 0;
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header),
-    chunk("IDAT", deflateSync(rows)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
-
-/** A module to start from: its manifest, its `extension.ts`, a route, a README. */
-export async function initExtension(folder: string, id: string) {
-  if (!/^[a-z0-9-]+\/[a-z][a-z0-9-]*$/.test(id)) {
-    throw new ExtensionError(
-      `${id} is not owner/name: the owner of its GitHub repository, then a name in lower case`,
-    );
-  }
-  const existing = await readdir(folder).catch(() => []);
-  if (existing.length > 0) throw new ExtensionError(`${folder} is not empty`);
-  const name = id.split("/")[1]!;
-  const title = name.replaceAll("-", " ").replace(/^./, (first) => first.toUpperCase());
-  const route = `/${name}`;
-  const manifest = {
-    manifest: 2,
-    kind: "module",
-    id,
-    name: title,
-    version: "0.1.0",
-    description: `${title}, a module of the tool.`,
-    license: "MIT",
-    icon: "assets/icon.png",
-    targets: ["nestjs"],
-    permissions: { routes: [`GET ${route}`] },
-    docs: { readme: "README.md" },
-    engines: { plan: "1" },
-  };
-  const write = async (path: string, text: string) => {
-    await mkdir(join(folder, path, ".."), { recursive: true });
-    await writeFile(join(folder, path), text);
-  };
-  await write("extension.json", `${JSON.stringify(manifest, null, 2)}\n`);
-  await write(
-    "extension.ts",
-    `import { defineExtension } from "@repo/extension-sdk";
-
-export default defineExtension({
-  id: ${JSON.stringify(id)},
-  name: ${JSON.stringify(title)},
-  version: "0.1.0",
-  targets: ["nestjs"],
-  // The schema is for your editor, not for the projects that install the extension.
-  exclude: ["**/*.test.ts", "screens/screen.schema.json"],
-});
-`,
-  );
-  await write(
-    "src/hello.route.ts",
-    `import { defineRoute } from "@repo/extension-sdk";
-
-export default defineRoute({
-  method: "GET",
-  path: ${JSON.stringify(route)},
-  summary: "Says hello",
-  access: "public",
-  handle: () => ({ status: 200, body: { text: "Hello" } }),
-});
-`,
-  );
-  await write(
-    "README.md",
-    `# ${title}\n\nWhat it brings, its settings, and how it is made.\n\nReplace assets/icon.png, a grey placeholder, with your own 256 × 256 PNG, then run \`neithly-studio extension build\` and \`neithly-studio extension check\`.\n`,
-  );
-  // A screen with its document and its texts in two languages, which `check` passes: the shortest
-  // way to see what an extension can draw (ADR 0090). `screens/screen.schema.json` makes an editor
-  // complete the format and underline a mistake; it is not signed, only `*.screen.json` is.
-  await write("screens/screen.schema.json", `${JSON.stringify(screenJsonSchema(), null, 2)}\n`);
-  await write(
-    `screens/${name}.screen.json`,
-    `${JSON.stringify(
-      {
-        $schema: "./screen.schema.json",
-        ui: 1,
-        id: name,
-        title: { key: "title" },
-        at: "ui.project-page@1",
-        body: [
-          { type: "heading", text: { key: "heading" } },
-          {
-            type: "field",
-            document: "settings.json",
-            path: "greeting",
-            label: { key: "greeting.label" },
-            control: "text",
-          },
-        ],
-      },
-      null,
-      2,
-    )}\n`,
-  );
-  await write(
-    "documents/settings.document.json",
-    `${JSON.stringify({ id: "settings", file: "settings.json", default: { greeting: "Hello" } }, null, 2)}\n`,
-  );
-  await write(
-    "locales/en.json",
-    `${JSON.stringify({ title: title, heading: title, "greeting.label": "Greeting" }, null, 2)}\n`,
-  );
-  await write(
-    "locales/fr.json",
-    `${JSON.stringify({ title: title, heading: title, "greeting.label": "Salutation" }, null, 2)}\n`,
-  );
-  await mkdir(join(folder, "assets"), { recursive: true });
-  await writeFile(join(folder, "assets", "icon.png"), placeholderIcon());
-  return buildExtension(folder);
 }

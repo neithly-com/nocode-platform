@@ -8,20 +8,31 @@ Depuis le dépôt de l'outil :
 pnpm neithly-studio extension init <folder> --id <owner>/<name>
 ```
 
+`--model` dit de quoi vous partez :
+
+| Modèle    | Donne                                                                      |
+| --------- | -------------------------------------------------------------------------- |
+| `screens` | Un écran, ses textes en deux langues et une route ; celui par défaut       |
+| `nodes`   | Deux nœuds de l'éditeur, un réglage et leurs tests                         |
+| `sign-in` | La connexion par email et mot de passe : sa table, ses routes et ses tests |
+
+Le dossier a son `package.json` : lancez-y `npm install`, et votre éditeur complète ce que vous écrivez.
+
+> `@neithly/sdk` et `neithly-studio` ne sont pas encore sur npm. En attendant, lancez `pnpm turbo run build --filter=@repo/cli --filter=@repo/extension-sdk` puis `node scripts/npm-packages.ts` dans le dépôt de l'outil, et donnez à `npm install` les deux fichiers écrits dans `npm-packages`.
+
 ## 2. Modifier sa route
 
-`init` y a écrit `src/hello.route.ts`. Changez ce qu'elle répond :
+Le modèle `screens` a `src/hello.route.ts`. Changez ce qu'elle répond :
 
 ```ts
-import { defineRoute } from "@repo/extension-sdk";
+import { route } from "@neithly/sdk";
+import { z } from "zod";
 
-export default defineRoute({
-  method: "GET",
-  path: "/<name>",
-  summary: "Says hello",
-  access: "public",
-  handle: () => ({ status: 200, body: { text: "Hello" } }),
-});
+export default route.get(
+  "/<name>",
+  { access: "public", summary: "Says hello", output: { text: z.string() } },
+  () => ({ text: "Hello" }),
+);
 ```
 
 Le chemin figure aussi dans `permissions` de `extension.json` : changez les deux ensemble.

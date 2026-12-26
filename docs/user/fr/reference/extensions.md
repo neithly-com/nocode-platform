@@ -1,6 +1,6 @@
 # Le SDK d'extension
 
-Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts` est obligatoire ; chaque contribution est dans un fichier reconnu à la fin de son nom, et exportée par défaut.
+Ce avec quoi on écrit une extension : `@neithly/sdk`, sous licence MIT (`@repo/extension-sdk` est le même, sous le nom qu'il a dans un projet). Seul `extension.ts` est obligatoire ; chaque contribution est dans un fichier reconnu à la fin de son nom, et exportée par défaut.
 
 ## Contributions
 

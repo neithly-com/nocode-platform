@@ -1,6 +1,6 @@
 # Extension SDK
 
-What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
+What an extension is written with: `@neithly/sdk`, under the MIT license (`@repo/extension-sdk` is the same, by the name it has in a project). `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
 
 ## Contributions
 

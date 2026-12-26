@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -434,6 +434,43 @@ describe("neithly-studio extension", () => {
     const checked = output();
     expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
     expect(checked.text).toBe("The extension passes the first level of the check.\n");
+  });
+
+  it.each(["nodes", "sign-in"])(
+    "starts from the model %s, by the names of its author",
+    async (model) => {
+      const folder = join(root, "my-shop");
+      const args = ["extension", "init", folder, "--id", "bob/my-shop", "--model", model];
+      expect(await run(args, {}, output())).toBe(0);
+      const checked = output();
+      expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+
+      const read = (path: string) => readFile(join(folder, path), "utf8");
+      const sources = await readdir(folder, { recursive: true, withFileTypes: true });
+      for (const file of sources.filter((each) => each.isFile() && !each.name.endsWith(".png"))) {
+        const text = await readFile(join(file.parentPath, file.name), "utf8");
+        expect(text, file.name).not.toMatch(/my[-_ ]extension|ada\//i);
+      }
+      // What the author's folder has for itself never enters a project.
+      for (const plan of await readdir(join(folder, "plans"))) {
+        const { paths } = JSON.parse(await read(`plans/${plan}`)).operations[0];
+        expect(paths.every((path: string) => /^src\/(?!.*\.test\.)/.test(path))).toBe(true);
+      }
+      if (model === "sign-in") {
+        expect(JSON.parse(await read("extension.json")).permissions).toEqual({
+          tables: ["my_shop_users"],
+          routes: ["POST /auth/login", "GET /auth/me", "POST /auth/register"],
+          env: ["MY_SHOP_TOKEN_TTL", "MY_SHOP_SECRET"],
+        });
+      }
+    },
+  );
+
+  it("names the models it has when asked for another", async () => {
+    const io = output();
+    const args = ["extension", "init", join(root, "y"), "--id", "bob/y", "--model", "toString"];
+    expect(await run(args, {}, io)).toBe(2);
+    expect(io.errors).toBe("There is no model toString: screens, nodes, sign-in\n");
   });
 
   it("starts with a screen, a document and two languages that the check reads and the editor completes", async () => {

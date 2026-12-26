@@ -47,6 +47,13 @@ const NOT_COPIED = [
   "*.md",
   "package.json",
   "tsconfig.json",
+  "vite.config.ts",
+  "vitest.config.ts",
+  // What the install of its author's packages leaves beside them.
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
   // The types of its author's editor: several extensions compile together in a project, and each
   // would say its own settings (ADR 0096).
   "neithly.d.ts",
