@@ -85,6 +85,19 @@ const update = (files: Record<string, string>, more: Partial<InstallInput> = {})
   });
 
 describe("installing an extension that sends events", () => {
+  it("refuses the file of an event that is too large to be one, at an update too", () => {
+    const large: Record<string, string> = {
+      ...FILES,
+      "src/payment-received.event.ts": PAID + " ".repeat(60_000),
+    };
+    const said =
+      "src/payment-received.event.ts: it is larger than 50 KB, the most the file of an event may be";
+    expect(install(PROJECT, FILES, { extensionFile: (path) => large[path] }).problems).toContain(
+      said,
+    );
+    expect(update(FILES, { extensionFile: (path) => large[path] }).problems).toEqual([said]);
+  });
+
   it("declares each to the engine, and exports a constant for the code of the project", () => {
     const { problems, after } = install(PROJECT, FILES);
     expect(problems).toEqual([]);

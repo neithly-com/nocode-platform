@@ -14,20 +14,30 @@ export const KEPT_IN_PACKAGE = "kept/";
 export const eventName = (file: string) =>
   file.slice(file.lastIndexOf("/") + 1).replace(/\.event\.ts$/, "");
 
-/** What code is made of; spaces and comments, matched first, are left out. */
+/** An event says a few fields: past this, its file is refused rather than read. */
+export const MAX_EVENT_KB = 50;
+
+/**
+ * What code is made of; spaces and comments, matched first, are left out. No part is ever tried
+ * twice: a comment, a string or a pattern left open goes to the end of its line or of the file,
+ * rather than have each of its characters look for that end again.
+ */
 const TOKEN =
-  /\s+|\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|(?<=[(,=:[!&|?{};]\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\/[a-z]*|[\w$]+|=>|[^]/g;
+  /\s+|\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|`(?:\\[^]|[^`\\])*`?|(?<=(?:[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]?|[^/\\\n[])+(?:\/[a-z]*)?|[\w$]+|=>|[^]/g;
+
+/** What says nothing: spaces and comments. A comment left open hides the code after it: it stays. */
+const SILENT = /^(?:\s|\/\/|\/\*[^]*\*\/$)/;
 
 /** A string between double quotes, whatever the quotes the formatter of a project prefers. */
 function sameQuotes(token: string) {
-  if (!token.startsWith("'")) return token;
+  if (!/^'[^]*'$/.test(token)) return token;
   return JSON.stringify(token.slice(1, -1).replace(/\\'/g, "'"));
 }
 
 /** The tokens of a code as they are written, each with where it is; neither space nor comment. */
 export const placedTokens = (text: string) =>
   [...text.matchAll(TOKEN)]
-    .filter(([token]) => !/^(?:\s|\/\/|\/\*)/.test(token))
+    .filter(([token]) => !SILENT.test(token))
     .map((found) => ({ token: sameQuotes(found[0]), at: found.index, length: found[0].length }));
 
 /** The tokens of a code, the same whatever its formatter: no comment, no comma nor `;` at an end. */
@@ -77,8 +87,10 @@ function withoutDocs(tokens: readonly string[]) {
 export function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
   const rest: string[] = [];
+  // Looked for again once passed, and never again when there is none: read once, whatever the length.
+  let from = tokens.indexOf("from");
   for (let index = 0; index < tokens.length; index += 1) {
-    const from = tokens.indexOf("from", index);
+    if (from >= 0 && from < index) from = tokens.indexOf("from", index);
     // Neither `import "./types"` nor `import("./types")` gives a name.
     if (tokens[index] !== "import" || from < 0 || /^["(]/.test(tokens[index + 1] ?? "")) {
       rest.push(tokens[index]!);
@@ -136,8 +148,11 @@ export function eventLabel(text: string): string | undefined {
  * what a release changes of it is all in that file, and that the file can be kept alone.
  */
 export function eventFileProblem(file: string, text: string): string | undefined {
+  if (new TextEncoder().encode(text).length > MAX_EVENT_KB * 1024) {
+    return `${file}: it is larger than ${MAX_EVENT_KB} KB, the most the file of an event may be`;
+  }
   // By a path, or by the name of a package of the project: that of the extension is one.
-  const own = [...text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']*)["']/g)]
+  const own = [...text.matchAll(/\b(?:from|import)\s*(?:\(\s*)?["']([^"']*)["']/g)]
     .map(([, from]) => from!)
     .find((from) => /^(?:[.#]|@repo\/(?!extension-sdk(?:\/|$)))/.test(from));
   return own === undefined

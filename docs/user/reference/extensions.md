@@ -88,6 +88,52 @@ export default route.get(
 - `settings` also holds what is kept in a variable. A variable that is missing, or a secret shorter than asked, fails the call that reads it.
 - `access` is `public`, `key` or `user`, never a role: you cannot know the roles of a project. Whoever installs the extension can ask for one, route by route.
 
+## Events
+
+An extension sends events, and the workflows of the project start on them or wait for them.
+
+```ts
+// src/payment-received.event.ts
+import { event } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default event("Payment received", { orderId: z.string(), amount: z.number() });
+```
+
+```ts
+// src/webhook.route.ts
+import { route } from "@repo/extension-sdk";
+import { z } from "zod";
+
+import paymentReceived from "./payment-received.event";
+
+export default route.post(
+  "/webhook",
+  { access: "public", body: { orderId: z.string(), amount: z.number() } },
+  async ({ body, emit }) => {
+    await emit(paymentReceived, body);
+    return { received: true };
+  },
+);
+```
+
+> It needs `"engines": { "neithly-studio": ">=2026.12.27" }`, and lists its events in `permissions.events`: `["payment-received"]`.
+
+- The event is named by its file: `acme--stripe.payment-received` in the project. Its text can change at any time.
+- The file says the whole content of the event, and imports no other file of the extension. It is 50 KB at most.
+- `emit` returns once the event is recorded, and throws when it could not be: send it last, so that the caller tries again. Each call starts the workflows once more.
+- In a step of a workflow, the event of a node is recorded with that step.
+- Its content is kept in the database of the project: send an id rather than a whole record.
+- An event never changes in a way that breaks the workflows on it. An optional field may be added. A field removed, renamed, of another type or newly required is a new event, in a new file: the update is refused otherwise.
+- An event the new version no longer sends stays in the project, in the `kept/` folder of the package, as long as a file of the application uses it.
+- The application needs the workflow engine: the install says so when it has none.
+
+The code of the project imports it from the list of its extensions:
+
+```ts
+import { stripePaymentReceivedEvent } from "#src/extensions";
+```
+
 ## Services of the project
 
 An extension asks the project to send an e-mail or to keep a file, without knowing who does it. Whoever installs it chooses, once for every extension: another extension, or their own code.
