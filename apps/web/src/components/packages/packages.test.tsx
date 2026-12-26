@@ -78,6 +78,14 @@ const worker = mockApi(
       content,
     });
   }),
+  http.get(`*/projects/${PROJECT}/packages/downloads`, () =>
+    HttpResponse.json({
+      days: Array.from({ length: 30 }, (_, index) => ({
+        day: `2026-12-${String(index + 1).padStart(2, "0")}`,
+        downloads: index === 4 ? 900 : 100,
+      })),
+    }),
+  ),
   // Only zod has a logo (a GitHub repository); the others, like a failing answer, keep the box.
   http.get(`*/projects/${PROJECT}/packages/logo`, ({ request }) => {
     const name = new URL(request.url).searchParams.get("name");
@@ -271,6 +279,72 @@ it("shows the page of a package, with its scripts and flags, and removes it in o
   await expect
     .poll(() => sent)
     .toEqual([{ branch: "main", action: "remove", name: "necord", target: "apps/bot" }]);
+});
+
+it("draws the downloads of the last 30 days in the info column, with the total and the peak (24 Dec)", async () => {
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  const info = screen.getByRole("complementary", { name: "Informations" });
+  await expect.element(info.getByText("Téléchargements, 30 jours")).toBeVisible();
+  // 29 days of 100 and one of 900: 3 800 in total, 900 at the peak.
+  await expect.element(info.getByRole("img", { name: /3[\s\u202f]800 au total/ })).toBeVisible();
+  await expect.element(info.getByText(/jusqu'à 900 par jour/)).toBeVisible();
+  expect(info.element().querySelectorAll("polyline")).toHaveLength(1);
+});
+
+it("says there is no data yet when npm gave no days, and draws no flat line (24 Dec)", async () => {
+  worker.use(
+    http.get(`*/projects/${PROJECT}/packages/downloads`, () => HttpResponse.json({ days: null })),
+  );
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  const info = screen.getByRole("complementary", { name: "Informations" });
+  await expect.element(info.getByText("Pas encore de données.")).toBeVisible();
+  expect(info.element().querySelector("polyline")).toBeNull();
+});
+
+it("says the downloads could not be loaded, and keeps the rest of the page (24 Dec)", async () => {
+  worker.use(
+    http.get(`*/projects/${PROJECT}/packages/downloads`, () =>
+      HttpResponse.json({ title: "down" }, { status: 503 }),
+    ),
+  );
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect
+    .element(screen.getByText("Les téléchargements n'ont pas pu être chargés."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: /necord/ })).toBeVisible();
 });
 
 it("opens an installed alias by the name of the registry, and offers no change to it yet (24 Dec)", async () => {
@@ -619,4 +693,58 @@ it("says the package is in the changes, committed by no one, and gives the chang
   await expect.element(screen.getByText(/Ajouté à vos changements/)).toBeVisible();
   await screen.getByRole("button", { name: "Annuler ce changement" }).click();
   await expect.poll(() => discarded).toEqual(["package.json"]);
+});
+
+it("shows a package being added: ring and tag on its page, a row in the list, until it is done", async () => {
+  sent.length = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  onTestFinished(() => release());
+  worker.use(
+    http.post(`*/projects/${PROJECT}/packages`, async () => {
+      await held;
+      return HttpResponse.json({ drafts: [{ path: "package.json" }], installed: true });
+    }),
+  );
+  const screen = await render(
+    withClient(
+      <>
+        <InstalledBlock projectId={PROJECT} branch="main" chosen={undefined} onChoose={() => {}} />
+        <PackagePage
+          projectId={PROJECT}
+          branch="main"
+          choice={{ name: "necord" }}
+          installed={[{ target: "apps/bot", dependencies: [] }]}
+          blocked={undefined}
+          onClose={() => {}}
+        />
+      </>,
+    ),
+  );
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  // The button says what it does and cannot be pressed again; the page and the list both say it.
+  await expect.element(screen.getByRole("button", { name: "Ajout dans apps/bot…" })).toBeDisabled();
+  await expect.element(screen.getByText("installation en cours")).toBeVisible();
+  const row = screen.getByRole("region", { name: "apps/bot" });
+  await expect.element(row.getByText("necord")).toBeVisible();
+  await expect.element(row.getByText("Installation…")).toBeVisible();
+  release();
+  await expect.element(screen.getByText(/Ajouté à vos changements/)).toBeVisible();
+  await expect.element(screen.getByText("installation en cours")).not.toBeInTheDocument();
+});
+
+it("offers to try again when the change failed, and sends the same request", async () => {
+  sent.length = 0;
+  worker.use(
+    http.post(`*/projects/${PROJECT}/packages`, async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json({ message: "down" }, { status: 503 });
+    }),
+  );
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  await expect.element(screen.getByText(/La modification a échoué/)).toBeVisible();
+  await screen.getByRole("button", { name: "Réessayer" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toEqual(sent[0]);
 });

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { applicationsTable, type Db, draftsTable, projectsTable } from "@repo/db";
 import { SDK_FOLDER } from "@repo/extensions/apply";
+import { projectRuntime } from "@repo/extensions/project-runtime";
 import { type Piece, projectName } from "@repo/generator";
 import type { addPieceSchema } from "@repo/schemas";
 import { and, asc, eq } from "drizzle-orm";
@@ -181,7 +182,8 @@ export class PiecesService {
       if (now.baseSha === null) givenUp.push({ path, previous: now.previous });
       else drafts.push({ ...now, path, content: null });
     }
-    if (piece === "users") drafts.push(...(await this.runtime(projectId, branch, head, read)));
+    if (piece === "users")
+      drafts.push(...(await this.runtime(projectId, branch, head, read, givenUp)));
     await this.drafts.saveMany(projectId, { branch, drafts, remove: givenUp });
     await this.record(projectId, branch, title, apps, present, added);
     return { files: drafts.map((draft) => draft.path).toSorted() };
@@ -215,11 +217,25 @@ export class PiecesService {
    * The runtime of the extensions as the tool has it today, where the project has one: the guard of
    * the signed-in users asks it who calls, which one made before it cannot say (ADR 0069).
    */
-  private async runtime(projectId: string, branch: string, head: string, read: ReadShown) {
+  private async runtime(
+    projectId: string,
+    branch: string,
+    head: string,
+    read: ReadShown,
+    givenUp: { path: string; previous: string | null }[],
+  ) {
     if (!(await read(`${SDK_FOLDER}/package.json`))) return [];
+    // The signed-in users come with the database they are kept in.
     const files = await Promise.all(
-      sdkFiles().map(async (file) => {
+      projectRuntime(sdkFiles(), { database: true }).map(async (file) => {
         const path = `${SDK_FOLDER}/${file.path}`;
+        if (file.content === null) {
+          const former = await read(path);
+          if (!former) return [];
+          // One only a draft adds is given up, as above: the branch has no file to delete.
+          if (former.baseSha === null) givenUp.push({ path, previous: former.previous });
+          return former.baseSha === null ? [] : [{ ...former, path, content: null }];
+        }
         const { content } = await this.repositories.format(projectId, {
           branch,
           path,

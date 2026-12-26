@@ -6077,8 +6077,11 @@ export const parcelsTable = snakeCase.table("parcels", {
       const tables = textOf("packages/db/src/schema.ts");
       expect(tables).toContain('export * from "./tables/notes.table";');
       expect(tables).toContain('export * from "./tables/auth-users.table";');
-      expect(textOf("packages/extension-sdk/src/nestjs.ts")).toContain("nocode.extension-users");
-      expect(textOf("packages/extension-sdk/src/runtime.ts")).not.toContain("old = true");
+      expect(textOf("packages/extension-sdk/src/nestjs/index.ts")).toContain(
+        "nocode.extension-users",
+      );
+      // A file the runtime no longer has: kept, it would not compile beside the new ones.
+      expect(textOf("packages/extension-sdk/src/runtime.ts")).toBeNull();
 
       await commitDrafts(id);
       expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });

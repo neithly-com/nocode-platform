@@ -180,6 +180,10 @@ export function FlowCharts({
           near: (node, place, where, opener) => {
             const at = place(node);
             if ("after" in at) setAdding({ where, place: { after: at.after }, opener, open: true });
+            // First in a transaction of the route (a branch is for an if or a try: plain code).
+            else if ("first" in at && typeof at.first === "number" && at.branch === undefined) {
+              setAdding({ where, place: { first: at.first }, opener, open: true });
+            }
           },
           inRun: (place, _where, opener) =>
             setAdding({

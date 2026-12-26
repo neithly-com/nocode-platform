@@ -9,6 +9,16 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
+- `@repo/extension-sdk/table`: `table` and `secret`, apart because they need Drizzle.
+
+`src` has a folder per subject (`route`, `node`, `table`, `settings`, `provider`, `hook`, `check`,
+`extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
+
+The short functions (ADR 0096) make the same objects as `define…()`: `route.post(…)`, `node(…)`,
+`table(…)`, `toggle(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
+types, and `src/editor.test.ts` what the editor offers in it. `settings` is typed there by
+`neithly.d.ts`, which an author writes once.
+
 ```ts
 // src/login.route.ts
 import { defineRoute } from "@repo/extension-sdk";
@@ -28,7 +38,7 @@ export default defineRoute({
 });
 ```
 
-A route says its whole contract, and the runtime (`src/runtime.ts`) keeps it whatever the framework:
+A route says its whole contract, and the runtime (`src/route/run-route.ts`) keeps it whatever the framework:
 
 | Field        | What the runtime does                                                                                      |
 | ------------ | ---------------------------------------------------------------------------------------------------------- |

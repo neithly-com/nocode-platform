@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { privateColumn } from "./index";
+import { privateColumn } from "./define-table";
 
 describe("privateColumn", () => {
   it("marks the config of the builder it is given, and gives it back", () => {

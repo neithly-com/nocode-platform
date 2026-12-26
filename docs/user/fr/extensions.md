@@ -15,7 +15,7 @@ L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions off
 **Découvrir** liste le registre public `neithly-com/neithly-studio-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
 
 1. Ouvrez une extension pour lire ce qu'elle demande (tables, routes, variables, adresses).
-2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit.
+2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit. Le bouton montre alors un rond et **Installation de 1.1.0…**, la page et la carte de l'extension disent « Installation… » où que vous les ouvriez, et le travail continue si vous quittez la page. En cas d'échec, le bouton dit **Réessayer**.
 
 La page met ce qu'elle dit à gauche et, à droite, ce que l'outil sait : version et date, type, auteur, licence, l'outil requis, des liens (site, dépôt, signalements, notes de version) et le nombre de versions sorties chaque mois. Dans une fenêtre étroite, cette colonne passe sous le texte. Elle ne liste jamais les projets qui utilisent l'extension : l'onglet **Applications** le fait, seulement pour ceux que vous atteignez.
 

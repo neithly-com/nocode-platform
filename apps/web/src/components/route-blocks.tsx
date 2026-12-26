@@ -41,7 +41,9 @@ const placeOf = (place: BlockPlace, route: number): PartPlace =>
     ? { first: "run", route }
     : place === "last"
       ? { last: "run", route }
-      : { after: place.after };
+      : "first" in place
+        ? { first: place.first }
+        : { after: place.after };
 
 /** The menu that adds a block to a route, opened by a « + » of its chart. */
 export function RoutePartMenu({
@@ -90,6 +92,7 @@ export function RoutePartMenu({
         const found = launchable(part.workflow);
         return found && { does: "launch", ...found };
       }
+      if (part.kind === "transaction") return { does: "transaction" };
       if (part.kind !== "step") return undefined;
       if (part.does === "http") return { does: "http", method: part.method, url: part.url };
       if (part.does === "code") return { does: "code" };

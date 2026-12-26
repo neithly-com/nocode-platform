@@ -1,3 +1,5 @@
+import { contextOf } from "./extension/installed";
+import { answerBefore } from "./hook/run-hooks";
 import type {
   AuthUser,
   ExtensionHook,
@@ -6,7 +8,9 @@ import type {
   RouteResult,
   Settings,
 } from "./index";
-import { answerBefore, contextOf, RateLimiter, routesToMount, runRoute, userOf } from "./runtime";
+import { userOf } from "./provider/sign-in";
+import { RateLimiter } from "./route/rate-limit";
+import { routesToMount, runRoute } from "./route/run-route";
 
 /**
  * What the tests of an extension use (ADR 0051): a route or a provider called as an application

@@ -29,7 +29,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 
-import { defineCheck, defineHook, defineNode, defineProvider, defineRoute } from "./index";
+import { defineCheck, defineHook, defineNode, defineProvider, defineRoute } from "../index";
 import {
   EXTENSION_SERVICES,
   EXTENSION_USERS,
@@ -40,7 +40,7 @@ import {
   nodeRunner,
   type SignedIn,
   type PersonCheck,
-} from "./nestjs";
+} from "./index";
 
 const STORE = Symbol("STORE");
 
@@ -487,7 +487,7 @@ describe("the routes of an extension in a NestJS app", () => {
   });
 
   it("refuses to use an extension when the list of the installed ones is missing", async () => {
-    const { contextOf } = await import("./runtime");
+    const { contextOf } = await import("../extension/installed");
     const context = contextOf({ ...demo(), slug: "reader", uses: ["lender"] }, {});
     expect(() => context.use("lender")).toThrow(/list of the extensions installed is missing/);
   });

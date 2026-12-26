@@ -45,7 +45,7 @@ import {
   useExtensionsChanged,
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
-import { Install } from "#src/components/extensions/listed-install";
+import { Install, InstallingTag } from "#src/components/extensions/listed-install";
 import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
 import {
   MaintenanceNotice,
@@ -256,6 +256,7 @@ function Loaded({
               </span>
               {extension ? <TierBadge tier={extension.tier} /> : <ListedBadges item={listed!} />}
               <MaintenanceTag item={listed ?? listing?.item} />
+              {listed && <InstallingTag item={listed} />}
             </div>
           </div>
         </div>
