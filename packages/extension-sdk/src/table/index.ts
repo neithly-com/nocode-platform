@@ -18,7 +18,8 @@ declare module "../index" {
 /**
  * A table: `table("users", { id: uuid().primaryKey().defaultRandom() })`. Its columns are those of
  * Drizzle, named in snake case in the database. The tool puts the name of the extension before that
- * of the table as it installs it (`basic_auth_users`), so that it meets no other of the project.
+ * of the table as it installs it (`basic_auth_users`), and of the enums and indexes beside it, so that
+ * they meet no other of the project.
  */
 export const table = snakeCase.table;
 

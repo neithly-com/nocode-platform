@@ -27,8 +27,16 @@ import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
-import { asInstalled, isShortWriting } from "./short-writing";
+import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
+import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
+import {
+  exportLine,
+  nameInKey,
+  type TableExport,
+  tableExports,
+  writtenExports,
+} from "./table-names";
 import {
   columnsOf,
   renameTable,
@@ -57,6 +65,7 @@ export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { eventConstant } from "./node-names";
+export { answerFile } from "./services";
 export { appRegistry, engineFile, withExtensionsModule } from "./sockets/nestjs";
 
 /** The name of the lock before the rename: read, and replaced at the next change. */
@@ -72,6 +81,8 @@ export const lockSource = (projectFile: (path: string) => string | undefined) =>
   projectFile(LOCK_FILE) ?? projectFile(OLD_LOCK_FILE);
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
+/** What `packages/db` exports of the tables of the extensions. */
+const DB_EXTENSIONS = "packages/db/src/extensions.ts";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
 export const SDK_FOLDER = "packages/extension-sdk";
 
@@ -115,6 +126,11 @@ export type InstallInput = {
    */
   reason?: "chosen" | "dependency";
   /**
+   * The services the person lets it use, of those it asks for (ADR 0104). An update keeps what was
+   * agreed to, and a service it did not ask for before waits for an agreement of its own.
+   */
+  allow?: readonly string[];
+  /**
    * Whether the lock as it would be is judged as a whole: what each extension needs is there and
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
    */
@@ -129,6 +145,8 @@ export type InstallInput = {
    * project's to choose. Unknown means it does. The other extensions are read from the project.
    */
   usedInProject?: (name: string) => boolean;
+  /** The file of the project that declares a table of this name, but those of the extensions. */
+  tableInProject?: (name: string) => string | undefined;
   /** What the extensions written with this one ask for, by key: they change version together. */
   together?: ReadonlyMap<string, Record<string, string>>;
 };
@@ -228,18 +246,34 @@ function withDependencies(text: string, dependencies: Record<string, string>) {
   return json(manifest);
 }
 
-/** The tables of the extensions, exported by the schema of `packages/db`. */
-export function dbRegistry(lock: Lock) {
+/**
+ * The tables of the extensions, exported by the schema of `packages/db`, each under a name no other
+ * extension has (`table-names.ts`). `exportsOf`: what a table file exports. Unknown for the files of
+ * an extension that does not change here, whose lines stay as `registry`, the file so far, has them.
+ */
+function dbRegistry(
+  lock: Lock,
+  exportsOf: (path: string, slug: string) => readonly TableExport[] | undefined,
+  registry: string,
+) {
+  const written = writtenExports(registry);
+  const line = (from: string, path: string, key: string) => {
+    const exports = exportsOf(path, nameInKey(key)) ?? [];
+    // Exports that cannot be read are given whole: a table left out would be dropped.
+    return exportLine(from, exports) ?? written.get(from) ?? `export * from "${from}";`;
+  };
   const lines = [
     ...Object.entries(lock.extensions)
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .flatMap(([slug, locked]) =>
-        locked.tables.map((table) => `export * from "${moduleOf(slug, table.file)}";`),
+      .flatMap(([key, locked]) =>
+        locked.tables.map(({ file }) => line(moduleOf(key, file), `packages/${key}/${file}`, key)),
       ),
     ...Object.entries(lock.kept ?? {})
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .flatMap(([slug, kept]) =>
-        kept.tables.map((table) => `export * from "./kept/${slug}/${keptName(table.file)}";`),
+      .flatMap(([key, kept]) =>
+        kept.tables.map(({ file }) =>
+          line(`./kept/${key}/${keptName(file)}`, keptPath(key, file), key),
+        ),
       ),
   ];
   return [
@@ -378,6 +412,7 @@ function writeRegistries(
   apps: Iterable<string>,
   sdkFiles: SdkFiles,
   problems: string[],
+  merges: readonly FileMerge[] = [],
 ) {
   const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
   for (const file of projectRuntime(sdkFiles, { database })) {
@@ -388,6 +423,14 @@ function writeRegistries(
     } else if (!sameFile(path, now, file.content)) changes.set(path, file.content);
   }
   for (const folder of apps) {
+    // Asked of its code, a service has a file to fill in, in each application with an extension.
+    const isUsed = Object.values(lock.extensions).some((locked) => locked.apps.includes(folder));
+    for (const [service, who] of Object.entries(lock.services ?? {})) {
+      const path = answerFile(folder, service);
+      if (isUsed && who === PROJECT_ANSWERS && changes.get(path) === undefined) {
+        changes.set(path, answerTemplate(service));
+      }
+    }
     const { files, problem } = SOCKETS[LOCKED_KIND]!(lock, folder, (path) => changes.get(path));
     for (const file of files) changes.set(file.path, file.content);
     if (problem !== undefined) problems.push(problem);
@@ -395,8 +438,22 @@ function writeRegistries(
   const anyTable =
     Object.values(lock.extensions).some((locked) => locked.tables.length > 0) ||
     Object.keys(lock.kept ?? {}).length > 0;
-  if (anyTable || changes.get("packages/db/src/extensions.ts") !== undefined) {
-    changes.set("packages/db/src/extensions.ts", dbRegistry(lock));
+  if (anyTable || changes.get(DB_EXTENSIONS) !== undefined) {
+    const exportsOf = (path: string, slug: string) => {
+      const content = changes.get(path);
+      if (content === undefined) return undefined;
+      const merge = merges.find((each) => each.path === path);
+      const exports = tableExports(path, content, slug);
+      if (merge === undefined) return exports;
+      // The merge comes after: what the person exports of their own is still in the file then.
+      const known = new Set(
+        [...exports, ...tableExports(path, merge.ancestor, slug)].map(({ name }) => name),
+      );
+      const own = tableExports(path, merge.ours, slug).filter(({ name }) => !known.has(name));
+      return [...exports, ...own];
+    };
+    const registry = changes.get(DB_EXTENSIONS) ?? "";
+    changes.set(DB_EXTENSIONS, dbRegistry(lock, exportsOf, registry));
   }
 }
 
@@ -501,8 +558,15 @@ export function planInstall(input: InstallInput): InstallResult {
   const files: string[] = [];
   const merges: FileMerge[] = [];
   const shown: { original: string; file: string; name: string; content: string }[] = [];
+  // The names of its enums and indexes the database has already, its kept tables included.
+  const named = new Set(
+    [
+      ...(previous?.files ?? []).map((path) => input.projectFile(`${folder}/${path}`)),
+      ...kept.values(),
+    ].flatMap((text) => (text === undefined ? [] : databaseNames(text))),
+  );
   const inProject = (path: string, text: string | undefined) =>
-    text === undefined ? undefined : asInstalled(path, text, extension.slug);
+    text === undefined ? undefined : asInstalled(path, text, extension, named);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
   let short = false;
   for (const operation of plan.operations) {
@@ -560,6 +624,12 @@ export function planInstall(input: InstallInput): InstallResult {
         );
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
+          shown.push({
+            original: table.name,
+            file: path,
+            name: tableNameOf(theirs) ?? table.name,
+            content: theirs,
+          });
         } else {
           theirs = renamed.content;
           // On an update, a name the person gave stays; one they left alone follows the author's.
@@ -773,8 +843,10 @@ export function planInstall(input: InstallInput): InstallResult {
     shown.find((each) => each.file === file)?.name ?? original;
   // Two tables of one name in a database: the second would fail at the migration.
   const takenBy = new Map(
-    Object.entries(lock.extensions).flatMap(([key, locked]) =>
-      key === slug ? [] : locked.tables.map((table) => [table.name, key] as const),
+    // Those of an extension removed without its data are still in the database.
+    [...Object.entries(lock.kept ?? {}), ...Object.entries(lock.extensions)].flatMap(
+      ([key, { tables: theirs }]) =>
+        key === slug ? [] : theirs.map((table) => [table.name, key] as const),
     ),
   );
   const seen = new Set<string>();
@@ -783,6 +855,12 @@ export function planInstall(input: InstallInput): InstallResult {
     const other = takenBy.get(now);
     if (other !== undefined) problems.push(`The table ${now} is the table of ${other} already`);
     else if (seen.has(now)) problems.push(`Two tables of the module are named ${now}`);
+    else {
+      const path = input.tableInProject?.(now);
+      if (path !== undefined) {
+        problems.push(messageText({ code: "tableInProject", table: now, path }));
+      }
+    }
     seen.add(now);
   }
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
@@ -797,6 +875,19 @@ export function planInstall(input: InstallInput): InstallResult {
   const checks = plan.operations.flatMap((each) =>
     each.op === "check" ? [{ file: each.file }] : [],
   );
+  const asks = plan.operations.flatMap((each) => (each.op === "ask" ? [each.service] : []));
+  const answers = plan.operations.flatMap((each) =>
+    each.op === "answer" ? [{ service: each.service, file: each.file }] : [],
+  );
+  const allows = asks.filter(
+    (service) => input.allow?.includes(service) || previous?.allows?.includes(service),
+  );
+  for (const service of asks) {
+    // One already refused was a choice: an update does not ask again.
+    if (allows.includes(service) || previous?.asks?.includes(service)) continue;
+    warnings.push(messageText({ code: "serviceNotAllowed", id: extension.id, service }));
+  }
+  const lacking = unanswered(lock);
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
     ...(reason === "dependency" ? { reason } : {}),
@@ -834,15 +925,29 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(checks.length > 0 ? { checks } : {}),
     ...(events.length > 0 ? { events } : {}),
+    ...(asks.length > 0 ? { asks } : {}),
+    ...(allows.length > 0 ? { allows } : {}),
+    ...(answers.length > 0 ? { answers } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
+  forgetAnswers(lock);
+  // The first that can answer does. One that could already was left out by a choice of the project.
+  for (const { service } of answers) {
+    if (lock.services?.[service] !== undefined) continue;
+    if (previous?.answers?.some((before) => before.service === service)) continue;
+    lock.services = { ...lock.services, [service]: slug };
+    if (previous) {
+      warnings.push(messageText({ code: "serviceTaken", name: extension.name, service }));
+    }
+  }
+  if (input.checkRelations !== false) warnings.push(...nowUnanswered(lacking, lock, slug));
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
   if (input.checkRelations !== false) problems.push(...lockProblems(lock));
   saveLock(changes, input.projectFile, lock);
-  writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
+  writeRegistries(changes, lock, appFolders, input.sdkFiles, problems, merges);
 
   return {
     changes: changes.list(),
@@ -856,6 +961,30 @@ export function planInstall(input: InstallInput): InstallResult {
       columns: typedColumnsOf(content),
     })),
   };
+}
+
+/** A service whose answerer is gone, or no longer answers it, has nobody. */
+function forgetAnswers(lock: Lock) {
+  const services = Object.entries(lock.services ?? {}).filter(
+    ([service, who]) =>
+      who === PROJECT_ANSWERS ||
+      lock.extensions[who]?.answers?.some((answer) => answer.service === service),
+  );
+  if (services.length > 0) lock.services = Object.fromEntries(services);
+  else delete lock.services;
+}
+
+/**
+ * The services no one answers since a change, one line each; those the extension `added` asks for
+ * are said even when they had nobody before.
+ */
+function nowUnanswered(before: ReturnType<typeof unanswered>, lock: Lock, added?: string) {
+  const at = (each: { key: string; service: string; folder: string }) =>
+    `${each.key} ${each.service} ${each.folder}`;
+  const known = new Set(before.map(at));
+  return unanswered(lock)
+    .filter((each) => each.key === added || !known.has(at(each)))
+    .map(({ id, service, folder }) => messageText({ code: "serviceMissing", id, service, folder }));
 }
 
 /**
@@ -952,6 +1081,62 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   return { changes: changes.list(), lock, problems };
 }
 
+export type ServicesInput = {
+  /** Who answers each service named: the key of an extension, `project`, or null for nobody. */
+  services?: Record<string, string | null>;
+  /** The services each extension named may use from now on, by its key, in place of those it had. */
+  allows?: Record<string, readonly string[]>;
+  projectFile: (path: string) => string | undefined;
+  sdkFiles: SdkFiles;
+};
+
+/**
+ * What choosing who answers the services, and who may use them, writes (ADR 0104): the lock file, the lists of the
+ * applications, and the file to fill in where the code of the project answers. That file stays when
+ * another answers next: it is the project's.
+ */
+export function planServices({ services = {}, allows = {}, projectFile, sdkFiles }: ServicesInput) {
+  const problems: string[] = [];
+  const changes = new Changes(projectFile);
+  const lock = readLock(lockSource(projectFile));
+  const lacking = unanswered(lock);
+  for (const [service, who] of Object.entries(services)) {
+    const isKnown = (SERVICES as readonly string[]).includes(service);
+    const answers =
+      who === PROJECT_ANSWERS ||
+      lock.extensions[who ?? ""]?.answers?.some((answer) => answer.service === service);
+    if (!isKnown || (who !== null && !answers)) {
+      problems.push(messageText({ code: "cannotAnswer", who: who ?? "", service }));
+    }
+  }
+  for (const [key, allowed] of Object.entries(allows)) {
+    const locked = lock.extensions[key];
+    for (const service of allowed) {
+      if (!locked?.asks?.includes(service)) {
+        problems.push(messageText({ code: "notAsked", id: key, service }));
+      }
+    }
+    if (!locked) continue;
+    // In the order it asks for them, whatever that of the choice.
+    const kept = (locked.asks ?? []).filter((service) => allowed.includes(service));
+    if (kept.length > 0) locked.allows = kept;
+    else delete locked.allows;
+  }
+  if (problems.length > 0) return { changes: [], lock, problems, warnings: [] };
+  const chosen = Object.entries({ ...lock.services, ...services });
+  lock.services = Object.fromEntries(
+    chosen.flatMap(([service, who]) => (who === null ? [] : [[service, who] as const])),
+  );
+  forgetAnswers(lock);
+  saveLock(changes, projectFile, lock);
+  writeRegistries(changes, lock, appsOf(lock), sdkFiles, problems);
+  return { changes: changes.list(), lock, problems, warnings: nowUnanswered(lacking, lock) };
+}
+
+/** Every application that has an extension. */
+const appsOf = (lock: Lock) =>
+  new Set(Object.values(lock.extensions).flatMap((locked) => locked.apps));
+
 /** A `package.json` without `dependencies` named. */
 function withoutDependencies(text: string, names: readonly string[]) {
   const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
@@ -985,6 +1170,8 @@ export type RemoveInput = {
    * `package.json`, with a warning. Unknown means kept.
    */
   imported?: (app: string, name: string) => boolean;
+  /** Whether it says the services no one answers any more; `planRemoveSet` says them at the end. */
+  checkServices?: boolean;
 };
 
 export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
@@ -1003,6 +1190,7 @@ export function planRemove({
   projectFile,
   sdkFiles,
   imported,
+  checkServices = true,
 }: RemoveInput): RemoveResult {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -1079,7 +1267,10 @@ export function planRemove({
   }
 
   // What links the project to it.
+  const lacking = unanswered(lock);
   delete lock.extensions[slug];
+  forgetAnswers(lock);
+  if (checkServices) warnings.push(...nowUnanswered(lacking, lock));
   const dependency = `@repo/${slug}`;
   for (const app of locked.apps) {
     const manifestPath = `apps/${app}/package.json`;
@@ -1189,6 +1380,7 @@ export function planInstallSet(
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  const lacking = unanswered(lock);
   const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
   for (const input of inputs) {
     const result = planInstall({
@@ -1199,16 +1391,22 @@ export function planInstallSet(
     });
     problems.push(...result.problems);
     warnings.push(...result.warnings);
+    tables.push(...result.tables);
     if (result.problems.length > 0) break;
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
-    tables.push(...result.tables);
     lock = result.lock;
   }
   if (problems.length === 0) {
     problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
   }
-  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+  // The tables stay: a name that is taken is changed there.
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables };
+  // Once all are there: one of them may answer what another asks for.
+  const said = new Set(
+    inputs.flatMap(({ extension }) => nowUnanswered(lacking, lock, extension.key)),
+  );
+  warnings.push(...said);
   return {
     changes: [...done].map(([path, content]) => ({ path, content })),
     lock,
@@ -1229,8 +1427,13 @@ export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
   const warnings: string[] = [];
   const tables: RemoveResult["tables"] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  const lacking = unanswered(lock);
   for (const input of inputs) {
-    const result = planRemove({ ...input, projectFile: overlay(input.projectFile, done) });
+    const result = planRemove({
+      ...input,
+      projectFile: overlay(input.projectFile, done),
+      checkServices: false,
+    });
     problems.push(...result.problems);
     warnings.push(...result.warnings);
     if (result.problems.length > 0) break;
@@ -1239,6 +1442,7 @@ export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
     lock = result.lock;
   }
   if (problems.length > 0) return { changes: [], lock, problems, warnings, tables: [] };
+  warnings.push(...nowUnanswered(lacking, lock));
   return {
     changes: [...done].map(([path, content]) => ({ path, content })),
     lock,

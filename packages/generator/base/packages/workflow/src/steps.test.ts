@@ -493,14 +493,18 @@ describe("what the journal shows of an argument", () => {
       masked({
         url: "https://user:pass@shop.test/hooks/paid?key=a-secret#at",
         list: ["http://shop.test/a?b=c", "HTTPS://Shop.test/x"],
-        note: "see https://shop.test/?key=a-secret",
+        note: "see https://shop.test/?key=a-secret (or https://shop.test).",
       }),
     ).toEqual({
       url: "https://shop.test/hooks/paid",
       list: ["http://shop.test/a", "https://shop.test/x"],
-      // Only a value that is an address: a sentence that holds one stays as it is.
-      note: "see https://shop.test/?key=a-secret",
+      // In the text of a message too, whose words stay.
+      note: "see https://shop.test/ (or https://shop.test).",
     });
+    expect(masked("https://shop.test/x then https://eve:pass@shop.test/y")).toBe(
+      "https://shop.test/x then https://shop.test/y",
+    );
+    expect(masked("https://shop.test/x?key=a secret")).toBe("https://shop.test/x");
     expect(masked("https://[broken?key=a-secret")).toBe("https://[broken");
   });
 });

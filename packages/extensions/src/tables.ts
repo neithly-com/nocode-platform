@@ -64,6 +64,15 @@ export function tableNameOf(content: string) {
 }
 
 /**
+ * Whether a file of a project declares the table `name` in the schema every extension writes in:
+ * `wf.table("runs", …)` is in a schema of its own.
+ */
+export const declaresTable = (text: string, name: string) =>
+  new RegExp(
+    `(?:\\bpgTable|\\b(?:snake|camel)Case\\s*\\.\\s*table|(?<![.\\w$])table)\\(\\s*["'\`]${name}["'\`]`,
+  ).test(text);
+
+/**
  * The file with the table and the columns renamed, or why it cannot be: a name that is not
  * a lower-case SQL name, a column the table does not have, two columns of one name.
  */

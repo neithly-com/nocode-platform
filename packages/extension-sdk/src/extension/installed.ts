@@ -4,6 +4,7 @@ import type { ExtensionHook, NestImport } from "../hook/define-hook";
 import type { ExtensionNode } from "../node/define-node";
 import type { ExtensionProvider } from "../provider/define-provider";
 import type { Access, ExtensionRoute, RateLimit } from "../route/define-route";
+import type { ServiceAnswer } from "../service/service";
 import { readSettings, type SettingVariable } from "../settings/read-settings";
 import type { Settings } from "../settings/setting";
 import type { ExtensionContext } from "./context";
@@ -24,6 +25,10 @@ export type InstalledExtension = {
   hooks?: readonly ExtensionHook[];
   /** Its events, by the name of their file (`payment-received`): what its `emit` finds them in. */
   events?: Readonly<Record<string, ExtensionEvent>>;
+  /** The services it answers because the project chose it to (ADR 0104): `email.answer(…)`. */
+  answers?: readonly ServiceAnswer[];
+  /** The services the project lets it use, by name (ADR 0104): `email`. */
+  allows?: readonly string[];
   /** What binds it to the engine of the application, made by `./workflow`: imported with the rest. */
   modules?: readonly NestImport[];
   /**

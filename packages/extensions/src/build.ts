@@ -11,7 +11,9 @@ import {
   type PlanOperation,
   planKey,
 } from "./plan";
+import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
 import { providerName, withTablePrefix } from "./short-writing";
+import { nameProblems } from "./table-names";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -270,6 +272,9 @@ export function buildPlans(
         ([pattern, condition]) => !matchesGlob(path, pattern) || condition({ settings, target }),
       ),
     );
+    problems.push(
+      ...nameProblems(Object.fromEntries(copied.map((path) => [path, files[path]!])), slug),
+    );
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
     if (Object.keys(catalog).length > 0) operations.push({ op: "dependency", catalog });
@@ -321,6 +326,18 @@ export function buildPlans(
         problems.push(`${file}: no export default event("…", …), its text written as a string`);
       } else operations.push({ op: "event", file, label });
       if (problem !== undefined) problems.push(problem);
+    }
+    for (const file of copied) {
+      const problem = sdkImportProblem(file, files[file]!);
+      if (problem !== undefined) problems.push(problem);
+    }
+    const asked = new Set(copied.flatMap((file) => servicesAsked(file, files[file]!)));
+    for (const service of [...asked].sort()) operations.push({ op: "ask", service });
+    for (const file of of(".answer.ts")) {
+      const service = serviceAnswered(files[file]!);
+      if (service === undefined) {
+        problems.push(`${file}: no export default email.answer({ … }), of a service of the SDK`);
+      } else operations.push({ op: "answer", service, file });
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {

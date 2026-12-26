@@ -92,6 +92,7 @@ function instance() {
   bellModule(join(dir, "bell"));
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
   relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
+  tableModule(join(dir, "shelf"));
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
   relatedModule(join(dir, "rival"), "rival", {
@@ -247,6 +248,24 @@ function relatedModule(
     writeFileSync(join(folder, path), JSON.stringify(content));
   }
   writeFileSync(join(folder, file), "export default 1;\n");
+}
+
+/** A module with a table, `shelf_books`. */
+function tableModule(folder: string) {
+  relatedModule(folder, "shelf", { permissions: { tables: ["shelf_books"] } });
+  const file = "src/books.table.ts";
+  writeFileSync(join(folder, file), `export const books = snakeCase.table("shelf_books", {});\n`);
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: [file] },
+        { op: "table", name: "shelf_books", file },
+      ],
+    }),
+  );
 }
 
 /** A module whose only contribution is a hook, at `nestjs.imports@1`. */
@@ -735,6 +754,42 @@ describe("adding a module to a project", () => {
         settings: { loud: true },
       }),
     ]);
+  });
+});
+
+describe("a table of the project with the name of one of the module (#1969)", () => {
+  const project = {
+    ...PROJECT,
+    "pnpm-workspace.yaml": `${PROJECT["pnpm-workspace.yaml"]}  drizzle-orm: 1.0.0-rc.5\n`,
+    "packages/db/package.json": "{}",
+    "packages/db/src/schema.ts": "export {};\n",
+  };
+  const path = "packages/db/src/tables/shelf-books.table.ts";
+  const own = {
+    [path]: `export const shelfBooksTable = snakeCase.table(\n  "shelf_books",\n  {},\n);\n`,
+  };
+  const body = { branch: "main", apps: ["api"], settings: {} };
+
+  it("is said before anything is written, in the drafts too, until the table is renamed", async () => {
+    const problems = [expect.stringContaining(`a table shelf_books already, in ${path}`)];
+    const { extensions, commits } = service({ ...project, ...own });
+    const refused = await extensions.preview("p", "alice--shelf", body);
+    expect(refused.problems).toEqual(problems);
+    // The names are given still, or there would be nothing to rename.
+    expect(refused.renamable.map((table) => table.name)).toEqual(["shelf_books"]);
+    const { extensions: draft } = service(project, { drafted: own });
+    expect((await draft.preview("p", "alice--shelf", body)).problems).toEqual(problems);
+    expect(commits).toEqual([]);
+
+    const tables = { shelf_books: { name: "shelf_titles" } };
+    const renamed = await extensions.preview("p", "alice--shelf", { ...body, tables });
+    expect(renamed.problems).toEqual([]);
+  });
+
+  it("is not looked for outside the tables of the project", async () => {
+    const elsewhere = { "apps/api/src/books.ts": `const label = table("shelf_books");\n` };
+    const { extensions } = service({ ...project, ...elsewhere });
+    expect((await extensions.preview("p", "alice--shelf", body)).problems).toEqual([]);
   });
 });
 
@@ -1331,5 +1386,25 @@ describe("an extension that sends events (ADR 0097)", () => {
     expect(preview.said).toEqual([
       expect.objectContaining({ message: { code: "stillUses", path: USER, event: "rung" } }),
     ]);
+  });
+});
+
+describe("an extension that asks for a service the project answers (ADR 0104)", () => {
+  it("leaves the file of the project as it is, a draft included", async () => {
+    const file = "apps/api/src/email.answer.ts";
+    const lock = JSON.stringify({ version: 9, extensions: {}, services: { email: "project" } });
+    const add = { branch: "main", apps: ["api"], settings: { loud: false } };
+    const written = async (project: Record<string, string>, drafted?: Record<string, string>) => {
+      const { extensions, commits } = service(
+        { ...PROJECT, [LOCK_FILE]: lock, ...project },
+        { drafted },
+      );
+      await extensions.add("p", "alice--hello", add);
+      return commits[0]!.changes.map((change) => change.path);
+    };
+    // Its file to fill in, once.
+    expect(await written({})).toContain(file);
+    expect(await written({ [file]: "// ours\n" })).not.toContain(file);
+    expect(await written({}, { [file]: "// ours, not committed\n" })).not.toContain(file);
   });
 });
