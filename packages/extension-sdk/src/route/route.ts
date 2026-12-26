@@ -4,10 +4,10 @@ import type { AuthUser, ExtensionRequest } from "../extension/context";
 import { givenBy, type HandlerContext } from "../extension/register";
 import { type Described, type SchemaOf, schemaOf } from "../extension/shape";
 import {
-  type Access,
   defineRoute,
   type ExtensionRoute,
   type HttpMethod,
+  type RouteAccess,
   type RouteContext,
   type RouteInput,
 } from "./define-route";
@@ -48,8 +48,8 @@ export function reply(status: number, body?: unknown, headers?: Record<string, s
   return new Reply(status, body, headers);
 }
 
-export type RouteOptions<A extends Access, Body, Query, Params, Headers, Output> = {
-  /** Who may call it: `public`, `key` (the key of the application), `user`, or `{ role }`. */
+export type RouteOptions<A extends RouteAccess, Body, Query, Params, Headers, Output> = {
+  /** Who may call it: `public`, `key` (the key of the application) or `user`. */
   access: A;
   /** One line, shown in the console and in the OpenAPI document. */
   summary?: string;
@@ -70,7 +70,7 @@ export type RouteOptions<A extends Access, Body, Query, Params, Headers, Output>
 
 export type RouteHandlerContext<
   P extends string,
-  A extends Access,
+  A extends RouteAccess,
   Body,
   Query,
   Params,
@@ -97,7 +97,7 @@ type Any = Described | undefined;
 function routeOf(method: HttpMethod) {
   function route<
     const P extends `/${string}`,
-    const A extends Access,
+    const A extends RouteAccess,
     Body extends Described | undefined = undefined,
     Query extends Described | undefined = undefined,
     Params extends Described | undefined = undefined,
@@ -113,8 +113,10 @@ function routeOf(method: HttpMethod) {
   // What the types above say of the handler holds because each part is read by its schema first.
   function route(
     path: `/${string}`,
-    options: RouteOptions<Access, Any, Any, Any, Any, Any>,
-    handler: (context: RouteHandlerContext<`/${string}`, Access, Any, Any, Any, Any>) => unknown,
+    options: RouteOptions<RouteAccess, Any, Any, Any, Any, Any>,
+    handler: (
+      context: RouteHandlerContext<`/${string}`, RouteAccess, Any, Any, Any, Any>,
+    ) => unknown,
   ): ExtensionRoute {
     const names = [...path.matchAll(/:([A-Za-z0-9_]+)/g)].map((match) => match[1]!);
     const params: Described | undefined =

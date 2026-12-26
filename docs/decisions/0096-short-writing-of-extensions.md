@@ -26,6 +26,13 @@ database and of the settings. The SDK itself was three files, one of them of mor
 - **An error is thrown**, `throw error(404, "No such order")`, and answers with a message and a code
   that stays when the message changes. **What a route gives back is checked** against its `output`
   and cut to it: a column that is not in it never leaves.
+- **A route asks for no role** (#1973): `access` is `public`, `key` or `user`. An author cannot know
+  the names of the roles of a project, so a route that asked for `admin` would refuse everybody
+  where the role is called otherwise. The developer may ask for one in the project, route by route,
+  and `defineRoute` still takes one, for the extensions already published.
+- **Another extension is imported by its id** (#1972):
+  `import { sendMail } from "#extensions/neithly-com/mail"`, and `optional()` takes the same text.
+  Not built yet: #1857.
 - **A folder per subject** in `packages/extension-sdk/src`, with the function an author calls beside
   what runs it. What needs a package a project may lack is an entry of its own (`./table` needs
   Drizzle, `./nestjs` needs Nest), and is copied only where that package is.
@@ -47,6 +54,8 @@ flowchart LR
 - The method and the path in one text, `route("POST /auth/login")`: nothing completes it.
 - Chained calls (`route.post().body().handle()`) and classes with decorators: longer to read, and
   each step is one more thing to know.
+- `@neithly/mail` for the import of another extension: it is not its id, and it is the name of a
+  package of npm, which could belong to somebody else.
 - Types written by a command at each change: one more thing to run, wrong until it is run again.
 
 ## Consequences
