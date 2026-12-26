@@ -444,7 +444,7 @@ export function planInstall(input: InstallInput): InstallResult {
   // both changed it.
   const files: string[] = [];
   const merges: FileMerge[] = [];
-  const shown: { original: string; file: string; content: string }[] = [];
+  const shown: { original: string; file: string; name: string; content: string }[] = [];
   const inProject = (path: string, text: string | undefined) =>
     text === undefined ? undefined : asInstalled(path, text, extension.slug);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
@@ -482,9 +482,14 @@ export function planInstall(input: InstallInput): InstallResult {
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
         } else {
-          // On an update, the names are those the project's file has: the person may have renamed.
-          shown.push({ original: table.name, file: path, content: ours ?? renamed.content });
           theirs = renamed.content;
+          // On an update, a name the person gave stays; one they left alone follows the author's.
+          const taken = ours === undefined || ancestor === undefined || ours === ancestor;
+          const content = taken ? theirs : ours;
+          const own = tableNameOf(content);
+          const kept = ancestor === undefined || own !== tableNameOf(ancestor);
+          const name = (kept ? own : tableNameOf(theirs)) ?? table.name;
+          shown.push({ original: table.name, file: path, name, content });
         }
       }
       if (ours !== undefined && ancestor !== undefined && ours !== ancestor && ours !== theirs) {
@@ -654,7 +659,7 @@ export function planInstall(input: InstallInput): InstallResult {
   }
 
   const nameOf = (original: string, file: string) =>
-    tableNameOf(shown.find((each) => each.file === file)?.content ?? "") ?? original;
+    shown.find((each) => each.file === file)?.name ?? original;
   // Two tables of one name in a database: the second would fail at the migration.
   const takenBy = new Map(
     Object.entries(lock.extensions).flatMap(([key, locked]) =>
@@ -731,9 +736,9 @@ export function planInstall(input: InstallInput): InstallResult {
     problems,
     warnings,
     merges,
-    tables: shown.map(({ original, content }) => ({
+    tables: shown.map(({ original, name, content }) => ({
       original,
-      name: tableNameOf(content) ?? original,
+      name,
       columns: columnsOf(content),
     })),
   };

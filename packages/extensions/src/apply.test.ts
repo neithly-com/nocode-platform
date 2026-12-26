@@ -485,6 +485,47 @@ describe("installing a module", () => {
       expect(rangeAfter(project, both)).toBe("^3.0.0");
     });
   });
+
+  it("follows in the lock a table the author renamed, and keeps the name a person gave (#1959)", () => {
+    const table = (name: string) =>
+      `export const users = defineTable(\n  snakeCase.table("${name}", {\n    id: uuid().primaryKey(),\n  }),\n);\n`;
+    const old = { ...EXTENSION_FILES, "src/users.table.ts": table("basic_auth_users") };
+    const next = { ...EXTENSION_FILES, "src/users.table.ts": table("basic_auth_people") };
+    const from = (files: Record<string, string>) => (path: string) => files[path];
+    const newer = plan(true);
+    const update = (project: Record<string, string>) => {
+      const result = install(project, {
+        extension: { ...basicAuth, version: "1.1.0" },
+        plan: {
+          ...newer,
+          operations: newer.operations.map((each) =>
+            each.op === "table" ? { ...each, name: "basic_auth_people" } : each,
+          ),
+        },
+        extensionFile: from(next),
+        baseFile: from(old),
+      });
+      expect(result.problems).toEqual([]);
+      const lock = readLock(applied(project, result.changes)[LOCK_FILE]);
+      return [result.tables[0]?.name, lock.extensions["neithly-com--basic-auth"]?.tables[0]?.name];
+    };
+    const first = applied(PROJECT, install(PROJECT, { extensionFile: from(old) }).changes);
+    expect(update(first)).toEqual(["basic_auth_people", "basic_auth_people"]);
+
+    // Another change of the person in the file is merged with the new name.
+    const file = "packages/neithly-com--basic-auth/src/users.table.ts";
+    const touched = { ...first, [file]: `${first[file]}// mine\n` };
+    expect(update(touched)).toEqual(["basic_auth_people", "basic_auth_people"]);
+
+    const named = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile: from(old),
+        renames: { basic_auth_users: { name: "members" } },
+      }).changes,
+    );
+    expect(update(named)).toEqual(["members", "members"]);
+  });
 });
 
 describe("the hook points of an application (ADR 0076)", () => {
