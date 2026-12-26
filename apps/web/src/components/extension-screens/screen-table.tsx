@@ -247,7 +247,17 @@ export function TableView({ component, where }: { component: TableComponent; whe
   // the label of the option that carries them: the legend explains them (#1906).
   const marks = [
     ...new Map(
-      [...new Set(columns.flatMap((column) => (column.extend ? [column.extend] : [])))]
+      [
+        ...new Set(
+          columns.flatMap((column) => [
+            ...(column.extend ? [column.extend] : []),
+            // The slot of each icon (the scope of one action) carries marks too.
+            ...column.cells.flatMap((cell) =>
+              cell.type === "field" && cell.extend ? [cell.extend.at] : [],
+            ),
+          ]),
+        ),
+      ]
         .flatMap((at) => filling(where.screens, at, "multiple"))
         .flatMap((contribution) =>
           contribution.screen.body.flatMap((part) =>
