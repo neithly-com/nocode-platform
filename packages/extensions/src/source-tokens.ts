@@ -20,14 +20,41 @@ function sameQuotes(token: string) {
   return JSON.stringify(token.slice(1, -1).replace(/\\'/g, "'"));
 }
 
-/** The tokens of a code, the same whatever its formatter: no comment, no comma nor `;` at an end. */
-export function tokensOf(text: string) {
+/** A token and where it is in the code. */
+export type PlacedToken = { token: string; from: number; to: number };
+
+/** The tokens of a code and their places: no comment, no comma nor `;` at an end. */
+export function placedTokensOf(text: string): PlacedToken[] {
   const tokens = [...text.matchAll(TOKEN)]
-    .map(([token]) => sameQuotes(token))
-    .filter((token) => !SILENT.test(token) && token !== ";");
+    .map(({ 0: raw, index }) => ({ token: sameQuotes(raw), from: index, to: index + raw.length }))
+    .filter(({ token }) => !SILENT.test(token) && token !== ";");
   return tokens.filter(
-    (token, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1] ?? ""),
+    ({ token }, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1]?.token ?? ""),
   );
+}
+
+/** The same without their places: what two codes are compared by, whatever their formatter. */
+export const tokensOf = (text: string) => placedTokensOf(text).map(({ token }) => token);
+
+/** The value of a string written alone: none for a template with a value in it, or any other code. */
+export function stringOf(tokens: readonly string[] | undefined) {
+  const [token, ...more] = tokens ?? [];
+  if (token === undefined || more.length > 0 || !token.startsWith('"')) return undefined;
+  try {
+    return JSON.parse(token) as string;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The file that `file` imports from `from`, by its path in the package: `./paid.event` is `src/paid.event.ts`. */
+export function importedFile(file: string, from: string) {
+  const path = file.split("/").slice(0, -1);
+  for (const part of from.split("/")) {
+    if (part === "..") path.pop();
+    else if (part !== ".") path.push(part);
+  }
+  return `${path.join("/").replace(/\.ts$/, "")}.ts`;
 }
 
 /** What is between the bracket at `open` and its own closing one, cut at its commas. */
