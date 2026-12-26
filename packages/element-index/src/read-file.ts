@@ -7,7 +7,7 @@ import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
 import { CONTROLLER_FILE, hasUnreadRoute, readRouteFlows, readRoutes } from "./routes";
 import { said } from "./say";
-import { shapeOf } from "./schema-fields";
+import { fieldsOf, shapeOf } from "./schema-fields";
 import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
@@ -676,23 +676,48 @@ function readNodeFunctions(path: string, source: Source): NodeFunction[] {
   });
 }
 
-/** The node of a `*.node.ts`, `export default defineNode({ … })`: none when written otherwise. */
+/** The name and the options of `node("Hash a password", { … }, …)`, of `defineNode({ … })`. */
+function nodeSettings(call: SyntaxNode, source: Source) {
+  const [first, second] = argumentsOf(call);
+  const callee = source.path(calleeOf(call))?.join(".");
+  if (callee === "defineNode") {
+    const settings = source.properties(first);
+    const fieldLabels = [...source.properties(settings.get("fields"))].map(
+      ([name, field]) => [name, labelOf(source.properties(field).get("label"), source)] as const,
+    );
+    const schema = shapeOf(settings.get("input"), source);
+    return { settings, name: settings.get("name"), schema, fieldLabels };
+  }
+  if (callee !== "node") return undefined;
+  // Each field is `field("Password", z.string())`: its name, then its schema.
+  const settings = source.properties(second);
+  const partsOf = (value: SyntaxNode) =>
+    value.name === "CallExpression" && source.path(calleeOf(value))?.join(".") === "field"
+      ? argumentsOf(value)
+      : [];
+  const fields = fieldsOf(settings.get("input"), source, (value) => partsOf(value)[1] ?? value);
+  const fieldLabels = [...source.properties(settings.get("input"))].map(
+    ([name, value]) => [name, labelOf(partsOf(value)[0], source)] as const,
+  );
+  return { settings, name: first, schema: fields && { fields }, fieldLabels };
+}
+
+/** The node of a `*.node.ts`, exported by default: none when written otherwise. */
 function readNodes(path: string, source: Source): IndexedNode[] {
   const exported = source.top
     .getChildren("ExportDeclaration")
     .find((node) => children(node).some((child) => source.of(child) === "default"));
   const call = exported && children(exported).find((child) => child.name === "CallExpression");
-  if (!call || source.path(calleeOf(call))?.join(".") !== "defineNode") return [];
-  const settings = source.properties(argumentsOf(call)[0]);
-  const label = labelOf(settings.get("name"), source);
+  const read = call && nodeSettings(call, source);
+  if (!read) return [];
+  const { settings, schema } = read;
+  const label = labelOf(read.name, source);
   const description = labelOf(settings.get("description"), source);
   const category = source.string(settings.get("category"));
   const icon = source.string(settings.get("icon"));
-  const schema = shapeOf(settings.get("input"), source);
-  const fieldLabels = [...source.properties(settings.get("fields"))].flatMap(([name, field]) => {
-    const label = labelOf(source.properties(field).get("label"), source);
-    return label ? [[name, label] as const] : [];
-  });
+  const fieldLabels = read.fieldLabels.flatMap(([name, label]) =>
+    label ? [[name, label] as const] : [],
+  );
   return [
     {
       kind: "node",
@@ -743,13 +768,21 @@ const SERIALS = new Set(["serial", "smallserial", "bigserial"]);
 /** The helper of the generated `@repo/db` that marks a column private: `privateColumn(text("x"))`. */
 export const PRIVATE_COLUMN = "privateColumn";
 
+/** The same in the short writing of an extension: `secret(text())`, of `@repo/extension-sdk/table`. */
+export const SECRET_COLUMN = "secret";
+/** Whether `secret` is that of the SDK: a project may have a function of its own by that name. */
+const fromSdkTable = (source: Source) =>
+  /^(@neithly\/sdk|@repo\/extension-sdk)\/table$/.test(importsOf(source)[SECRET_COLUMN] ?? "");
+
 /**
  * What a column is made of, under `privateColumn(…)` when it is private: the builder it wraps, or
  * the node itself. The edits of a column work on that builder.
  */
 export function unwrapPrivate(node: SyntaxNode, source: Source) {
   if (node.name !== "CallExpression") return { node, private: false };
-  if (source.path(calleeOf(node))?.join(".") !== PRIVATE_COLUMN) return { node, private: false };
+  const callee = source.path(calleeOf(node))?.join(".");
+  const marks = callee === PRIVATE_COLUMN || (callee === SECRET_COLUMN && fromSdkTable(source));
+  if (!marks) return { node, private: false };
   const inner = argumentsOf(node)[0];
   return inner ? { node: inner, private: true } : { node, private: false };
 }
