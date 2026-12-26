@@ -46,7 +46,9 @@ import {
   marketplaceDocsSchema,
   marketplaceSchema,
   projectExtensionsSchema,
+  projectServicesSchema,
   removeProjectExtensionSchema,
+  setProjectServicesSchema,
   setRouteOverridesSchema,
 } from "@repo/schemas";
 import { z } from "zod";
@@ -335,5 +337,29 @@ export class ExtensionsController {
     @Body({ schema: setRouteOverridesSchema }) body: z.output<typeof setRouteOverridesSchema>,
   ) {
     return this.projectExtensions.setOverrides(projectId, extensionId, body);
+  }
+
+  /** The services the extensions of a branch ask for (ADR 0104), who answers and who may use them. */
+  @Get("projects/:projectId/services")
+  @SerializeOptions({ schema: projectServicesSchema })
+  @ApiOkResponse({ standardSchema: projectServicesSchema.meta({ id: "ProjectServices" }) })
+  listProjectServices(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Query({ schema: branchQuery }) { branch }: z.output<typeof branchQuery>,
+  ) {
+    return this.projectExtensions.services(projectId, branch);
+  }
+
+  /** Chooses who answers the services of a branch, and which extensions may use them, as its drafts. */
+  @Put("projects/:projectId/services")
+  @HttpCode(201)
+  @SerializeOptions({ schema: addedExtensionSchema })
+  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
+  @ApiConflictResponse({ description: "Who is chosen does not answer it, or a protected branch" })
+  setProjectServices(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: setProjectServicesSchema }) body: z.output<typeof setProjectServicesSchema>,
+  ) {
+    return this.projectExtensions.setServices(projectId, body);
   }
 }

@@ -6,7 +6,6 @@ import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
-  answerFile,
   engineFile,
   eventConstant,
   eventName,
@@ -23,6 +22,7 @@ import {
   planInstallSet,
   planOverrides,
   planRemoveSet,
+  planServices,
   pluggedHooks,
   readLock,
   SDK_FOLDER,
@@ -43,6 +43,14 @@ import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions
 import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
+  answerersOf,
+  answerFile,
+  PROJECT_ANSWERS,
+  SERVICES,
+  servicesAskedBy,
+  unansweredIn,
+} from "@repo/extensions/services";
+import {
   ExtensionStore,
   type InstalledExtension,
   readExtensionFile,
@@ -54,7 +62,10 @@ import type {
   ExtensionPreview,
   ExtensionRemoval,
   ProjectExtensions,
+  ProjectServices,
   RemoveProjectExtension,
+  ServiceName,
+  SetProjectServices,
   SetRouteOverrides,
 } from "@repo/schemas";
 
@@ -102,6 +113,19 @@ export class RoutesNotChanged extends ConflictException {
     super({
       statusCode: 409,
       problem: "routes_not_changed",
+      message,
+      problems,
+      said: saidOf(problems),
+    });
+  }
+}
+
+/** Why the services of a branch cannot be chosen so. */
+export class ServicesNotChanged extends ConflictException {
+  constructor(message: string, problems: string[]) {
+    super({
+      statusCode: 409,
+      problem: "services_not_changed",
       message,
       problems,
       said: saidOf(problems),
@@ -227,6 +251,7 @@ export class ProjectExtensionsService {
         providers: [],
         hooks: [],
         dependencies: [],
+        services: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -270,11 +295,96 @@ export class ProjectExtensionsService {
       dependencies: plan.operations.flatMap((each) =>
         each.op === "dependency" ? Object.keys(each.catalog) : [],
       ),
+      services: this.servicesOf(slug, result.lock, work.lock, set),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /** The services the extensions of a set ask for, as `lock` would have them; `now` is the branch. */
+  private servicesOf(
+    slug: string,
+    lock: Lock,
+    now: Lock,
+    set: ExtensionPreview["set"],
+  ): ExtensionPreview["services"] {
+    // The one asked for first, then those it brings; not those it leaves as they are.
+    const written = set.filter(({ key, action }) => key === slug || action !== "keep");
+    return written.toReversed().flatMap(({ key, name }) =>
+      servicesAskedBy(lock, key).map((service) => ({
+        extension: key,
+        extensionName: name,
+        service,
+        allowed: now.extensions[key]?.asks?.includes(service)
+          ? (now.extensions[key].allows ?? []).includes(service)
+          : null,
+        ...this.answersOf(lock, service),
+        unanswered: unansweredIn(lock, key, service),
+      })),
+    );
+  }
+
+  /** Who answers a service, and who can. */
+  private answersOf(lock: Lock, service: ServiceName) {
+    const named = (key: string) => ({
+      key,
+      name: key === PROJECT_ANSWERS ? null : this.nameOf(key),
+    });
+    const who = lock.services?.[service];
+    return {
+      who: who === undefined ? null : named(who),
+      options: answerersOf(lock, service).map(named),
+    };
+  }
+
+  /** The services the extensions of a branch ask for, who answers and who may use them (ADR 0104). */
+  async services(projectId: string, branch: string): Promise<ProjectServices> {
+    const { read } = await this.drafts.shown(projectId, branch);
+    const lock = await this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
+    const services = SERVICES.flatMap((service) => {
+      const askedBy = Object.entries(lock.extensions).flatMap(([key, locked]) =>
+        servicesAskedBy(lock, key).includes(service)
+          ? [
+              {
+                key,
+                id: locked.id,
+                name: this.nameOf(key),
+                allowed: (locked.allows ?? []).includes(service),
+                unanswered: unansweredIn(lock, key, service),
+              },
+            ]
+          : [],
+      );
+      return askedBy.length === 0 ? [] : [{ service, ...this.answersOf(lock, service), askedBy }];
+    });
+    return { branch, services };
+  }
+
+  /**
+   * Chooses who answers the services of a branch and who may use them, as its drafts: the lock file,
+   * the lists of its applications, and the file to fill in where the code of the project answers.
+   */
+  async setServices(projectId: string, { branch, services, allow }: SetProjectServices) {
+    await this.branchCommits.refuseProtected(projectId, branch);
+    const shown = await this.drafts.shown(projectId, branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const lock = await this.lockOf(projectId, branch, reader);
+    const apps = [...new Set(Object.values(lock.extensions).flatMap((locked) => locked.apps))];
+    const project = await this.projectFiles(projectId, branch, [], apps, reader);
+    const result = planServices({
+      ...(services ? { services } : {}),
+      ...(allow ? { allows: allow } : {}),
+      projectFile: (path) => project.get(path),
+      sdkFiles: sdkFiles(),
+    });
+    if (result.problems.length > 0) {
+      throw new ServicesNotChanged("The services cannot change so", result.problems);
+    }
+    const changes = await this.changed(projectId, branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, branch, shown, changes);
+    return { branch, files, extensions: Object.keys(allow ?? {}) };
   }
 
   /** The name of an extension of a project: its key when the instance no longer has it. */
@@ -748,6 +858,7 @@ export class ProjectExtensionsService {
     });
     const previous = lock.extensions[slug];
     const none = {
+      lock,
       resolution,
       settings,
       key,
@@ -820,6 +931,8 @@ export class ProjectExtensionsService {
     for (const install of installs) install.usedInProject = usedInProject;
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,
+      ...(body.services ? { services: body.services } : {}),
+      ...(body.allow ? { allows: body.allow } : {}),
     });
     if (unread.length > 0) {
       result.problems.push(
@@ -1149,9 +1262,7 @@ export class ProjectExtensionsService {
       // Whether the application has the engine the events of an extension go to.
       ...[...folders].map(engineFile),
       // What the project answers itself: a file that is there is never written again.
-      ...[...folders].flatMap((folder) =>
-        Object.keys(lock.services ?? {}).map((service) => answerFile(folder, service)),
-      ),
+      ...[...folders].flatMap((folder) => SERVICES.map((service) => answerFile(folder, service))),
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

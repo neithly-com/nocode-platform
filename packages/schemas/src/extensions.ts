@@ -303,6 +303,52 @@ export const marketplaceDocsSchema = z.object({
   changelog: z.string().nullable(),
 });
 
+// ----- The services the extensions ask of a project (ADR 0104) -----
+
+export const serviceNameSchema = z.enum(["email", "files", "notify", "ai"]);
+export type ServiceName = z.infer<typeof serviceNameSchema>;
+
+/** Who answers each service named: the key of an extension of the branch, `project`, or null for nobody. */
+const serviceAnswersSchema = z.partialRecord(serviceNameSchema, z.string().max(100).nullable());
+
+/** The services each extension named may use, by its key. */
+const allowedServicesSchema = z.record(z.string().max(100), z.array(serviceNameSchema).max(4));
+
+/** Who can answer a service: an extension by its key, or the code of the project, with no name. */
+const answererSchema = z.object({ key: z.string(), name: z.string().nullable() });
+
+/** Choosing who answers the services of a branch, and who may use them: written as drafts. */
+export const setProjectServicesSchema = z.object({
+  branch: branchNameSchema,
+  services: serviceAnswersSchema.optional(),
+  /** In place of those it had: an extension left out keeps them. */
+  allow: allowedServicesSchema.optional(),
+});
+export type SetProjectServices = z.infer<typeof setProjectServicesSchema>;
+
+/** The services asked for on a branch, its drafts included. */
+export const projectServicesSchema = z.object({
+  branch: z.string(),
+  services: z.array(
+    z.object({
+      service: serviceNameSchema,
+      who: answererSchema.nullable(),
+      options: z.array(answererSchema),
+      askedBy: z.array(
+        z.object({
+          key: z.string(),
+          id: z.string(),
+          name: z.string(),
+          allowed: z.boolean(),
+          /** Its applications where no one answers: who is chosen is not in them. */
+          unanswered: z.array(z.string()),
+        }),
+      ),
+    }),
+  ),
+});
+export type ProjectServices = z.infer<typeof projectServicesSchema>;
+
 // ----- The modules of a project (ADR 0051) -----
 
 /** Adding a module to applications of a project, from a branch, with its settings. */
@@ -338,6 +384,13 @@ export const addExtensionSchema = z.object({
    * goes on. Only the console sends it; an extension a verified author declared stays refused.
    */
   allowDeclared: z.boolean().optional(),
+  /**
+   * The services each extension written may use (ADR 0104), by its key, in place of those it had.
+   * One left out keeps what was agreed to, and a new service waits.
+   */
+  allow: allowedServicesSchema.optional(),
+  /** Who answers a service from now on: see `setProjectServicesSchema`. */
+  services: serviceAnswersSchema.optional(),
 });
 export type AddExtension = z.infer<typeof addExtensionSchema>;
 
@@ -388,6 +441,20 @@ export const extensionPreviewSchema = z.object({
     }),
   ),
   dependencies: z.array(z.string()),
+  /** The services the extensions written ask for (ADR 0104), as they would be. */
+  services: z.array(
+    z.object({
+      extension: z.string(),
+      extensionName: z.string(),
+      service: serviceNameSchema,
+      /** What the branch says now of its use; null for a service it does not ask for yet. */
+      allowed: z.boolean().nullable(),
+      who: answererSchema.nullable(),
+      options: z.array(answererSchema),
+      /** Its applications where no one answers. */
+      unanswered: z.array(z.string()),
+    }),
+  ),
   /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
   set: z.array(
     z.object({
