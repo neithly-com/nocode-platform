@@ -1,3 +1,4 @@
+import { readChangelog } from "@repo/extensions/changelog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -609,6 +610,36 @@ function Brings({
   );
 }
 
+const NoNotes = () => {
+  const { t } = useTranslation("extensions");
+  return <span className="text-muted-foreground">{t("page.versionDetail.noNotes")}</span>;
+};
+
+/** What the changelog says of one version: the registry gives its address, the API its text. */
+function VersionNotes({ listed, version }: { listed: MarketplaceItem; version: string }) {
+  const { t, i18n } = useTranslation("extensions");
+  const docs = useReadMarketplaceDocs(
+    listed.key,
+    { version, language: i18n.language.slice(0, 2) },
+    { query: { retry: false } },
+  );
+  if (docs.data === undefined) {
+    return (
+      <span className="text-muted-foreground">
+        {t(docs.isError ? "page.versionDetail.notesFailed" : "page.versionDetail.notesLoading")}
+      </span>
+    );
+  }
+  const note = readChangelog(docs.data.changelog ?? "").find((each) => each.version === version);
+  if (note === undefined) return <NoNotes />;
+  return (
+    <Readme
+      source={note.text}
+      repository={githubRepository(`https://github.com/${listed.repository}`)}
+    />
+  );
+}
+
 /** The versions the marketplace lists, with the one installed; the update of one it does not list. */
 function Versions({
   extension,
@@ -657,12 +688,9 @@ function Versions({
         <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
           <Fact term={t("page.versionDetail.notes")} stacked>
             {version.docs.changelog ? (
-              <Readme
-                source={version.docs.changelog}
-                repository={githubRepository(`https://github.com/${listed.repository}`)}
-              />
+              <VersionNotes listed={listed} version={version.version} />
             ) : (
-              <span className="text-muted-foreground">{t("page.versionDetail.noNotes")}</span>
+              <NoNotes />
             )}
           </Fact>
           {installed !== undefined && version.version !== installed && (

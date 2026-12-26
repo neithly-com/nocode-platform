@@ -357,7 +357,9 @@
       "requires": "Extensions needed",
       "noChange": "Same as the installed version",
       "needs": "Needs",
-      "checks": "Checked"
+      "checks": "Checked",
+      "notesLoading": "Reading the notes…",
+      "notesFailed": "The notes could not be read."
     }
   },
   "maintenance": {
@@ -565,5 +567,30 @@
     "apply": "Apply as drafts",
     "applying": "Writing…",
     "failed": "The settings were not applied: {{reason}}"
+  },
+  "updates": {
+    "title": "Names that disappear",
+    "found": "What the tool finds",
+    "gone": "No longer in {{version}}",
+    "lost": "Lost if you do nothing",
+    "kind": {
+      "table": "Table",
+      "column": "Column",
+      "variable": "Variable",
+      "setting": "Setting"
+    },
+    "loss": {
+      "table": "The table and all its rows, in every environment",
+      "column": "Its values, in every environment",
+      "variable": "Its value: it is no longer read",
+      "setting": "Your choice: it is no longer read"
+    },
+    "rename": "If it is a rename, choose “Rename of…” when the tool writes the migration, and copy the value of the variables. The tool renames nothing for you.",
+    "notes": "Notes from the author",
+    "speaksOf": "speaks of",
+    "more": "Show more",
+    "silent_one": "The author wrote no note for version {{versions}}. Ask them whether these names were renamed or removed.",
+    "silent_other": "The author wrote no note for versions {{versions}}. Ask them whether these names were renamed or removed.",
+    "report": "Report a problem"
   }
 }

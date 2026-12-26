@@ -58,7 +58,7 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 ![The window that adds a module to a project](images/en/extensions-add-module.webp)
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. The window goes by steps, each there only when it has something to ask. **Where to add it**: pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Settings**, when the module has some. **Tables**, when the module brings some: rename its tables and columns here; only the names in the database change, and an update keeps yours. **Services**, when the module asks for some (see [below](#services-an-extension-asks-for)). **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
+2. The window goes by steps, each there only when it has something to ask. **Where to add it**: pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Names that disappear**, when an update loses some (see [below](#names-an-update-no-longer-has)). **Settings**, when the module has some. **Tables**, when the module brings some: rename its tables and columns here; only the names in the database change, and an update keeps yours. **Services**, when the module asks for some (see [below](#services-an-extension-asks-for)). **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
 3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change. If a file it writes was saved in the meantime, from another tab for instance, nothing is written: start again.
 
 Before writing, the last step shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
@@ -76,6 +76,15 @@ Before writing, the last step shows the files, tables, routes and variables. **P
 The code goes to `packages/`. Once merged, its tables and routes wear a tag with its name.
 
 The nodes a module brings are called from the code of a workflow as typed functions, by the name of the module: `BasicAuth.hashPassword({ password })`, with `import { BasicAuth } from "#src/extensions"`. The tool writes that file and `packages/extension-sdk` again on each change of an extension: do not edit them. Steps that still call `runExtensionNode(…)`, the older form, are turned into these functions in the same branch when the tool can tell they mean the same; the others keep working as they are.
+
+## Names an update no longer has
+
+A new version may remove or rename a table, a column, a variable or a setting. The update then has the step **Names that disappear**:
+
+- **What the tool finds**: each name of your project that the new version no longer has, and what is lost if you do nothing. A name you gave yourself stays, so it is not listed.
+- **Notes from the author**: their changelog for each version between yours and the new one. The newest is open; a closed one that speaks of a listed name says which. When they wrote nothing, a link leads to their repository.
+
+The tool renames nothing for you. For a table or a column that was renamed, choose **Rename of…** when the tool writes the migration: the rows are kept. For a variable, copy its value under the new name in each environment.
 
 ## Services an extension asks for
 

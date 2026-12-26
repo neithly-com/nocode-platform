@@ -369,7 +369,9 @@
       "requires": "Extensions demandées",
       "noChange": "Comme la version installée",
       "needs": "Demande",
-      "checks": "Contrôle"
+      "checks": "Contrôle",
+      "notesLoading": "Lecture des notes…",
+      "notesFailed": "Les notes n'ont pas pu être lues."
     }
   },
   "maintenance": {
@@ -583,5 +585,31 @@
     "apply": "Appliquer en brouillons",
     "applying": "Écriture…",
     "failed": "Les réglages n'ont pas été appliqués : {{reason}}"
+  },
+  "updates": {
+    "title": "Noms qui disparaissent",
+    "found": "Ce que l'outil constate",
+    "gone": "N'existe plus en {{version}}",
+    "lost": "Perdu si vous ne faites rien",
+    "kind": {
+      "table": "Table",
+      "column": "Colonne",
+      "variable": "Variable",
+      "setting": "Réglage"
+    },
+    "loss": {
+      "table": "La table et toutes ses lignes, dans chaque environnement",
+      "column": "Ses valeurs, dans chaque environnement",
+      "variable": "Sa valeur : elle n'est plus lue",
+      "setting": "Votre choix : il n'est plus lu"
+    },
+    "rename": "Si c'est un renommage, choisissez « Renommage de… » quand l'outil écrira la migration, et copiez la valeur des variables. L'outil ne renomme rien à votre place.",
+    "notes": "Notes de l'auteur",
+    "speaksOf": "parle de",
+    "more": "Afficher la suite",
+    "silent_one": "L'auteur n'a écrit aucune note pour la version {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "silent_many": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "silent_other": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "report": "Signaler un problème"
   }
 }

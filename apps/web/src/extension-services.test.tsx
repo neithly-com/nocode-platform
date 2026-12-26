@@ -141,6 +141,7 @@ const planOf = (given: Partial<ExtensionPreview>): ExtensionPreview => ({
   hooks: [],
   dependencies: [],
   services: [],
+  updates: [],
   set: [],
   choices: [],
   satisfied: [],

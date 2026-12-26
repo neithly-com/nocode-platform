@@ -58,7 +58,7 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 ![La fenêtre qui ajoute un module à un projet](../images/fr/extensions-add-module.webp)
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
-2. La fenêtre avance par étapes, chacune seulement quand elle a quelque chose à demander. **Où l'ajouter** : choisissez la branche (une branche protégée est grisée : elle ne reçoit ni module, ni mise à jour, ni réglage) et les applications. **Réglages**, quand le module en a. **Tables**, quand le module en apporte : renommez ses tables et colonnes ici ; seuls les noms dans la base changent, et une mise à jour garde les vôtres. **Services**, quand le module en demande (voir [plus bas](#les-services-quune-extension-demande)). **Ce qu'elle apporte** : ce que le module écrirait, par sorte (ce qu'il touche, tables, routes, variables, paquets), chaque sorte repliée par un chevron quand la liste est longue.
+2. La fenêtre avance par étapes, chacune seulement quand elle a quelque chose à demander. **Où l'ajouter** : choisissez la branche (une branche protégée est grisée : elle ne reçoit ni module, ni mise à jour, ni réglage) et les applications. **Noms qui disparaissent**, quand une mise à jour en perd (voir [plus bas](#les-noms-quune-mise-à-jour-na-plus)). **Réglages**, quand le module en a. **Tables**, quand le module en apporte : renommez ses tables et colonnes ici ; seuls les noms dans la base changent, et une mise à jour garde les vôtres. **Services**, quand le module en demande (voir [plus bas](#les-services-quune-extension-demande)). **Ce qu'elle apporte** : ce que le module écrirait, par sorte (ce qu'il touche, tables, routes, variables, paquets), chaque sorte repliée par un chevron quand la liste est longue.
 3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement. Si un fichier qu'il écrit a été enregistré entre-temps, depuis un autre onglet par exemple, rien n'est écrit : recommencez.
 
 Avant d'écrire, la dernière étape montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
@@ -76,6 +76,15 @@ Avant d'écrire, la dernière étape montre les fichiers, tables, routes et vari
 Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
 
 Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent toujours telles quelles.
+
+## Les noms qu'une mise à jour n'a plus
+
+Une nouvelle version peut retirer ou renommer une table, une colonne, une variable ou un réglage. La mise à jour a alors l'étape **Noms qui disparaissent** :
+
+- **Ce que l'outil constate** : chaque nom de votre projet que la nouvelle version n'a plus, et ce qui est perdu si vous ne faites rien. Un nom que vous avez donné vous-même reste, donc il n'est pas listé.
+- **Notes de l'auteur** : son journal pour chaque version entre la vôtre et la nouvelle. La plus récente est ouverte ; une version fermée qui parle d'un nom listé dit lequel. Quand il n'a rien écrit, un lien mène à son dépôt.
+
+L'outil ne renomme rien à votre place. Pour une table ou une colonne renommée, choisissez **Renommage de…** quand l'outil écrit la migration : les lignes sont gardées. Pour une variable, copiez sa valeur sous le nouveau nom dans chaque environnement.
 
 ## Les services qu'une extension demande
 
