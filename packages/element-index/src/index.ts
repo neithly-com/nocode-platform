@@ -102,7 +102,7 @@ export {
   workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
-export { isEngineModule } from "./edit-module";
+export { aliasOf, isEngineModule } from "./edit-module";
 export { editRoute } from "./edit-route";
 export { changeStart, type StartChange } from "./edit-start";
 export type { WorkflowRoute } from "./edit-route-setting";
@@ -207,8 +207,9 @@ export {
   namesFile,
   readsImports,
 } from "./move-imports";
+export { type EventOfApp, eventsOfApp } from "./events-of-app";
 export { extensionCalls, type ExtensionCall, withTypedNodeCalls } from "./node-calls";
-export { kindOfPath, readFile } from "./read-file";
+export { EXTENSIONS_FILE, kindOfPath, readFile } from "./read-file";
 export {
   keyBefore,
   keyChanges,

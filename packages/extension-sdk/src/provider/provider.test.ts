@@ -39,6 +39,7 @@ describe("the roles written by their name", () => {
     env: {},
     settings: {},
     services: {},
+    emit: async () => {},
     use: () => undefined,
   };
 

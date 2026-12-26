@@ -14,6 +14,7 @@ const SAID = [
   "built_in",
   "id_taken",
   "kind_taken",
+  "registry_unavailable",
   "tool_too_old",
 ] as const;
 
@@ -26,6 +27,7 @@ export function extensionRefusal(error: unknown) {
     known === "built_in" ||
     known === "id_taken" ||
     known === "kind_taken" ||
+    known === "registry_unavailable" ||
     known === "tool_too_old"
   ) {
     return i18n.t(`extensions:importDialog.problems.${known}`);

@@ -9,11 +9,14 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
+- `@repo/extension-sdk/workflow`: what gives the events of an extension to the engine of the application
+  (ADR 0097). The list the tool writes, `src/extensions.ts`, is the only one to import it, and hands it the
+  parts of the engine: this package never depends on `@repo/workflow`, which a project may not have.
 - `@repo/extension-sdk/table`: `table` and `secret`, `users`, `tableType` and `column`, apart because they
   need Drizzle.
 - `@repo/extension-sdk/table-types`: `linked` and `tableTypes`, what a project says of its tables with.
 
-`src` has a folder per subject (`route`, `node`, `table`, `settings`, `provider`, `hook`, `check`,
+`src` has a folder per subject (`route`, `node`, `event`, `table`, `settings`, `provider`, `hook`, `check`,
 `extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
 
 The short functions (ADR 0096) make the same objects as `define…()`: `route.post(…)`, `node(…)`,
@@ -135,6 +138,22 @@ fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
 A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
 `engines.neithly-studio` the first version of the tool that has it.
 
+## Sending an event
+
+`event(name, content)` in a `*.event.ts` file is an event of the extension, and the `emit` a handler is given
+sends it to the engine of the application (ADR 0097), under the key of the extension and the name of
+the file: `acme--stripe.payment-received`. Only its own events: `emit` throws on another one. A test
+finds what was sent in the `emitted` of its context.
+
+```ts
+import paymentReceived from "./payment-received.event";
+
+export default route.post("/webhook", { access: "public", body }, async ({ body, emit }) => {
+  await emit(paymentReceived, body);
+  return { received: true };
+});
+```
+
 ## Hooking into the application
 
 What no other contribution reaches goes through a hook point of the application, by its name and its
@@ -223,3 +242,7 @@ from `env`. What the extension sends as events cannot be read yet (#1856).
 
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.
+
+- `@repo/extension-sdk/screens`: the screens of an extension written in TypeScript (`screen`, `data`,
+  `grid`, `heatmap`, `section`, `columns`, `extend`) and built into the `*.screen.json` the tool reads.
+  See `docs/dev/extension-screens.md`.

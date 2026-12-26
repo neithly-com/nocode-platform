@@ -23,8 +23,12 @@ extension under `/billing` has to move each of them, and again after each update
 - The clash between two extensions of an application is judged on the final addresses.
 - API contract: `baseAddress` in the body of the add and the update of an extension, and
   `baseAddress` in its preview (null when none).
-- Not part of it: telling when a route of the project already answers the address (#1992), the field
-  and the alerts in the popup (#1993), the warning in an update (#1977).
+- The preview says, in `takenRoutes`, the routes of the extension that a route of the project already
+  answers (#1992): the project's would answer, the extension's never be called. It reads the
+  controllers of the applications the extension is added to, as the editor does (literal paths
+  only; a controller only in a draft is not seen), and judges the final addresses, a route with
+  parameters (`/:tenant/:page`) included. A warning, never a refusal.
+- Not part of it: the field and the alerts in the popup (#1993), the warning in an update (#1977).
 
 ```mermaid
 flowchart LR

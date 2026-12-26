@@ -17,6 +17,8 @@ import {
   type ControllerEdit,
   editWorkflow,
   ENGINE_REGISTRY_PATH,
+  eventsOfApp,
+  EXTENSIONS_FILE,
   guardPathOf,
   isEngineModule,
   kindOfPath,
@@ -41,6 +43,7 @@ import {
   slugOf,
   userGuardPathOf,
   tableReferenceOf,
+  withDrafts,
   type WrittenFile,
 } from "@repo/element-index";
 import { CronExpressionParser } from "cron-parser";
@@ -185,12 +188,16 @@ interface IndexElement {
   path: string;
   name?: string;
   declaredAs?: string;
+  /** An event of an extension, and the constant each application has for it. */
+  extension?: string;
+  constants?: { app: string; name: string }[];
+  kept?: true;
   columns?: {
     name: string;
     type: string;
     array?: boolean;
     primaryKey?: boolean;
-    private?: boolean;
+    private?: true;
   }[];
 }
 
@@ -278,17 +285,16 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
     ]);
     const changed = drafts
       .map((draft) => draft.path)
-      .filter((path) => ["table", "event"].includes(kindOfPath(path) ?? ""));
+      .filter(
+        (path) => ["table", "event"].includes(kindOfPath(path) ?? "") || EXTENSIONS_FILE.test(path),
+      );
     const drafted = await Promise.all(
       changed.map(async (path) => {
         const shown = await readShown(api, project, name, path);
-        return shown ? (readFile(path, shown.text).elements as IndexElement[]) : [];
+        return shown ? [readFile(path, shown.text)] : [];
       }),
     );
-    return [
-      ...index.elements.filter((element) => !changed.includes(element.path)),
-      ...drafted.flat(),
-    ];
+    return withDrafts(index.elements, drafted.flat(), changed) as IndexElement[];
   }
 
   /** Saves what a creation wrote, all or none, formatted: an added file from the head, a changed one from what was read. */
@@ -594,14 +600,8 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       newTrigger = trigger;
     } else {
       const app = root.slice(0, -"/src".length);
-      const events = (await elements(project, name)).filter(
-        (element) =>
-          element.kind === "event" &&
-          element.path.startsWith(`${app}/`) &&
-          element.name !== undefined &&
-          element.declaredAs !== undefined,
-      );
-      const found = events.find((element) => element.name === trigger.event);
+      const events = eventsOfApp(await elements(project, name), root);
+      const found = events.find((event) => event.name === trigger.event);
       if (!found) {
         throw new ApiError(
           `No event named ${trigger.event} in ${app}: events are ${events.map((event) => event.name).join(", ") || "none yet"}; create it with create_event`,
@@ -609,7 +609,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       }
       newTrigger = {
         type: "event",
-        event: { name: found.name!, variable: found.declaredAs!, path: found.path },
+        event: { name: found.name, variable: found.variable, path: found.path },
       };
     }
     const workflow: NewWorkflow = {

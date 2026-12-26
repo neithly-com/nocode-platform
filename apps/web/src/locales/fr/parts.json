@@ -516,11 +516,15 @@
     "add_one": "Ajouter cette valeur",
     "add_many": "Ajouter ces {{count}} valeurs",
     "add_other": "Ajouter ces {{count}} valeurs",
-    "mark_one": "Colonne obligatoire sans valeur : {{columns}}. Le tiroir l'ajoute.",
-    "mark_many": "Colonnes obligatoires sans valeur : {{columns}}. Le tiroir les ajoute.",
-    "mark_other": "Colonnes obligatoires sans valeur : {{columns}}. Le tiroir les ajoute.",
-    "list": "Les colonnes obligatoires",
-    "failed": "Les valeurs n'ont pas pu être ajoutées."
+    "mark_one": "Colonne obligatoire sans valeur : {{columns}}. Ouvrez l'étape pour la remplir.",
+    "mark_many": "Colonnes obligatoires sans valeur : {{columns}}. Ouvrez l'étape pour les remplir.",
+    "mark_other": "Colonnes obligatoires sans valeur : {{columns}}. Ouvrez l'étape pour les remplir.",
+    "fill": "Choisissez la valeur de chacune ci-dessous.",
+    "list": "Les colonnes obligatoires"
+  },
+  "pending": {
+    "required": "Obligatoire",
+    "hint": "Pas encore de valeur : la base refuse la ligne sans elle. Choisissez d'où elle vient."
   },
   "request": {
     "method": "Méthode",

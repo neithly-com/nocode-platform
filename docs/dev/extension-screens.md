@@ -219,13 +219,71 @@ back; if the file cannot be written the tool says so in its log and keeps the nu
 registry, the lock and the files are read by their own keys, so a folder or version named
 `constructor` is unknown, not an error.
 
+## Writing a screen in TypeScript
+
+`@repo/extension-sdk/screens` builds the JSON above from code, with the names of the documents
+checked by the compiler. Both forms give the same screen; `*.screen.json` stays accepted.
+
+```ts
+import {
+  boolean,
+  byColumn,
+  byRow,
+  choice,
+  column,
+  data,
+  grid,
+  list,
+  project,
+  record,
+  screen,
+  shape,
+  string,
+} from "@repo/extension-sdk/screens";
+
+// The file `permissions.json` of the extension: its shape gives the first content and the names.
+const permissions = data("permissions", {
+  roles: list(shape({ id: string(), name: string(), system: boolean() })),
+  rules: record(byRow, record(byColumn, shape({ read: string() }))),
+});
+
+const read = choice(
+  "Read",
+  { icon: "eye", value: ({ row, column }) => permissions.rules[row][column].read },
+  {
+    none: { name: "No rule", state: "none" },
+    granted: { name: "Allowed", tone: "success", weight: 25 },
+  },
+);
+
+export default screen("Permissions", { at: "project", width: "wide" }, [
+  grid(project.tables, { rowTitle: "Table" }, [
+    column(permissions.roles, { badges: { system: "System" } }, [read]),
+  ]),
+]);
+```
+
+- Texts are written as they are shown, in the language of the author; `locales/<language>.json`
+  translates them by their text.
+- `column(list, options, cells)` takes `key` and `title` (fields of the row that hold text) when the
+  rows have no `id` and `name`; `badges` and `bypass` name fields that hold a yes or no.
+- `grid` and `heatmap` take the tables of the project (`project.tables`) or a list with `id` and `name`.
+- `section(title, { description, tone }, children)` and `columns([[...], [...]], { widths: [2, 1] })`.
+- `extend(slot, { title, rank }, body)` is a screen that fills a slot another extension opened.
+- `screenFiles(name, definition)` gives the files the tool reads: the screen and one
+  `<id>.document.json` for each document it uses.
+- Not yet written this way: `tree`, `list`, `picker`, `simulate`, `dialog` and `drawer`; they are
+  still written in JSON.
+
 ## Layout and project options
 
 - `width: "wide"` on a screen gives its page all the width of the content, for a table with many
   columns; the default (`form`) is a narrow column.
 - `tabs.extend.at` names a slot: each screen another extension plugs there adds one tab after the
   tabs of the component, titled by that screen's own title.
-- `stack` takes `columns` (1 to 3, a grid) and `panel` (drawn as a card). `if` shows its children
+- `stack` takes `columns` (1 to 3, a grid), `widths` (one share per column: `[2, 1]` makes the first
+  twice as wide, from the medium width up) and `panel` (drawn as a card). `section` is a titled
+  block with an optional `description` and a `tone` (`neutral` by default) that colors its edge. `if` shows its children
   only where a document holds the value asked at a path (`document`, `path`, `equals`).
 - A `field` of control `cards` shows its options as cards to choose from (label and hint).
 - `rows: { "tool": "tables" }` leaves out the tables an extension brings (those whose code lives in
@@ -334,7 +392,8 @@ node scripts/registry.ts sign --key D:\keys\neithly-registry.key --out registry.
 `--add <key>@<version>=<folder>` signs the screen, document and language files of the package folder
 (`packages/<key>`, the folder an installed extension has in a project) and replaces that version;
 `--previous` keeps the extensions and revocations of the last registry and raises its sequence by one;
-`--revoke <key|key@version>` stops one being official. The output is the file the tool reads,
+`--repository <key>=<owner/repository>:<number>` notes the repository of an extension already added and the
+number GitHub gives it (`gh api repos/<owner>/<repository> --jq .id`), which the tool compares; `--revoke <key|key@version>` stops one being official. The output is the file the tool reads,
 `{ payload, signature }`, and the command prints the public key that verifies it. A file with Windows
 line ends is refused: the tool hashes the text as the project holds it, and every screen would be hidden.
 `archive` is asked by the format but the tool decides by the screen hashes alone and does not check it

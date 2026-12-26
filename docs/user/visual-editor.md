@@ -59,7 +59,7 @@ The condition of an **If** has two sides, **Form** and **As code**.
 The drawer starts with the **Table**.
 
 - **Where**: _and_ or _or_ is chosen once per level, in **Joined by**. Groups nest three deep.
-- **Insert a row**: a red block lists the required columns the row does not give yet, since the database refuses the row without them. The step wears a red mark that names each of them. **Add these values** puts each of them in the form, reading the input field of the same name when there is one; a column with no such field is written as `undefined`, and the code does not compile until you choose its value.
+- **Insert a row**: a red block lists the required columns the row does not give yet, since the database refuses the row without them, and the step wears a red mark that names each of them. **Add these values** opens an empty row for each in the form, marked **Required**; choose where its value comes from. Nothing is written to the code until you do.
 - **Aggregate a column** gives the **Sum**, **Average**, **Minimum** or **Maximum** of a column of numbers.
 - **Add a computed column**: **Advanced** takes an expression (`first_name || ' ' || last_name`, `total_cents * 2`) with `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` and `add_days`.
 
