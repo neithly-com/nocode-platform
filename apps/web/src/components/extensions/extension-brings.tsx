@@ -1,5 +1,6 @@
-import type { LucideIcon } from "lucide-react";
+import { type LucideIcon, TriangleAlert } from "lucide-react";
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Summary } from "#src/components/ui/disclosure";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -15,6 +16,10 @@ export type BringsItem = {
   note?: string;
   /** Where it is written in the extension, said over the line. */
   origin?: string;
+  /** Something to look at: its group says so in its heading, folded or not. */
+  alert?: boolean;
+  /** A word at the end of its line (what the alert is). */
+  tag?: string;
 };
 
 /** What an extension brings of one kind, under one heading. */
@@ -34,23 +39,45 @@ const ALL_OPEN_UP_TO = 6;
  * the others folded, one open at a time (the `name` of the `<details>` does it, with no script).
  */
 export function BringsList({ kinds }: { kinds: BringsKind[] }) {
+  const { t } = useTranslation("extensions");
   const group = useId();
   const shown = kinds.filter((kind) => kind.items.length > 0);
   const total = shown.reduce((sum, kind) => sum + kind.items.length, 0);
   const together = total <= ALL_OPEN_UP_TO;
+  // The one open when not all are: the first with something to look at, else the first.
+  const opened = Math.max(
+    0,
+    shown.findIndex((kind) => kind.items.some((item) => item.alert)),
+  );
   return (
     <ul className="flex flex-col gap-2">
       {shown.map((kind, index) => (
         <li key={kind.id}>
           <details
             className="group rounded-lg border"
-            open={together || index === 0}
+            open={together || index === opened}
             {...(together ? {} : { name: group })}
           >
             <Summary className="items-center px-3 py-2 text-sm">
               <kind.icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span className="font-medium">{kind.label}</span>
-              <span className="ml-auto text-muted-foreground tabular-nums">
+              {kind.items.some((item) => item.alert) && (
+                <span
+                  className="ml-auto flex items-center gap-1 text-status-waiting tabular-nums"
+                  aria-label={t("add.alerts", {
+                    count: kind.items.filter((item) => item.alert).length,
+                  })}
+                >
+                  <TriangleAlert aria-hidden className="size-3.5" />
+                  {kind.items.filter((item) => item.alert).length}
+                </span>
+              )}
+              <span
+                className={cn(
+                  "text-muted-foreground tabular-nums",
+                  !kind.items.some((item) => item.alert) && "ml-auto",
+                )}
+              >
                 {kind.items.length}
               </span>
             </Summary>
@@ -68,9 +95,14 @@ export function BringsList({ kinds }: { kinds: BringsKind[] }) {
 
 function BringsRow({ item }: { item: BringsItem }) {
   return (
-    <li className="border-b px-3 py-1.5 last:border-b-0">
+    <li
+      className={cn(
+        "flex items-center gap-2 border-b px-3 py-1.5 last:border-b-0",
+        item.alert && "bg-status-waiting/10",
+      )}
+    >
       <Tooltip content={item.origin}>
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <span className={cn("truncate text-sm", item.code && "font-mono text-xs")}>
             {item.name}
           </span>
@@ -79,6 +111,11 @@ function BringsRow({ item }: { item: BringsItem }) {
           )}
         </div>
       </Tooltip>
+      {item.tag !== undefined && (
+        <span className="shrink-0 rounded-full border border-status-waiting/40 px-2 py-0.5 text-xs text-status-waiting">
+          {item.tag}
+        </span>
+      )}
     </li>
   );
 }
