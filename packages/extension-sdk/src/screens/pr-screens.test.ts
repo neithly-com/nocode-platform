@@ -115,8 +115,8 @@ describe("the screens of extensions PR 23 to 26, written in TypeScript", () => {
   it("Permissions: rights, roles, overview as a heat grid, and the simulation", () => {
     const both = compared(read("matrix.screen.json"), read("matrix.en.json"), matrix.page);
     expect(both.sdk).toEqual(both.hand);
-    // What the format of dev does not know yet: both forms lose it, until its own PR lands.
-    expect(both.dropped).toEqual([".body[0].tabs[3].body[1].choose"]);
+    // `simulate.choose` is in the format now (extensions PR 2050): nothing is lost.
+    expect(both.dropped).toEqual([]);
     expect(JSON.stringify(matrix.page.screen)).toContain('"choose"');
   });
 
