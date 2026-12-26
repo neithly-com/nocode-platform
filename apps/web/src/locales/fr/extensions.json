@@ -492,6 +492,8 @@
     "stepStillCalls": "{{path}}, étape {{step}}, appelle encore {{call}} : cet appel échouera sans l'extension.",
     "stillCalls": "{{path}} appelle encore {{call}} : cet appel échouera sans l'extension.",
     "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, qui transporte les événements de {{id}}. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
+    "noEngineRuns": "apps/{{folder}} n'a pas de moteur de workflows, qui exécute les workflows de {{id}}. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
+    "noSchedules": "Le moteur de workflows du projet ne sait pas démarrer un workflow à heure fixe, ce que demande {{id}}. Mettez d'abord à jour le code de l'outil.",
     "eventField": "{{name}} {{version}} change {{field}} dans l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",

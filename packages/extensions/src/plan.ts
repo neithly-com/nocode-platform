@@ -1,8 +1,10 @@
+import { cronOfEvery } from "@repo/extension-sdk/reading";
 import { z } from "zod";
 
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
 import { tablePrefix } from "./short-writing";
 import { parseRange } from "./versions";
+import { isTimeZone, workflowName } from "./workflow-files";
 
 /**
  * The plan of an extension (ADR 0051): what installing it does to a project, for one combination
@@ -78,7 +80,22 @@ const operationSchema = z.discriminatedUnion("op", [
     file: packagePath,
   }),
   z.object({ op: z.literal("node"), file: packagePath, category: z.string().regex(ID) }),
-  z.object({ op: z.literal("workflow"), file: packagePath }),
+  /** A workflow of the extension, run by the engine of the application (ADR 0097). */
+  z.object({
+    op: z.literal("workflow"),
+    file: packagePath,
+    /** The text it is shown by: its file is what names it. */
+    label: z.string().min(1).max(200),
+    /** The event of the extension that starts it, by its name: `payment-received`. */
+    on: z.string().regex(ID).optional(),
+    /** Or the time it starts at, as its author writes it: `day at 8:00`. */
+    every: z
+      .string()
+      .refine((every) => cronOfEvery(every) !== undefined, { message: "A time: day at 8:00" })
+      .optional(),
+    /** The time zone of `every`, UTC without it. */
+    timezone: z.string().refine(isTimeZone, { message: "A time zone: Europe/Paris" }).optional(),
+  }),
   /** An event of the extension, which the workflows of the project may start on (ADR 0097). */
   z.object({
     op: z.literal("event"),
@@ -142,6 +159,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
   const copied = new Set(
     plan.operations.flatMap((each) => (each.op === "files" ? each.paths : [])),
   );
+  const events = new Set(
+    plan.operations.flatMap((each) => (each.op === "event" ? [eventName(each.file)] : [])),
+  );
   const seen = new Set<string>();
   const once = (key: string, what: string) => {
     if (seen.has(key)) problems.push(`${what} is there twice`);
@@ -191,6 +211,29 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
           problems.push(`${at}.file: ${KEPT_IN_PACKAGE} is the folder of the tool`);
         }
         once(`event ${name}`, `The event ${name}`);
+        break;
+      }
+      case "workflow": {
+        const name = workflowName(operation.file);
+        const { on, every, timezone } = operation;
+        if (!ID.test(name)) {
+          problems.push(
+            `${at}.file: ${operation.file} names a workflow, in lowercase words joined by dashes: thank-customer.workflow.ts`,
+          );
+        }
+        if (operation.file.startsWith(KEPT_IN_PACKAGE)) {
+          problems.push(`${at}.file: ${KEPT_IN_PACKAGE} is the folder of the tool`);
+        }
+        if ((on === undefined) === (every === undefined)) {
+          problems.push(`${at}: the workflow ${name} starts on an event or at a time, one of them`);
+        }
+        if (timezone !== undefined && every === undefined) {
+          problems.push(`${at}.timezone: only a workflow that starts at a time has one`);
+        }
+        if (on !== undefined && !events.has(on)) {
+          problems.push(`${at}.on: the extension has no event ${on}`);
+        }
+        once(`workflow ${name}`, `The workflow ${name}`);
         break;
       }
       case "provider":

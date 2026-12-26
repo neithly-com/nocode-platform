@@ -59,4 +59,18 @@ describe("what a plan does beyond the permissions of its manifest (E7)", () => {
     });
     expect(permissionProblems(sends, said, "plans/default.json")).toEqual([]);
   });
+
+  it("names a workflow the manifest leaves out", () => {
+    const runs = plan({
+      op: "workflow",
+      file: "src/a/greet.workflow.ts",
+      label: "Greet",
+      every: "hour",
+    }); //
+    expect(permissionProblems(runs, read(), "plans/default.json")).toEqual([
+      "extension.json: permissions.workflows does not name greet, which plans/default.json has",
+    ]);
+    const said = read({ permissions: { workflows: ["greet"] } });
+    expect(permissionProblems(runs, said, "plans/default.json")).toEqual([]);
+  });
 });

@@ -122,6 +122,8 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "stillCalls", path: "apps/api/src/a.ts", call: "Some call" },
     { code: "stillUses", path: "apps/api/src/a.ts", event: "payment-received" },
     { code: "noEngine", folder: "web", id: "acme/stripe" },
+    { code: "noEngineRuns", folder: "web", id: "acme/stripe" },
+    { code: "noSchedules", id: "acme/stripe" },
     {
       code: "eventField",
       name: "Basic Auth",

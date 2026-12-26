@@ -70,7 +70,9 @@ describe("the plan of an extension", () => {
     expect(problemsOfPlan(env, "basic-auth")).toEqual([
       "operations.8.name: a variable of the extension starts with BASIC_AUTH_",
     ]);
-    const missing = planSchema.parse(withOperation({ op: "workflow", file: "src/x.workflow.ts" }));
+    const missing = planSchema.parse(
+      withOperation({ op: "workflow", file: "src/x.workflow.ts", label: "X", every: "hour" }),
+    );
     expect(problemsOfPlan(missing, "basic-auth")).toEqual([
       "operations.8.file: src/x.workflow.ts is not among the files the plan copies",
     ]);
@@ -162,5 +164,62 @@ describe("the events of a plan", () => {
 
   it("stay out of the folder where the tool keeps those a release dropped", () => {
     expect(sending("kept/paid.event.ts")).toEqual([expect.stringContaining("folder of the tool")]);
+  });
+});
+
+describe("the workflows of a plan", () => {
+  const running = (...operations: object[]) =>
+    problemsOfPlan(
+      planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          {
+            op: "files",
+            paths: [
+              "src/paid.event.ts",
+              ...operations.flatMap((each) => ("file" in each ? each.file : [])),
+            ], //
+          },
+          { op: "event", file: "src/paid.event.ts", label: "Paid" },
+          ...operations.map((each) => ({ op: "workflow", label: "Thank", ...each })),
+        ],
+      }),
+      "stripe",
+    );
+
+  it("start on an event of the extension, or at a time", () => {
+    expect(
+      running(
+        { file: "src/thank.workflow.ts", on: "paid" },
+        { file: "src/clean.workflow.ts", every: "day at 8:00", timezone: "Europe/Paris" },
+      ),
+    ).toEqual([]);
+    const file = "src/thank.workflow.ts";
+    expect(running({ file, on: "refunded" })).toEqual([
+      "operations.2.on: the extension has no event refunded",
+    ]);
+    expect(running({ file })).toEqual([expect.stringContaining("one of them")]);
+    expect(running({ file, on: "paid", every: "hour" })).toEqual([
+      expect.stringContaining("one of them"),
+    ]);
+    expect(running({ file, on: "paid", timezone: "UTC" })).toEqual([
+      expect.stringContaining("operations.2.timezone"),
+    ]);
+  });
+
+  it("refuse a time or a time zone that nothing reads", () => {
+    const file = "src/thank.workflow.ts";
+    expect(() => running({ file, every: "week" })).toThrow("A time: day at 8:00");
+    expect(() => running({ file, every: "hour", timezone: "Paris" })).toThrow("A time zone");
+  });
+
+  it("are each named by a file of its own, out of the folder of the tool", () => {
+    const at = (...files: string[]) => running(...files.map((file) => ({ file, on: "paid" })));
+    expect(at("src/a/thank.workflow.ts", "src/b/thank.workflow.ts")).toEqual([
+      "The workflow thank is there twice",
+    ]);
+    expect(at("src/thankYou.workflow.ts")).toEqual([expect.stringContaining("in lowercase words")]);
+    expect(at("kept/thank.workflow.ts")).toEqual([expect.stringContaining("folder of the tool")]);
   });
 });

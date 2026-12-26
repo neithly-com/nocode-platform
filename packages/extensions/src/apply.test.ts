@@ -605,7 +605,7 @@ describe("the hook points of an application (ADR 0076)", () => {
       settings: { registration: true },
       operations: [
         ...operations,
-        { op: "workflow", file },
+        { op: "workflow", file, label: "Greet", every: "hour" },
         { op: "hook", at: "api.imports@1", file },
         { op: "hook", at: "api.routes@1", file },
         { op: "provider", kind: "mail", name: "smtp", file },

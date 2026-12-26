@@ -83,7 +83,7 @@ export type AppKind = {
  */
 export type HookPoint = {
   id: `${string}@${number}`;
-  operation: "route" | "provider" | "node" | "event" | "table" | "hook";
+  operation: "route" | "provider" | "node" | "event" | "workflow" | "table" | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
   /** The first version of the tool that has it: what an extension that needs it asks for. */

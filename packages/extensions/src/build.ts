@@ -1,6 +1,6 @@
 import { matchesGlob } from "node:path";
 
-import { eventFileProblem, eventLabel } from "./event-files";
+import { eventFileProblem, eventLabel, eventName } from "./event-files";
 import { slugOf } from "./extension";
 import {
   HOOK_POINT,
@@ -12,6 +12,7 @@ import {
   planKey,
 } from "./plan";
 import { providerName, withTablePrefix } from "./short-writing";
+import { readWorkflow } from "./workflow-files";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -321,6 +322,15 @@ export function buildPlans(
         problems.push(`${file}: no export default event("…", …), its text written as a string`);
       } else operations.push({ op: "event", file, label });
       if (problem !== undefined) problems.push(problem);
+    }
+    for (const file of of(".workflow.ts")) {
+      const { label, start, problems: found } = readWorkflow(file, files[file]!);
+      problems.push(...found);
+      if (label === undefined || start === undefined) continue;
+      if (!("on" in start)) operations.push({ op: "workflow", file, label, ...start });
+      else if (copied.includes(start.on)) {
+        operations.push({ op: "workflow", file, label, on: eventName(start.on) });
+      } else problems.push(`${file}: it starts on ${start.on}, which is not among its files`);
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {
