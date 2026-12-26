@@ -117,7 +117,7 @@ An extension can say what it needs, what it does not go with, and what it adapts
 ## Write your own
 
 ```bash
-pnpm neithly-studio extension init <folder> --id <owner>/<name>
+pnpm neithly-studio extension init <folder> --id <owner>/<name> [--model screens|nodes|sign-in]
 pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```

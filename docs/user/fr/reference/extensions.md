@@ -1,6 +1,6 @@
 # Le SDK d'extension
 
-Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts` est obligatoire ; chaque contribution est dans un fichier reconnu à la fin de son nom, et exportée par défaut.
+Ce avec quoi on écrit une extension : `@neithly-com/sdk`, sous licence MIT (`@repo/extension-sdk` est le même, sous le nom qu'il a dans un projet). Seul `extension.ts` est obligatoire ; chaque contribution est dans un fichier reconnu à la fin de son nom, et exportée par défaut.
 
 ## Contributions
 
@@ -48,18 +48,18 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 
 > Une extension qui s'en sert demande `"engines": { "neithly-studio": ">=2026.12.26" }` dans `extension.json` : un Neithly Studio plus ancien ne les a pas.
 
-| Fonction                                          | Importée de                 | Pareil que                                                                              |
-| ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
-| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                           |
-| `node(nom, options, handler)`                     | `@repo/extension-sdk`       | `defineNode`                                                                            |
-| `field(nom, schéma)`                              | `@repo/extension-sdk`       | Un champ d'un nœud, et son nom                                                          |
-| `table(nom, colonnes)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                           |
-| `secret(colonne)`                                 | `@repo/extension-sdk/table` | `privateColumn`                                                                         |
-| `toggle(nom)`, `choice(nom, [...])`               | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                     |
-| `text(nom)`, `number(nom)`, `generated(nom)`      | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
+| Fonction                                          | Importée de              | Pareil que                                                                              |
+| ------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@neithly-com/sdk`       | `defineRoute`                                                                           |
+| `node(nom, options, handler)`                     | `@neithly-com/sdk`       | `defineNode`                                                                            |
+| `field(nom, schéma)`                              | `@neithly-com/sdk`       | Un champ d'un nœud, et son nom                                                          |
+| `table(nom, colonnes)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                           |
+| `secret(colonne)`                                 | `@neithly-com/sdk/table` | `privateColumn`                                                                         |
+| `toggle(nom)`, `choice(nom, [...])`               | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                     |
+| `text(nom)`, `number(nom)`, `generated(nom)`      | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
 
 ```ts
-import { error, route } from "@repo/extension-sdk";
+import { error, route } from "@neithly-com/sdk";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -111,10 +111,10 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 
 ## Tester
 
-| Fonction, dans `@repo/extension-sdk/testing` | Appelle                                     |
-| -------------------------------------------- | ------------------------------------------- |
-| `callRoute(route, request, context)`         | Une route, avec ses contrôles, sans serveur |
-| `authenticate(provider, headers, context)`   | Un fournisseur : qui appelle                |
-| `callHook(hook, request, context)`           | Une prise sur `api.request@1`               |
+| Fonction, dans `@neithly-com/sdk/testing`  | Appelle                                     |
+| ------------------------------------------ | ------------------------------------------- |
+| `callRoute(route, request, context)`       | Une route, avec ses contrôles, sans serveur |
+| `authenticate(provider, headers, context)` | Un fournisseur : qui appelle                |
+| `callHook(hook, request, context)`         | Une prise sur `api.request@1`               |
 
 Le README du paquet, `packages/extension-sdk/README.md`, contient les exemples.

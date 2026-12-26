@@ -1,6 +1,6 @@
 # Extension SDK
 
-What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
+What an extension is written with: `@neithly-com/sdk`, under the MIT license (`@repo/extension-sdk` is the same, by the name it has in a project). `extension.ts` is the only file required; each contribution is in a file found by the end of its name, exported by default.
 
 ## Contributions
 
@@ -48,18 +48,18 @@ The same extension, in functions that say their name first and give the editor t
 
 > An extension that uses them needs `"engines": { "neithly-studio": ">=2026.12.26" }` in `extension.json`: an older Neithly Studio has none of them.
 
-| Function                                          | Import from                 | Same as                                                                             |
-| ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@repo/extension-sdk`       | `defineRoute`                                                                       |
-| `node(name, options, handler)`                    | `@repo/extension-sdk`       | `defineNode`                                                                        |
-| `field(name, schema)`                             | `@repo/extension-sdk`       | A field of a node, and its name                                                     |
-| `table(name, columns)`                            | `@repo/extension-sdk/table` | `defineTable`                                                                       |
-| `secret(column)`                                  | `@repo/extension-sdk/table` | `privateColumn`                                                                     |
-| `toggle(name)`, `choice(name, [...])`             | `@repo/extension-sdk`       | `setting.boolean`, `setting.choice`                                                 |
-| `text(name)`, `number(name)`, `generated(name)`   | `@repo/extension-sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
+| Function                                          | Import from              | Same as                                                                             |
+| ------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `route.get`, `.post`, `.put`, `.patch`, `.delete` | `@neithly-com/sdk`       | `defineRoute`                                                                       |
+| `node(name, options, handler)`                    | `@neithly-com/sdk`       | `defineNode`                                                                        |
+| `field(name, schema)`                             | `@neithly-com/sdk`       | A field of a node, and its name                                                     |
+| `table(name, columns)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                       |
+| `secret(column)`                                  | `@neithly-com/sdk/table` | `privateColumn`                                                                     |
+| `toggle(name)`, `choice(name, [...])`             | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                 |
+| `text(name)`, `number(name)`, `generated(name)`   | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret`; the variable is named for you |
 
 ```ts
-import { error, route } from "@repo/extension-sdk";
+import { error, route } from "@neithly-com/sdk";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -111,7 +111,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 
 ## Testing
 
-| Function, in `@repo/extension-sdk/testing` | Calls                               |
+| Function, in `@neithly-com/sdk/testing`    | Calls                               |
 | ------------------------------------------ | ----------------------------------- |
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |

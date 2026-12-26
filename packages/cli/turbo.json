@@ -7,6 +7,8 @@
       // restore an older command file from the cache.
       "inputs": [
         "$TURBO_DEFAULT$",
+        "../../LICENSE",
+        "../../LICENSING.md",
         "../../apps/web/src/**",
         "../../apps/web/preview.html",
         "../../apps/web/vite.preview.config.ts",
