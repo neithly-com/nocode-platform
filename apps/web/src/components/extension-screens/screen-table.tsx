@@ -13,6 +13,7 @@ import {
 } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { SearchField } from "#src/components/list-head";
+import { UsedBy, UsedByLegend } from "#src/components/permission-uses/used-by";
 import { EXTENSION_PACKAGE, filling, readAt } from "#src/lib/extension-screens";
 import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
@@ -128,8 +129,12 @@ export function TableView({ component, where }: { component: TableComponent; whe
       : valueOf(readerOf(from, extension), file);
 
   const index = useIndexWithDrafts(where.projectId, where.branch, {
-    enabled: "tool" in component.rows,
+    enabled: "tool" in component.rows || component.usedBy !== undefined,
   });
+  // Where the code asks for each permission, and how many apps it lives in (their folder is named
+  // in a path only when there are several).
+  const uses = index.data?.permissionUses ?? [];
+  const apps = new Set(uses.map((use) => /^apps\/([^/]+)\//.exec(use.path)?.[1])).size;
 
   const extensionTables = "tool" in component.rows && component.rows.extensionTables;
   const allRows: { key: string; title: string }[] =
@@ -257,6 +262,9 @@ export function TableView({ component, where }: { component: TableComponent; whe
                     ))}
                 </th>
               ))}
+              {component.usedBy && (
+                <th className="border-l px-3 py-2 font-normal">{say(component.usedBy.title)}</th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -314,6 +322,11 @@ export function TableView({ component, where }: { component: TableComponent; whe
                     )}
                   </td>
                 ))}
+                {component.usedBy && (
+                  <td className="border-l px-3 py-2">
+                    <UsedBy uses={uses.filter((use) => use.name === row.title)} apps={apps} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -341,6 +354,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
           })}
         </ul>
       )}
+      {component.usedBy && <UsedByLegend />}
       {component.legend && (
         <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
           {component.legend.map((each, at) => (

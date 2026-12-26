@@ -114,6 +114,16 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
   and the scale is the legend. Give each step an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
   `circle`, `minus`), drawn in its cells and its legend, so that the tint is not the only sign.
+- `usedBy: { "title", "tool": "permissions" }` on a table adds a last column, « Used by »: where the
+  code of the project asks for the permission each row names (its title, `orders.cancel`). The tool
+  reads it, as it reads the rest of the code (`permissionUses` of the element index, ADR 0020): the
+  names written as strings in `@Requires("…")`, `can("…")`, `canSome("…")`, `assertCan("…")` or
+  `{ permission: "…" }` (the check node), in the controllers and the element files of the branch (a
+  service is not read). The cell draws one icon per kind of place, with a shape of its own: route,
+  workflow, event (a workflow an event starts), scheduled start (a workflow the clock starts) and code
+  (a function or an event file). Over an icon, a tooltip says the kind and how many files, lists the
+  first three and counts the others ("and 6 others"). A row nobody asks for shows a dash. The names
+  come from strings only: a constant or a template with `${}` is not read.
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows
   no columns. Every extension writes only in its own `data/`.

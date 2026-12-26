@@ -124,5 +124,20 @@
       "fail": "Different answers",
       "error": "Could not be run"
     }
+  },
+  "usedBy": {
+    "none": "Not asked for anywhere in the code",
+    "kind": {
+      "route": "Route",
+      "workflow": "Workflow",
+      "event": "Event",
+      "schedule": "Scheduled start",
+      "code": "Code"
+    },
+    "kindFiles_one": "{{kind}} · {{count}} file",
+    "kindFiles_other": "{{kind}} · {{count}} files",
+    "others_one": "and {{count}} other",
+    "others_other": "and {{count}} others",
+    "hint": "Hover an icon to list the files, the first ones only."
   }
 }

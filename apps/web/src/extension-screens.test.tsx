@@ -427,6 +427,42 @@ const screens = {
       },
     },
     {
+      // Where the code asks for what each row names, a last column of the grid (#1909).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "named",
+        title: "Named",
+        at: "ui.project-page@1",
+        rank: 75,
+        body: [
+          {
+            type: "table",
+            rows: { document: "rights.json", path: "permissions", key: "name", title: "name" },
+            rowTitle: "Permission",
+            usedBy: { title: "Used by", tool: "permissions" },
+            columns: [
+              {
+                type: "column",
+                key: "manager",
+                title: "Manager",
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "rules.{row}.{column}",
+                    label: "Rule",
+                    control: "choice",
+                    options: [{ value: "none", label: "No rule", state: "none" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // The scope: another extension adds a second choice to each icon, in its own document.
       extension: "hello-scope",
       screen: {
@@ -726,6 +762,57 @@ describe("the screens of extensions", () => {
     await page.screenshot({ path: "./.shots/extension-list.png" });
   });
 
+  it("says where the code asks for each permission: an icon per kind of place, and the files over it", async () => {
+    document = JSON.stringify({
+      permissions: [{ name: "orders.cancel" }, { name: "invoices.export" }],
+    });
+    const route = (file: string) => ({
+      name: "orders.cancel",
+      kind: "route",
+      path: `apps/api/src/orders/${file}.controller.ts`,
+      line: 8,
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          permissionUses: [
+            ...["a", "b", "c", "d", "e"].map(route),
+            {
+              name: "orders.cancel",
+              kind: "event",
+              path: "apps/api/src/orders/cancelled.workflow.ts",
+              line: 12,
+            },
+          ],
+          truncated: false,
+          problems: [],
+          elements: [],
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/named?branch=main");
+    await expect.element(screen.getByText("Used by", { exact: true })).toBeVisible();
+    // One icon per kind, each saying its kind and how many files; none for a permission nobody asks for.
+    const routes = screen.getByRole("img", { name: "Route · 5 fichiers" });
+    await expect.element(routes).toBeVisible();
+    await expect.element(screen.getByRole("img", { name: "Événement · 1 fichier" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("img", { name: "Workflow · 1 fichier" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("img", { name: "Demandée nulle part dans le code" }))
+      .toBeVisible();
+    // Over the icon, the first files only, then how many more.
+    await routes.hover();
+    await expect.element(screen.getByText("orders/a.controller.ts")).toBeVisible();
+    await expect.element(screen.getByText("orders/c.controller.ts")).toBeVisible();
+    await expect.element(screen.getByText("et 2 autres")).toBeVisible();
+    await expect.element(screen.getByText("orders/d.controller.ts")).not.toBeInTheDocument();
+  });
+
   it("draws a grid of icons: rows from the tables, columns from a document and from another extension", async () => {
     document = JSON.stringify({
       roles: [{ id: "manager", name: "Manager" }],
@@ -744,6 +831,7 @@ describe("the screens of extensions", () => {
           branch: "main",
           head: HEAD,
           oldVersionColumns: [],
+          permissionUses: [],
           truncated: false,
           problems: [],
           elements: ["orders", "clients"].map((name) => ({
@@ -872,6 +960,7 @@ describe("the screens of extensions", () => {
           branch: "main",
           head: HEAD,
           oldVersionColumns: [],
+          permissionUses: [],
           truncated: false,
           problems: [],
           elements: ["orders", "clients"].map((name) => ({
