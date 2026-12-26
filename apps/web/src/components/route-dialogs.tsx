@@ -1,5 +1,11 @@
 import { Dialog } from "@base-ui/react/dialog";
-import type { ControllerEdit, Edit, IndexedTable, RouteColumn } from "@repo/element-index";
+import type {
+  ControllerEdit,
+  Edit,
+  IndexedTable,
+  IndexedWorkflow,
+  RouteColumn,
+} from "@repo/element-index";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
@@ -23,11 +29,22 @@ import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
+import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { cn } from "#src/lib/utils";
 
 /** Writes an edit of a controller; what refused it, in the language shown, or nothing. */
 export type RouteEdit = (edit: Edit) => Promise<string | undefined>;
+
+/** A route that runs a workflow that exists: what the window asks of it. */
+export interface WorkflowLink {
+  /** The file of the workflow. */
+  path: string;
+  method: (typeof METHODS)[number];
+  route: string;
+  status?: number;
+  access: "public" | "key";
+}
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -127,6 +144,8 @@ export function NewRouteDialog({
   onNewWorkflow,
   users,
   controller,
+  workflows,
+  onLinkWorkflow,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -138,8 +157,19 @@ export function NewRouteDialog({
   onNewWorkflow?: (() => void) | undefined;
   /** Asked first, where the route goes in one of several controllers (opened from a folder). */
   controller?: ReactNode;
+  /** The workflows of the branch, which a route may run. */
+  workflows?: readonly IndexedWorkflow[];
+  /** With it, « Route avec workflow » stays in this window and links a workflow that exists. */
+  onLinkWorkflow?: (link: WorkflowLink) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("editor");
+  const [withWorkflow, setWithWorkflow] = useState(false);
+  const [linked, setLinked] = useState("");
+  const [linkMethod, setLinkMethod] = useState<(typeof METHODS)[number]>("POST");
+  const [linkPath, setLinkPath] = useState("");
+  const [linkStatus, setLinkStatus] = useState(200);
+  const [linkAccess, setLinkAccess] = useState<"public" | "key">("key");
+  const workflowId = useId();
   const ids = {
     method: useId(),
     path: useId(),
@@ -184,6 +214,20 @@ export function NewRouteDialog({
     }
     return sender.send(event, edit);
   };
+  const linkWorkflow = async (link: NonNullable<typeof onLinkWorkflow>) => {
+    sender.reset();
+    setPreparing(true);
+    const why = await link({
+      path: linked,
+      method: linkMethod,
+      route: linkPath.trim().replace(/^\//, ""),
+      ...(linkStatus === (linkMethod === "POST" ? 201 : 200) ? {} : { status: linkStatus }),
+      access: linkAccess,
+    });
+    setPreparing(false);
+    if (why === undefined) onOpenChange(false);
+    else sender.fail(why);
+  };
   const named = tables.find((each) => exportOf(each) === table);
   const base = path !== "" ? path : (named?.name ?? "");
   const needsTable = does !== "empty";
@@ -216,24 +260,37 @@ export function NewRouteDialog({
         {t("flows.new.title")}
       </Dialog.Title>
       <div className="grid grid-cols-2 gap-3">
-        <div
-          aria-current="true"
-          className="flex flex-col gap-1.5 rounded-lg border border-ring p-3 text-left"
+        <button
+          type="button"
+          aria-pressed={!withWorkflow}
+          onClick={() => setWithWorkflow(false)}
+          className={cn(
+            "flex flex-col gap-1.5 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
+            !withWorkflow && "border-ring",
+          )}
         >
           <span className="flex items-center gap-2 text-sm font-medium">
             <Globe aria-hidden className="size-4" />
             {t("flows.new.simple")}
           </span>
           <span className="text-xs text-muted-foreground">{t("flows.new.simpleText")}</span>
-        </div>
+        </button>
         <button
           type="button"
-          disabled={!onNewWorkflow}
+          disabled={!onNewWorkflow && !onLinkWorkflow}
+          aria-pressed={withWorkflow}
           onClick={() => {
+            if (onLinkWorkflow) {
+              setWithWorkflow(true);
+              return;
+            }
             onOpenChange(false);
             onNewWorkflow?.();
           }}
-          className="flex flex-col gap-1.5 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:opacity-50"
+          className={cn(
+            "flex flex-col gap-1.5 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:opacity-50",
+            withWorkflow && "border-ring",
+          )}
         >
           <span className="flex items-center gap-2 text-sm font-medium">
             <Workflow aria-hidden className="size-4" />
@@ -245,7 +302,12 @@ export function NewRouteDialog({
       <form
         noValidate
         className="flex flex-col gap-4"
-        onSubmit={(event) =>
+        onSubmit={(event) => {
+          if (withWorkflow && onLinkWorkflow) {
+            event.preventDefault();
+            void linkWorkflow(onLinkWorkflow);
+            return;
+          }
           void send(event, {
             kind: "route-new",
             method: does === "empty" ? method : (METHOD_OF[does] ?? "GET"),
@@ -258,139 +320,178 @@ export function NewRouteDialog({
             ...(does !== "crud" && status !== undefined ? { status } : {}),
             ...(access !== undefined ? { access } : {}),
             ...(access === "user" && roles.length > 0 ? { roles } : {}),
-          })
-        }
+          });
+        }}
       >
         {controller}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{t("flows.new.does")}</span>
-          <ChoiceChips
-            label={t("flows.new.does")}
-            value={does}
-            choices={DOES}
-            said={(choice) => said[choice as Does]}
-            onChange={(next) => {
-              if (next === "") return;
-              setDoes(next as Does);
-              setStatus(undefined);
+        {withWorkflow && onLinkWorkflow ? (
+          <LinkFields
+            workflows={workflows ?? []}
+            onNewWorkflow={onNewWorkflow}
+            close={() => onOpenChange(false)}
+            ids={{
+              workflow: workflowId,
+              method: ids.method,
+              path: ids.path,
+              status: ids.status,
+              access: ids.access,
+            }}
+            value={{
+              workflow: linked,
+              method: linkMethod,
+              path: linkPath,
+              status: linkStatus,
+              access: linkAccess,
+            }}
+            onChange={{
+              workflow: setLinked,
+              method: setLinkMethod,
+              path: setLinkPath,
+              status: setLinkStatus,
+              access: setLinkAccess,
             }}
           />
-        </div>
-        {needsTable && (
-          <Field>
-            <RequiredLabel htmlFor={ids.table}>{t("flows.new.table")}</RequiredLabel>
-            <Combobox
-              id={ids.table}
-              options={tableOptions(tables)}
-              value={table}
-              onValueChange={(next) => {
-                setTable(next);
-              }}
-            />
-          </Field>
-        )}
-        <div
-          className={cn(
-            "grid gap-4",
-            does === "crud"
-              ? "grid-cols-[8rem_minmax(0,1fr)]"
-              : "grid-cols-[8rem_minmax(0,1fr)_10rem]",
-          )}
-        >
-          {does === "empty" ? (
-            <Field>
-              <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
-              <Select
-                id={ids.method}
-                value={method}
-                onChange={(event) => setMethod(event.target.value as typeof method)}
-              >
-                {METHODS.map((each) => (
-                  <option key={each} value={each}>
-                    {each}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : (
-            <Field>
-              <FieldLabel>{t("flows.new.method")}</FieldLabel>
-              <span className="flex h-9 items-center font-mono text-sm text-muted-foreground">
-                {does === "crud" ? said.crud : METHOD_OF[does]}
-              </span>
-            </Field>
-          )}
-          <Field>
-            <RequiredLabel htmlFor={ids.path}>{t("flows.new.path")}</RequiredLabel>
-            <Input
-              id={ids.path}
-              value={path}
-              placeholder={named?.name ?? "clients"}
-              onChange={(event) => setPath(event.target.value)}
-              className="font-mono"
-            />
-          </Field>
-          {does !== "crud" && (
-            <Field>
-              <FieldLabel htmlFor={ids.status}>{t("flows.new.answer")}</FieldLabel>
-              <Select
-                id={ids.status}
-                value={status ?? (does === "insert" ? 201 : 200)}
-                onChange={(event) => setStatus(Number(event.target.value))}
-              >
-                <option value={200}>{t("flows.new.status.200")}</option>
-                <option value={201}>{t("flows.new.status.201")}</option>
-                <option value={202}>{t("flows.new.status.202")}</option>
-                <option value={204}>{t("flows.new.status.204")}</option>
-              </Select>
-            </Field>
-          )}
-        </div>
-        <div className="grid grid-cols-2 items-start gap-4">
-          <Field>
-            <FieldLabel htmlFor={ids.summary}>{t("flows.doc.summary")}</FieldLabel>
-            <Input
-              id={ids.summary}
-              value={summary}
-              onChange={(event) => setSummary(event.target.value)}
-            />
-          </Field>
-          <div className={cn(chosen === "user" && ACCESS_AND_ROLES)}>
-            <Field>
-              <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
-              <Select
-                id={ids.access}
-                value={chosen}
-                onChange={(event) => {
-                  setAccess(event.target.value as "public" | "key" | "user");
+        ) : (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">{t("flows.new.does")}</span>
+              <ChoiceChips
+                label={t("flows.new.does")}
+                value={does}
+                choices={DOES}
+                said={(choice) => said[choice as Does]}
+                onChange={(next) => {
+                  if (next === "") return;
+                  setDoes(next as Does);
+                  setStatus(undefined);
                 }}
-              >
-                <option value="public">{t("flows.new.accesses.public")}</option>
-                <option value="key">{t("flows.new.accesses.key")}</option>
-                {users && offered.includes("user") && (
-                  <option value="user">{t("flows.new.accesses.user")}</option>
-                )}
-              </Select>
-            </Field>
-            {chosen === "user" && users && (
-              <RolesField
-                projectId={users.project.id}
-                branch={users.branch}
-                value={roles}
-                onChange={setRoles}
               />
+            </div>
+            {needsTable && (
+              <Field>
+                <RequiredLabel htmlFor={ids.table}>{t("flows.new.table")}</RequiredLabel>
+                <Combobox
+                  id={ids.table}
+                  options={tableOptions(tables)}
+                  value={table}
+                  onValueChange={(next) => {
+                    setTable(next);
+                  }}
+                />
+              </Field>
             )}
-          </div>
-        </div>
-        {chosen === "user" && users && (
-          <NoSignInNotice project={users.project} branch={users.branch} folder={users.folder} />
+            <div
+              className={cn(
+                "grid gap-4",
+                does === "crud"
+                  ? "grid-cols-[8rem_minmax(0,1fr)]"
+                  : "grid-cols-[8rem_minmax(0,1fr)_10rem]",
+              )}
+            >
+              {does === "empty" ? (
+                <Field>
+                  <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
+                  <Select
+                    id={ids.method}
+                    value={method}
+                    onChange={(event) => setMethod(event.target.value as typeof method)}
+                  >
+                    {METHODS.map((each) => (
+                      <option key={each} value={each}>
+                        {each}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <Field>
+                  <FieldLabel>{t("flows.new.method")}</FieldLabel>
+                  <span className="flex h-9 items-center font-mono text-sm text-muted-foreground">
+                    {does === "crud" ? said.crud : METHOD_OF[does]}
+                  </span>
+                </Field>
+              )}
+              <Field>
+                <RequiredLabel htmlFor={ids.path}>{t("flows.new.path")}</RequiredLabel>
+                <Input
+                  id={ids.path}
+                  value={path}
+                  placeholder={named?.name ?? "clients"}
+                  onChange={(event) => setPath(event.target.value)}
+                  className="font-mono"
+                />
+              </Field>
+              {does !== "crud" && (
+                <Field>
+                  <FieldLabel htmlFor={ids.status}>{t("flows.new.answer")}</FieldLabel>
+                  <Select
+                    id={ids.status}
+                    value={status ?? (does === "insert" ? 201 : 200)}
+                    onChange={(event) => setStatus(Number(event.target.value))}
+                  >
+                    <option value={200}>{t("flows.new.status.200")}</option>
+                    <option value={201}>{t("flows.new.status.201")}</option>
+                    <option value={202}>{t("flows.new.status.202")}</option>
+                    <option value={204}>{t("flows.new.status.204")}</option>
+                  </Select>
+                </Field>
+              )}
+            </div>
+            <div className="grid grid-cols-2 items-start gap-4">
+              <Field>
+                <FieldLabel htmlFor={ids.summary}>{t("flows.doc.summary")}</FieldLabel>
+                <Input
+                  id={ids.summary}
+                  value={summary}
+                  onChange={(event) => setSummary(event.target.value)}
+                />
+              </Field>
+              <div className={cn(chosen === "user" && ACCESS_AND_ROLES)}>
+                <Field>
+                  <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
+                  <Select
+                    id={ids.access}
+                    value={chosen}
+                    onChange={(event) => {
+                      setAccess(event.target.value as "public" | "key" | "user");
+                    }}
+                  >
+                    <option value="public">{t("flows.new.accesses.public")}</option>
+                    <option value="key">{t("flows.new.accesses.key")}</option>
+                    {users && offered.includes("user") && (
+                      <option value="user">{t("flows.new.accesses.user")}</option>
+                    )}
+                  </Select>
+                </Field>
+                {chosen === "user" && users && (
+                  <RolesField
+                    projectId={users.project.id}
+                    branch={users.branch}
+                    value={roles}
+                    onChange={setRoles}
+                  />
+                )}
+              </div>
+            </div>
+            {chosen === "user" && users && (
+              <NoSignInNotice project={users.project} branch={users.branch} folder={users.folder} />
+            )}
+          </>
         )}
         {refused !== undefined && <FieldError>{refused}</FieldError>}
         <DialogActions className="mt-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("flows.new.cancel")}
           </Button>
-          <Button type="submit" disabled={sending || base === "" || (needsTable && table === "")}>
+          <Button
+            type="submit"
+            disabled={
+              sending ||
+              (withWorkflow && onLinkWorkflow
+                ? linked === "" || linkPath.trim() === ""
+                : base === "" || (needsTable && table === ""))
+            }
+          >
             {t("flows.new.create")}
           </Button>
         </DialogActions>
@@ -524,5 +625,134 @@ export function RemoveRouteDialog({
         </DialogActions>
       </form>
     </DialogShell>
+  );
+}
+
+/**
+ * The part of « Nouvelle route » that links a workflow that exists: which one (with the route it
+ * already has, if any), the method, the path and the answer of the new route, and who may call it.
+ * « Nouveau workflow » goes to the creation of a workflow, as the route with a workflow always did.
+ */
+function LinkFields({
+  workflows,
+  onNewWorkflow,
+  close,
+  ids,
+  value,
+  onChange,
+}: {
+  workflows: readonly IndexedWorkflow[];
+  onNewWorkflow: (() => void) | undefined;
+  close: () => void;
+  ids: { workflow: string; method: string; path: string; status: string; access: string };
+  value: {
+    workflow: string;
+    method: (typeof METHODS)[number];
+    path: string;
+    status: number;
+    access: "public" | "key";
+  };
+  onChange: {
+    workflow: (path: string) => void;
+    method: (method: (typeof METHODS)[number]) => void;
+    path: (path: string) => void;
+    status: (status: number) => void;
+    access: (access: "public" | "key") => void;
+  };
+}) {
+  const { t } = useTranslation("editor");
+  const routeOf = (workflow: IndexedWorkflow) =>
+    workflow.trigger.type === "http" && workflow.trigger.path
+      ? `${workflow.trigger.method ?? "POST"} ${workflow.trigger.path}`
+      : undefined;
+  const chosen = workflows.find((workflow) => workflow.path === value.workflow);
+  const already = chosen ? routeOf(chosen) : undefined;
+  return (
+    <>
+      {onNewWorkflow && (
+        <Segmented
+          fill
+          label={t("flows.new.workflowChoice")}
+          value="existing"
+          options={[
+            { value: "existing", label: t("flows.new.workflowExisting") },
+            { value: "new", label: t("flows.new.workflowNew") },
+          ]}
+          onChange={(next) => {
+            if (next !== "new") return;
+            close();
+            onNewWorkflow();
+          }}
+        />
+      )}
+      <Field>
+        <RequiredLabel htmlFor={ids.workflow}>{t("flows.new.workflow")}</RequiredLabel>
+        <Combobox
+          id={ids.workflow}
+          options={workflows.map((workflow) => ({
+            value: workflow.path,
+            label: workflow.name ?? workflow.slug ?? workflow.path,
+            description: routeOf(workflow) ?? t("flows.new.noRoute"),
+          }))}
+          value={value.workflow}
+          onValueChange={onChange.workflow}
+        />
+        {already !== undefined && (
+          <p className="text-xs text-amber-500">
+            {t("flows.new.alreadyRouted", { route: already })}
+          </p>
+        )}
+      </Field>
+      <div className="grid grid-cols-[8rem_minmax(0,1fr)_10rem] gap-4">
+        <Field>
+          <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
+          <Select
+            id={ids.method}
+            value={value.method}
+            onChange={(event) => onChange.method(event.target.value as typeof value.method)}
+          >
+            {METHODS.map((each) => (
+              <option key={each} value={each}>
+                {each}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field>
+          <RequiredLabel htmlFor={ids.path}>{t("flows.new.path")}</RequiredLabel>
+          <Input
+            id={ids.path}
+            className="font-mono"
+            value={value.path}
+            placeholder={chosen?.slug ?? "checkout"}
+            onChange={(event) => onChange.path(event.target.value)}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={ids.status}>{t("flows.new.answer")}</FieldLabel>
+          <Select
+            id={ids.status}
+            value={value.status}
+            onChange={(event) => onChange.status(Number(event.target.value))}
+          >
+            <option value={200}>{t("flows.new.status.200")}</option>
+            <option value={201}>{t("flows.new.status.201")}</option>
+            <option value={202}>{t("flows.new.status.202")}</option>
+            <option value={204}>{t("flows.new.status.204")}</option>
+          </Select>
+        </Field>
+      </div>
+      <Field>
+        <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
+        <Select
+          id={ids.access}
+          value={value.access}
+          onChange={(event) => onChange.access(event.target.value as "public" | "key")}
+        >
+          <option value="public">{t("flows.new.accesses.public")}</option>
+          <option value="key">{t("flows.new.accesses.key")}</option>
+        </Select>
+      </Field>
+    </>
   );
 }

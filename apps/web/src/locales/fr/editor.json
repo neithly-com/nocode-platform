@@ -1063,6 +1063,12 @@
       "controllerFolder": "Dossier",
       "controllerNameMissing": "Nommez le contrôleur.",
       "controllerExists": "{{path}} existe déjà.",
+      "workflowChoice": "Workflow",
+      "workflowExisting": "Workflow existant",
+      "workflowNew": "Nouveau workflow",
+      "workflow": "Workflow",
+      "noRoute": "sans route",
+      "alreadyRouted": "Ce workflow a déjà la route {{route}} : la nouvelle le lance aussi, la première reste.",
       "controller": "Contrôleur",
       "noController": "Ce dossier n'a pas encore de contrôleur.",
       "noModule": "Ce dossier n'est dans aucun module : une route doit être listée dans l'un d'eux."

@@ -3,8 +3,15 @@ import {
   controllerPlaceOf,
   controllersOf,
   createController,
+  decoratorPathOf,
   editWorkflow,
+  guardPathOf,
   type IndexedTable,
+  type IndexedWorkflow,
+  type NewRouteStatus,
+  routeToWorkflow,
+  servesKey,
+  servesOperations,
 } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -12,9 +19,14 @@ import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { saveCreation, settledFile, useNearestModule } from "#src/components/new-element";
+import {
+  readShown,
+  saveCreation,
+  settledFile,
+  useNearestModule,
+} from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-refusal";
-import { NewRouteDialog, type RouteEdit } from "#src/components/route-dialogs";
+import { NewRouteDialog, type RouteEdit, type WorkflowLink } from "#src/components/route-dialogs";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
@@ -159,8 +171,80 @@ export function NewRouteInFolderDialog({
     }
   };
 
+  /** A route that runs a workflow that exists, in the controller chosen or made. */
+  const linkWorkflow = async (link: WorkflowLink) => {
+    const place = making ? controllerPlaceOf(where, nameOfController(newName)) : chosen;
+    if (!place) return making ? t("flows.new.controllerNameMissing") : t("flows.new.noController");
+    if (!module || !nearest.modulePath) return problem ?? t("flows.new.noController");
+    const modulePath = nearest.modulePath;
+    try {
+      const [settledModule, settledOwn, documented, keyed] = await Promise.all([
+        settledFile(project.id, branch, modulePath),
+        settledFile(project.id, branch, place.path),
+        readShown(project.id, branch, decoratorPathOf(where)).then(
+          (shown) => shown !== null && servesOperations(shown.text),
+          () => false,
+        ),
+        readShown(project.id, branch, guardPathOf(where)).then(
+          (shown) => shown !== null && servesKey(shown.text),
+        ),
+      ]);
+      if ("failure" in settledModule) return settledModule.failure;
+      if ("failure" in settledOwn) return settledOwn.failure;
+      if (!settledModule.shown) return t("flows.new.noController");
+      let moduleText = settledModule.shown.text;
+      let controllerText = settledOwn.shown?.text;
+      if (making) {
+        if (controllerText !== undefined)
+          return t("flows.new.controllerExists", { path: place.path });
+        const made = createController({ path: modulePath, text: moduleText }, place, prefix);
+        if ("refused" in made) return made.refused;
+        moduleText = made.moduleText;
+        controllerText = made.controller.text;
+      } else if (controllerText === undefined) {
+        return t("flows.new.noController");
+      }
+      const done = routeToWorkflow(
+        {
+          path: link.path,
+          method: link.method,
+          route: `/${link.route}`,
+          access: link.access,
+          ...(link.status === undefined ? {} : { status: link.status as NewRouteStatus }),
+        },
+        { path: modulePath, text: moduleText },
+        { ...place, listed: true, text: controllerText },
+        { documented, keyed },
+      );
+      if ("refused" in done) return done.refused;
+      const read = new Map([[modulePath, settledModule.shown]]);
+      if (settledOwn.shown) read.set(place.path, settledOwn.shown);
+      await saveCreation({
+        projectId: project.id,
+        branch,
+        drafts,
+        files: [
+          ...(moduleText === settledModule.shown.text
+            ? []
+            : [{ path: modulePath, text: moduleText, added: false }]),
+          done.controller,
+        ],
+        read,
+        queryClient,
+      });
+      onCreated(place.path);
+      return undefined;
+    } catch (error) {
+      return repositoryRefusal(error);
+    }
+  };
+
   return (
     <NewRouteDialog
+      workflows={elements.filter(
+        (element): element is IndexedWorkflow => element.kind === "workflow",
+      )}
+      onLinkWorkflow={linkWorkflow}
       open={open}
       onOpenChange={onOpenChange}
       tables={elements.filter((element): element is IndexedTable => element.kind === "table")}

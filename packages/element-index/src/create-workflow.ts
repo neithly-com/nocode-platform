@@ -597,10 +597,12 @@ function routeIn(
   workflow: NewWorkflow,
   documented: boolean,
   keyed: boolean,
+  again = false,
 ): boolean {
   if (workflow.trigger.type !== "http") return false;
   const { method, path } = workflow.trigger;
-  const { className, input, method: handler } = namesOf(workflow.slug);
+  const { className, input, method: first } = namesOf(workflow.slug);
+  let handler = first;
   const controller = classes(writer.source).find((declared) => declared.name === place.className);
   const body = controller?.body;
   if (!body) return refuse(say("create.noClassIn", { path: place.path, name: place.className }));
@@ -609,6 +611,12 @@ function routeIn(
     const name = member.getChild("PropertyDefinition");
     return name ? writer.source.of(name) : undefined;
   };
+  // A second route to a workflow that exists takes a name of its own: `checkout2`.
+  if (again) {
+    for (let count = 2; members.some((member) => nameOf(member) === handler); count += 1) {
+      handler = `${first}${count}`;
+    }
+  }
   if (members.some((member) => nameOf(member) === handler)) {
     refuse(say("create.controllerMethod", { name: place.className, method: handler }));
   }
@@ -681,7 +689,7 @@ export function addRoute(
   workflow: NewWorkflow,
   module: { path: string; text: string },
   controller: (ControllerPlace & { text: string | undefined }) | undefined,
-  { documented, keyed }: { documented: boolean; keyed: boolean },
+  { documented, keyed, again = false }: { documented: boolean; keyed: boolean; again?: boolean },
 ): { moduleText: string; controller: WrittenFile } | { refused: string } {
   // Read again from the workflow: what follows takes an HTTP trigger only.
   if (workflow.trigger.type !== "http") return { refused: say("create.noController") };
@@ -724,7 +732,7 @@ export function addRoute(
   } else {
     const at = controller.path;
     let [text, constructed] = edited(at, controller.text, (writer) =>
-      routeIn(writer, controller, workflow, documented, keyed),
+      routeIn(writer, controller, workflow, documented, keyed, again),
     );
     const needs: [string[], string][] = [
       [[...nestNames(workflow), ...(constructed ? ["Inject"] : [])], NEST],
@@ -746,6 +754,42 @@ export function addRoute(
     });
     return { moduleText, controller: { path: at, text, added: false } };
   }
+}
+
+/**
+ * A route that runs a workflow that already exists, in `controller` as {@link addRoute} writes a
+ * new workflow's: the workflow is read from its file name (`<folder>/<slug>.workflow.ts`, as the
+ * tool writes it). The workflow keeps its own trigger: a second route runs it too, the first stays.
+ */
+export function routeToWorkflow(
+  workflow: { path: string; method: NewRouteMethod; route: string } & Pick<
+    Extract<NewTrigger, { type: "http" }>,
+    "status" | "access"
+  >,
+  module: { path: string; text: string },
+  controller: (ControllerPlace & { text: string | undefined }) | undefined,
+  options: { documented: boolean; keyed: boolean },
+): { moduleText: string; controller: WrittenFile } | { refused: string } {
+  const named = /^(.*)\/([^/]+)\.workflow\.ts$/.exec(workflow.path);
+  if (!named) return { refused: say("create.notInApplication", { path: workflow.path }) };
+  const { method, route, status, access } = workflow;
+  return addRoute(
+    {
+      folder: named[1]!,
+      slug: named[2]!,
+      name: named[2]!,
+      trigger: {
+        type: "http",
+        method,
+        path: route,
+        ...(status === undefined ? {} : { status }),
+        ...(access === undefined ? {} : { access }),
+      },
+    },
+    module,
+    controller,
+    { ...options, again: true },
+  );
 }
 
 /**

@@ -78,6 +78,7 @@ export {
   createController,
   type Creation,
   createWorkflow,
+  routeToWorkflow,
   ENGINE_INDEX_PATH,
   ENGINE_REGISTRY_PATH,
   namesMissingFromEngine,

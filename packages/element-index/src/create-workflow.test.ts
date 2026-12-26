@@ -11,6 +11,7 @@ import {
   createController,
   createWorkflow,
   decoratorPathOf,
+  routeToWorkflow,
   guardPathOf,
   type NewWorkflow,
   servesCaller,
@@ -778,6 +779,33 @@ import { OrdersController } from "#src/orders/orders.controller";
     // Outside an application there is no alias to import it by.
     expect(
       createController(module(""), { ...place, path: "libs/x/refunds.controller.ts" }, ""),
+    ).toHaveProperty("refused");
+  });
+
+  it("adds a route that runs a workflow that exists, and keeps its other route", () => {
+    const made = routeToWorkflow(
+      {
+        path: "apps/api/src/orders/workflows/checkout.workflow.ts",
+        method: "POST",
+        route: "/pay",
+        access: "key",
+      },
+      { path: ORDERS, text: ordersModule },
+      listed,
+      { documented: false, keyed: true },
+    );
+    if ("refused" in made) throw new Error(made.refused);
+    expect(made.controller.added).toBe(false);
+    expect(made.controller.text).toContain('@Post("/checkout")');
+    expect(made.controller.text).toContain('@Post("/pay")');
+    expect(made.controller.text).toContain("this.workflows.run(CheckoutWorkflow, body)");
+    expect(
+      routeToWorkflow(
+        { path: "apps/api/src/orders/checkout.ts", method: "POST", route: "/pay" },
+        { path: ORDERS, text: ordersModule },
+        listed,
+        { documented: false, keyed: true },
+      ),
     ).toHaveProperty("refused");
   });
 

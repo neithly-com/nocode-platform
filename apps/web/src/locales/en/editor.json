@@ -994,6 +994,12 @@
       "controllerFolder": "Folder",
       "controllerNameMissing": "Name the controller.",
       "controllerExists": "{{path}} already exists.",
+      "workflowChoice": "Workflow",
+      "workflowExisting": "Existing workflow",
+      "workflowNew": "New workflow",
+      "workflow": "Workflow",
+      "noRoute": "no route",
+      "alreadyRouted": "This workflow already has the route {{route}}: the new one runs it too, the first stays.",
       "controller": "Controller",
       "noController": "This folder has no controller yet.",
       "noModule": "This folder is in no module: a route needs one to be listed in."

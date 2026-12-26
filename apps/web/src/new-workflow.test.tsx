@@ -1646,4 +1646,29 @@ export class RefundsController {
       .element(dialog.getByRole("combobox", { name: "Contrôleur" }))
       .toHaveValue("Nouveau contrôleur…");
   });
+
+  it("links a workflow that exists, in the same window, and keeps its other route", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("orders.controller.ts");
+    await dialog.getByRole("button", { name: /Route avec workflow/ }).click();
+    // Still the same window.
+    await expect.element(screen.getByRole("dialog", { name: "Nouvelle route" })).toBeVisible();
+    await dialog.getByRole("combobox", { name: "Workflow" }).click();
+    await screen.getByRole("option", { name: /checkout/ }).click();
+    await expect.element(dialog.getByText(/a déjà la route POST \/checkout/)).toBeVisible();
+    await dialog.getByLabelText("Chemin").fill("pay");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === CONTROLLER), SOON)
+      .toBeDefined();
+    const written = batches.flat().find((draft) => draft.path === CONTROLLER)!;
+    expect(written.content).toContain('@Post("/checkout")');
+    expect(written.content).toContain('@Post("/pay")');
+    expect(written.content).toContain("this.workflows.run(CheckoutWorkflow, body)");
+  });
 });
