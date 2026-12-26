@@ -975,7 +975,7 @@ describe("the screens of extensions", () => {
     expect(off.container.textContent).not.toContain("Passes every rule");
   });
 
-  it("says a column and the default role, what a row allows under its name, and the marks (#1904, #1906, #1908)", async () => {
+  it("says a column and the default role, and the marks (#1904, #1906)", async () => {
     document = JSON.stringify({
       defaultRole: "user",
       roles: [
@@ -983,7 +983,6 @@ describe("the screens of extensions", () => {
         { id: "manager", name: "Manager" },
       ],
       rules: {},
-      named: [{ id: "orders.cancel", description: "Cancel an order", table: "orders" }],
     });
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
@@ -1005,7 +1004,12 @@ describe("the screens of extensions", () => {
     // The marks of the scope are explained under the table, once each, by the label of their option.
     await expect.element(matrix.getByText("Their group", { exact: true })).toBeVisible();
     await expect.element(matrix.getByText("Their own rows", { exact: true })).toBeVisible();
-    await matrix.unmount();
+  });
+
+  it("says, under the name of a row, what it allows (#1908)", async () => {
+    document = JSON.stringify({
+      named: [{ id: "orders.cancel", description: "Cancel an order", table: "orders" }],
+    });
     const named = await renderApp("/projects/boutique/screens/hello/named?branch=main");
     await expect.element(named.getByText("orders.cancel")).toBeVisible();
     await expect.element(named.getByText("Cancel an order · table orders")).toBeVisible();
