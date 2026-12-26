@@ -5,6 +5,6 @@
     "build": "uv sync"
   },
   "neithly-studio": {
-    "kind": "fastapi"
+    "kind": "example-python"
   }
 }

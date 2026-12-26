@@ -105,8 +105,9 @@ forms; this guide says how they look and respond.
   wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
 - Replacing a draft saved elsewhere is asked like a deletion, and offers the way that loses nothing
   (merge) before it, in the notice and in the dialog (`saved-elsewhere.tsx`).
-- The files of a commit are grouped by folder, each one folded or open, and a file with errors says
-  how many; the errors are listed under the message with their file and line (`commit-files.tsx`,
+- The files of a commit are grouped by folder, each one folded or open by a chevron at the right
+  of its row (no word beside it, as in the elements), and a file with errors says how many; the
+  errors are listed under the message with their file and line (`commit-files.tsx`,
   `commit-checks.tsx`).
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.

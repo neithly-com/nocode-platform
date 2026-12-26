@@ -2087,6 +2087,24 @@ describe("the drafts of the editor", () => {
       .toBeVisible();
   });
 
+  it("folds the folders of Changements by a chevron alone, with no scrollbar on a short list (#1893)", async () => {
+    resetDrafts();
+    serverDrafts.set("apps/api/a.ts", { content: "export const a = 1;\n" });
+    serverDrafts.set("logo.png", { content: null });
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Changements · 2" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+    const folder = dialog.getByRole("button", {
+      name: "racine du dépôt, 1 fichier",
+    });
+    await expect.element(folder).toBeVisible();
+    // The chevron says it: no word beside it, the row is still the button.
+    expect(folder.element().textContent).not.toMatch(/replier|déplier/i);
+    // The touch area of a row (24 px) must not push the list past its own height.
+    const list = dialog.getByRole("list", { name: "Fichiers" }).first().element();
+    expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
+  });
+
   it("moves from one change to the next in Changements, and opens the file with an icon", async () => {
     resetDrafts();
     serverDrafts.set("apps/api/a.ts", { content: "export const a = 1;\n" });

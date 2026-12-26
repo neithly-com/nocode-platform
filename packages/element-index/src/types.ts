@@ -897,6 +897,10 @@ export interface CodeFlow {
   doc?: RouteDoc;
   /** Who may call it, as its method or its controller guards it. */
   access?: RouteAccess;
+  /** The status of its answer: `@HttpCode`, else the one Nest gives (201 for a POST, else 200). */
+  status?: number;
+  /** The roles a signed-in user needs when `access` is `user`; none when any user may call it. */
+  roles?: string[];
 }
 
 /** The documentation of a route, read from its `@nestjs/swagger` decorators (literals only). */

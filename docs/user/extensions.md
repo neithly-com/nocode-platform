@@ -15,7 +15,7 @@ The tool comes with none: NestJS and Vite are its own. The official extensions a
 **Discover** lists the public registry `neithly-com/neithly-studio-registry`. Search by word, or by who stands behind an extension (official, verified, community).
 
 1. Open an extension to read what it asks for (tables, routes, variables, addresses).
-2. Choose **Install**. It takes the newest version your tool accepts; when the newest needs a newer tool, the page says so.
+2. Choose **Install**. It takes the newest version your tool accepts; when the newest needs a newer tool, the page says so. The button then shows a ring and **Installing 1.1.0…**, the page and the card of the extension say "Installing…" wherever you open them, and the work goes on if you leave the page. If it fails, the button says **Try again**.
 
 The page puts what it says on the left and, on the right, what the tool knows: version and date, type, author, licence, the tool it needs, links (website, repository, issues, release notes) and how many versions came out each month. On a narrow window, that column goes under the text. It never lists the projects that use the extension: the **Applications** tab does, only those you can reach.
 

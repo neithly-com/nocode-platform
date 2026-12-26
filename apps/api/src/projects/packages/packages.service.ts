@@ -29,6 +29,10 @@ export class PackagesService {
     return this.executor.packageLogo(name);
   }
 
+  downloads(name: string) {
+    return this.executor.packageDownloads(name);
+  }
+
   details(name: string, version: string | undefined) {
     return this.executor.packageDetails(name, version);
   }

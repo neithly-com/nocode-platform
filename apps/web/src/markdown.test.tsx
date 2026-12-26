@@ -130,6 +130,18 @@ describe("the documentation of a project, in Markdown", () => {
       .toHaveAttribute("href", "https://exemple.fr");
   });
 
+  it("keeps an underscore inside a word as text, as GitHub and Swagger read it", async () => {
+    const screen = await render(
+      <Markdown source="Sorted by created_at or updated_at, never __init__, but _twice_." />,
+    );
+
+    await expect.element(screen.getByText("twice", { exact: true })).toBeVisible();
+    expect(screen.getByText("twice", { exact: true }).element().tagName).toBe("EM");
+    expect(screen.container.textContent).toBe(
+      "Sorted by created_at or updated_at, never __init__, but twice.",
+    );
+  });
+
   it("draws a link of a sentence in the blue of a chosen row, underlined, unlike the words around it", async () => {
     const screen = await render(
       <Markdown source="Encaisse le paiement. [Voir](https://exemple.fr)" />,

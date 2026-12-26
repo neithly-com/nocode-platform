@@ -325,7 +325,17 @@
   --animate-fade-in: appear var(--motion-base) var(--motion-enter);
   --animate-spin-slow: spin 2.4s linear infinite;
   --animate-turn: spin 600ms linear infinite;
+  /* The moving part of a bar that cannot say how far it is: see `BusyBar`. */
+  --animate-slide: slide 1.4s ease-in-out infinite;
 
+  @keyframes slide {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 300% 0;
+    }
+  }
   @keyframes drop {
     from {
       opacity: 0;

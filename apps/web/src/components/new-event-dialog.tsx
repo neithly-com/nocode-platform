@@ -62,7 +62,7 @@ export function NewEventDialog({
   const [label, setLabel] = useState("");
   const [typedName, setTypedName] = useState<string>();
   const [rows, setRows] = useState<FieldRow[]>([]);
-  const element = useModuleElement({
+  const moduleElement = useModuleElement({
     projectId,
     branch,
     folder,
@@ -70,7 +70,8 @@ export function NewEventDialog({
     open,
     nothing: t("event.nothing"),
   });
-  const { creation, elementFolder, nameRef, pieces, elements, module, placeProblem } = element;
+  const { creation, elementFolder, nameRef, pieces, elements, module, placeProblem } =
+    moduleElement;
   const { tried, setTried, sending, failure } = creation;
   const { place } = elementFolder;
 
@@ -95,7 +96,7 @@ export function NewEventDialog({
   const problem =
     checkNewEvent(event) ??
     (takenBy ? t("nameTaken", { name: event.name, path: takenBy.path }) : undefined) ??
-    element.fileTaken(file);
+    moduleElement.fileTaken(file);
 
   const reset = () => {
     setLabel("");
@@ -106,7 +107,7 @@ export function NewEventDialog({
   };
 
   const submit = () =>
-    element.create({
+    moduleElement.create({
       problem,
       create: (beside) => createEvent(event, beside),
       onMade: (made) => {
@@ -117,7 +118,7 @@ export function NewEventDialog({
 
   // A name taken or wrong is said under its field, once.
   const shown =
-    element.folderError ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
+    moduleElement.folderError ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
   return (
     <FolderElementDialog
       folder={folder}
@@ -127,7 +128,6 @@ export function NewEventDialog({
       title={t("event.title")}
       open={open}
       onOpenChange={(next, details) => {
-        if (sending) return;
         // What is typed stays until « Annuler »: closed by Échap or a click beside it, the dialog
         // opens again as it was left (gardening test of 2026-12-14, J5).
         if (!next && details.reason === "close-press") reset();

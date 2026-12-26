@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { type InstalledExtension, routesToMount } from "./runtime";
+import type { InstalledExtension } from "../extension/installed";
+import { routesToMount } from "./run-route";
 
 /**
  * The routes of the extensions as OpenAPI 3.0 paths, for the document of the application (ADR 0051).

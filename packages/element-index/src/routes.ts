@@ -12,7 +12,7 @@ import {
 import type { RouteAccess } from "./route-access";
 import { routeDocOf } from "./route-doc";
 import { said } from "./say";
-import { argumentsOf, type Source } from "./syntax";
+import { argumentsOf, children, type Source } from "./syntax";
 import type { CodeFlow, IndexedWorkflow, Location, Problem, Trigger } from "./types";
 import { outlineOf } from "./workflow";
 
@@ -62,6 +62,42 @@ function accessOf(decorators: SyntaxNode[], source: Source): RouteAccess | undef
     if (name === "ForUser") return "user";
   }
   return undefined;
+}
+
+/**
+ * The roles `@ForUser({ roles: ["admin"] })` names on a method, none for `@ForUser()`; undefined
+ * when the method has no such guard or says them in code.
+ */
+function rolesOf(decorators: SyntaxNode[], source: Source): string[] | undefined {
+  for (const decorator of decorators) {
+    const call = decorator.getChild("CallExpression");
+    const callee = call?.firstChild;
+    if (!call || callee?.name !== "VariableName" || source.of(callee) !== "ForUser") continue;
+    const [given] = argumentsOf(call);
+    if (!given) return [];
+    const list =
+      given.name === "ObjectExpression" ? source.properties(given).get("roles") : undefined;
+    if (list?.name !== "ArrayExpression") return undefined;
+    const roles = children(list).flatMap((item) => {
+      const text = source.string(item);
+      return text === undefined ? [] : [text];
+    });
+    return roles.length === children(list).length ? roles : undefined;
+  }
+  return undefined;
+}
+
+/** The status `@HttpCode(202)` gives the answer, or the one Nest gives: 201 for a POST, else 200. */
+function statusOf(decorators: SyntaxNode[], method: string, source: Source): number {
+  for (const decorator of decorators) {
+    const call = decorator.getChild("CallExpression");
+    const callee = call?.firstChild;
+    if (!call || callee?.name !== "VariableName" || source.of(callee) !== "HttpCode") continue;
+    const [given] = argumentsOf(call);
+    const value = given ? source.literal(given) : undefined;
+    if (typeof value === "number") return value;
+  }
+  return method === "POST" ? 201 : 200;
 }
 
 /** `/orders/:id/`, `orders//:id` and `orders/:id` are the same route. */
@@ -177,6 +213,10 @@ export function readRouteFlows(
       outline: outlineOf(member, source, classInfoOf(body, source, imports), imports, true),
       ...(doc ? { doc } : {}),
       access: route.access,
+      status: statusOf(member.getChildren("Decorator"), route.method, source),
+      ...(route.access === "user"
+        ? { roles: rolesOf(member.getChildren("Decorator"), source) ?? [] }
+        : {}),
     };
   });
 }

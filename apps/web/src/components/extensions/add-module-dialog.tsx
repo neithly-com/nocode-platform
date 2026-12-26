@@ -32,6 +32,7 @@ import {
 } from "#src/components/extensions/server-messages";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { BusyBar, Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -491,6 +492,7 @@ function Choices({
       </div>
 
       {failure !== undefined && <FormError message={failure} />}
+      {busy && <BusyBar />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {installed && (
           <div className="mr-auto flex items-center gap-1">
@@ -535,6 +537,7 @@ function Choices({
           variant={unmaintained && replacement !== null ? "outline" : "default"}
           disabled={!ready || busy}
         >
+          {busy && <Spinner />}
           {busy
             ? t("add.adding")
             : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1

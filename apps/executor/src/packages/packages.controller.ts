@@ -26,6 +26,8 @@ const detailsQuery = z.object({
 
 const logoQuery = z.object({ name: z.string().min(1).max(214) });
 
+const downloadsQuery = z.object({ name: z.string().min(1).max(214) });
+
 /**
  * What a person reads before adding a package, whichever the project (ADR 0089): only the registry
  * of the installation is asked, and the name and version are checked before. The API checks the
@@ -56,5 +58,10 @@ export class PackagesController {
   @Get("logo")
   async packageLogo(@Query({ schema: logoQuery }) query: z.output<typeof logoQuery>) {
     return { logo: await this.packages.logo(query.name) };
+  }
+
+  @Get("downloads")
+  packageDownloads(@Query({ schema: downloadsQuery }) query: z.output<typeof downloadsQuery>) {
+    return this.packages.dailyDownloads(query.name).then((days) => ({ days }));
   }
 }
