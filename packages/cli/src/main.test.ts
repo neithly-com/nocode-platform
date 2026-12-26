@@ -563,6 +563,19 @@ describe("neithly-studio extension", () => {
       { op: "route", method: "GET", path: "/auth/key", file: "src/secret-key.route.ts" },
       { op: "route", method: "POST", path: "/webhook", file: "src/webhook.route.ts" },
       { op: "event", file: "src/payment-received.event.ts", label: "Payment received" },
+      {
+        op: "workflow",
+        file: "src/clean-up.workflow.ts",
+        label: "Forget the old accounts",
+        every: "day at 8:00",
+        timezone: "Europe/Paris",
+      },
+      {
+        op: "workflow",
+        file: "src/thank-customer.workflow.ts",
+        label: "Thank the customer",
+        on: "payment-received",
+      },
     ]);
     expect(operations[0].paths).not.toContain("neithly.d.ts");
     expect((await read("extension.json")).settings.secret).toMatchObject({
