@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   appRegistry,
   catalogOf,
+  type Change,
   type InstallInput,
   LOCK_FILE,
   OLD_LOCK_FILE,
@@ -405,6 +406,84 @@ describe("installing a module", () => {
     expect(install(pinned).warnings).toEqual([
       "@node-rs/argon2: the project's ^2.0.0 is kept, the extension asks ^2.0.2",
     ]);
+  });
+
+  describe("the packages an update asks for (#1958)", () => {
+    const asking = (range: string) => ({
+      ...plan(true),
+      operations: plan(true).operations.map((each) =>
+        each.op === "dependency" ? { ...each, catalog: { "@node-rs/argon2": range } } : each,
+      ),
+    });
+    const installed = () => applied(PROJECT, install(PROJECT).changes);
+    const update = (project: Record<string, string>, more: Partial<InstallInput> = {}) =>
+      install(project, {
+        extension: { ...basicAuth, version: "2.0.0" },
+        plan: asking("^3.0.0"),
+        baseFile: (path) =>
+          path.startsWith("plans/") ? JSON.stringify(plan(true)) : EXTENSION_FILES[path],
+        usedInProject: () => false,
+        ...more,
+      });
+    const rangeAfter = (project: Record<string, string>, result: { changes: Change[] }) =>
+      catalogOf(applied(project, result.changes)["pnpm-workspace.yaml"]!).get("@node-rs/argon2");
+
+    it("raises a package only the extension uses, in place in the catalog", () => {
+      const project = installed();
+      const result = update(project);
+      expect(result.problems).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(rangeAfter(project, result)).toBe("^3.0.0");
+      const lines = applied(project, result.changes)["pnpm-workspace.yaml"]!.split("\n");
+      expect(lines.filter((line) => line.includes("argon2"))).toHaveLength(1);
+      expect(lines).toHaveLength(project["pnpm-workspace.yaml"]!.split("\n").length);
+    });
+
+    const refusal =
+      "@node-rs/argon2: the project uses ^2.0.2 and Basic Auth needs ^3.0.0, another major version: change the project's version first";
+
+    it("refuses another major when the project uses the package, or when that is not known", () => {
+      expect(update(installed(), { usedInProject: () => true }).problems).toEqual([refusal]);
+      expect(install(installed(), { plan: asking("^3.0.0") }).problems).toEqual([refusal]);
+    });
+
+    it("keeps a version of the same major the project uses, and says so", () => {
+      const project = installed();
+      const result = update(project, { plan: asking("^2.1.0"), usedInProject: () => true });
+      expect(result.problems).toEqual([]);
+      expect(result.warnings).toEqual([
+        "@node-rs/argon2: the project's ^2.0.2 is kept, the extension asks ^2.1.0",
+      ]);
+      expect(rangeAfter(project, result)).toBe("^2.0.2");
+    });
+
+    it("never touches a range the person changed, even when only the extension uses it", () => {
+      const project = installed();
+      project["pnpm-workspace.yaml"] = project["pnpm-workspace.yaml"]!.replace("^2.0.2", "^2.4.0");
+      expect(update(project).problems).toEqual([refusal.replace("^2.0.2", "^2.4.0")]);
+    });
+
+    it("refuses while another extension still asks for the old major, not when both move together", () => {
+      const project = installed();
+      const lock = readLock(project[LOCK_FILE]);
+      lock.extensions["acme--hash"] = {
+        ...lock.extensions["neithly-com--basic-auth"]!,
+        id: "acme/hash",
+        tables: [],
+        nodes: [],
+        routes: [],
+        apps: [],
+      };
+      project[LOCK_FILE] = JSON.stringify(lock);
+      project["packages/acme--hash/package.json"] = JSON.stringify({
+        dependencies: { "@node-rs/argon2": "catalog:" },
+      });
+      expect(update(project).problems).toEqual([refusal]);
+      const together = new Map([["acme--hash", { "@node-rs/argon2": "^3.0.0" }]]);
+      const both = update(project, { together });
+      expect(both.problems).toEqual([]);
+      expect(rangeAfter(project, both)).toBe("^3.0.0");
+    });
   });
 });
 

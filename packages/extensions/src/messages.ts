@@ -32,6 +32,8 @@ const TEMPLATES = {
   scopeUnmarked: "{{path}} cannot be read: Scope is installed without its mark (scoped)",
   removedWithChanges: "{{path}} is removed with your changes: the new version no longer has it",
   catalogKept: "{{package}}: the project's {{kept}} is kept, the extension asks {{asked}}",
+  otherMajor:
+    "{{package}}: the project uses {{kept}} and {{extension}} needs {{asked}}, another major version: change the project's version first",
   noManifest: "apps/{{folder}} has no package.json",
   tableTaken: "The table {{table}} is the table of {{other}} already",
   tableTwice: "Two tables of the module are named {{table}}",

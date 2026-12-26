@@ -426,6 +426,7 @@
     "scopeUnmarked": "{{path}} est illisible : Portée est installée sans sa marque (scoped).",
     "removedWithChanges": "{{path}} est supprimé avec vos modifications : la nouvelle version ne l'a plus.",
     "catalogKept": "{{package}} : la version {{kept}} du projet est gardée, l'extension demande {{asked}}.",
+    "otherMajor": "{{package}} : le projet utilise {{kept}} et {{extension}} a besoin de {{asked}}, une autre version majeure. Changez d'abord la version du projet.",
     "noManifest": "apps/{{folder}} n'a pas de fichier package.json : ajoutez-le d'abord.",
     "tableTaken": "La table {{table}} appartient déjà à {{other}} : choisissez un autre nom.",
     "tableTwice": "Deux tables de l'extension s'appellent {{table}} : donnez-leur des noms différents.",

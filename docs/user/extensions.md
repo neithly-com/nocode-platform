@@ -102,6 +102,7 @@ An extension can say what it needs, what it does not go with, and what it adapts
 | Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says                                                                                                                                                                                                                      |
 | **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name                                                                                                                                                                                                          |
 
+- An update raises an npm package that only the module uses. A package your code uses too keeps your version. If the module needs another major version, the update is refused: change the version in your project first.
 - A path another module has is refused.
 - A rate limit counts each caller apart: behind a proxy of the same private network, the caller is the one the proxy names in `X-Forwarded-For`.
 - Route changes live in `neithly-studio.extensions.json`. An update keeps them, except for a route the new version no longer has.

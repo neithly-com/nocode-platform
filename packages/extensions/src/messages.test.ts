@@ -44,6 +44,13 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "scopeUnmarked", path: "apps/api/src/a.ts" },
     { code: "removedWithChanges", path: "apps/api/src/a.ts" },
     { code: "catalogKept", package: "Some package", kept: "Some kept", asked: "Some asked" },
+    {
+      code: "otherMajor",
+      package: "stripe",
+      kept: "^14.0.0",
+      extension: "Some extension",
+      asked: "^17.0.0",
+    },
     { code: "noManifest", folder: "web" },
     { code: "tableTaken", table: "posts_items", other: "Some other" },
     { code: "tableTwice", table: "posts_items" },

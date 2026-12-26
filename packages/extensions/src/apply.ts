@@ -7,7 +7,7 @@ import {
   droppedSpellings,
   markScoped,
 } from "./adopt-roles";
-import { catalogOf, withCatalog } from "./catalog";
+import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { dependantsOf, lockProblems } from "./dependencies";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
@@ -43,7 +43,7 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
  * - the dependencies of the packages, the catalog, the variables of `.env.example`.
  */
 
-export { catalogOf } from "./catalog";
+export { askedBy, catalogOf } from "./catalog";
 export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { appRegistry, withExtensionsModule } from "./sockets/nestjs";
@@ -103,6 +103,13 @@ export type InstallInput = {
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
    */
   checkRelations?: boolean;
+  /**
+   * Whether the project uses a package anywhere but in its extensions: then its version is the
+   * project's to choose. Unknown means it does. The other extensions are read from the project.
+   */
+  usedInProject?: (name: string) => boolean;
+  /** What the extensions written with this one ask for, by key: they change version together. */
+  together?: ReadonlyMap<string, Record<string, string>>;
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
@@ -535,28 +542,33 @@ export function planInstall(input: InstallInput): InstallResult {
   // Its dependencies, from the catalog of the project.
   const workspace = changes.get("pnpm-workspace.yaml") ?? "";
   const catalog = catalogOf(workspace);
-  const wanted: Record<string, string> = {};
-  for (const operation of plan.operations) {
-    if (operation.op === "dependency") Object.assign(wanted, operation.catalog);
-  }
+  const wanted = askedBy(plan);
   const tables = plan.operations.flatMap((each) => (each.op === "table" ? [each] : []));
-  const added: Record<string, string> = {};
-  for (const [name, range] of Object.entries(wanted)) {
-    const known = catalog.get(name);
-    if (known === undefined) added[name] = range;
-    else if (known !== range) {
-      warnings.push(`${name}: the project's ${known} is kept, the extension asks ${range}`);
-    }
-  }
+  const entries = catalogEntries({
+    catalog,
+    asked: wanted,
+    before: previous ? askedBefore(input.baseFile?.(`plans/${previous.plan}.json`)) : {},
+    usedElsewhere: (name) =>
+      (input.usedInProject?.(name) ?? true) ||
+      Object.keys(lock.extensions).some(
+        (other) =>
+          other !== slug &&
+          name in dependenciesOf(input.projectFile, other) &&
+          input.together?.get(other)?.[name] !== wanted[name],
+      ),
+    extension: extension.name,
+  });
+  problems.push(...entries.problems);
+  warnings.push(...entries.warnings);
   const { dependencies: framework, tsconfig } = hookNeeds(plan);
   for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
-    if (!catalog.has(needed) && !(needed in added)) {
+    if (!catalog.has(needed) && !(needed in entries.written)) {
       problems.push(
         messageText({ code: "missingPackage", package: needed, extension: extension.name }),
       );
     }
   }
-  changes.set("pnpm-workspace.yaml", withCatalog(workspace, added));
+  changes.set("pnpm-workspace.yaml", withCatalog(workspace, entries.written));
   const packageDependencies: Record<string, string> = {
     "@repo/extension-sdk": "workspace:*",
     zod: "catalog:",
@@ -1032,9 +1044,11 @@ export function planInstallSet(
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
   for (const input of inputs) {
     const result = planInstall({
       ...input,
+      together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,
     });

@@ -89,6 +89,7 @@ function instance() {
   hookModule(join(dir, "audit"), "audit", "Audit");
   hookModule(join(dir, "guard"), "guard", "Guard");
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
+  relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
   relatedModule(join(dir, "rival"), "rival", {
@@ -181,7 +182,13 @@ function hashModule(folder: string) {
 }
 
 /** A module with one file, and the relations given (ADR 0091). */
-function relatedModule(folder: string, id: string, relations: Record<string, unknown>) {
+function relatedModule(
+  folder: string,
+  id: string,
+  relations: Record<string, unknown>,
+  version = "1.0.0",
+  catalog?: Record<string, string>,
+) {
   mkdirSync(join(folder, "plans"), { recursive: true });
   mkdirSync(join(folder, "src"));
   const file = `src/${id}.ts`;
@@ -191,7 +198,7 @@ function relatedModule(folder: string, id: string, relations: Record<string, unk
       kind: "module",
       id: `alice/${id}`,
       name: id,
-      version: "1.0.0",
+      version,
       targets: ["nestjs"],
       ...relations,
     },
@@ -202,7 +209,14 @@ function relatedModule(folder: string, id: string, relations: Record<string, unk
       commit: "f".repeat(40),
       installedAt: "2026-12-20T00:00:00.000Z",
     },
-    "plans/default.json": { plan: 1, settings: {}, operations: [{ op: "files", paths: [file] }] },
+    "plans/default.json": {
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: [file] },
+        ...(catalog ? [{ op: "dependency", catalog }] : []),
+      ],
+    },
   };
   for (const [path, content] of Object.entries(json)) {
     writeFileSync(join(folder, path), JSON.stringify(content));
@@ -248,7 +262,7 @@ function hookModule(folder: string, id: string, name: string) {
   writeFileSync(join(folder, file), "export default 1;\n");
 }
 
-/** GitHub, holding the release of `hello` 0.9.0 at commit b…b, whose route said 0. */
+/** GitHub, holding `hello` 0.9.0, whose route said 0, and `pay` 1.0.0, at commit b…b. */
 function github(downloads: string[] = [], down = false) {
   return {
     download: async (repository: string, commit: string, into: string) => {
@@ -257,6 +271,7 @@ function github(downloads: string[] = [], down = false) {
       const root = join(into, "files");
       mkdirSync(join(root, "hello/src"), { recursive: true });
       writeFileSync(join(root, "hello/src/hello.route.ts"), "export default 0;\n");
+      relatedModule(join(root, "pay"), "pay", {}, "1.0.0", { stripe: "^14.0.0" });
       writeFileSync(join(into, "secret.txt"), "not for the project\n");
       return root;
     },
@@ -657,6 +672,54 @@ describe("updating a module of a project", () => {
     expect(route?.content).toBe("export default 1;\n");
     // The release is read once for both.
     expect(downloads).toEqual([`alice/extensions@${"b".repeat(40)}`]);
+  });
+
+  it("raises a package only the module brought, and refuses once the project uses it (#1958)", async () => {
+    const project = {
+      ...PROJECT,
+      "pnpm-workspace.yaml": `${PROJECT["pnpm-workspace.yaml"]}  stripe: ^14.0.0\n`,
+      "apps/api/package.json": JSON.stringify({ dependencies: { stripe: "catalog:" } }),
+      "packages/alice--pay/package.json": JSON.stringify({ dependencies: { stripe: "catalog:" } }),
+      "packages/alice--pay/src/pay.ts": 'import Stripe from "stripe";\n',
+      [LOCK_FILE]: JSON.stringify({
+        version: 1,
+        extensions: {
+          "alice--pay": {
+            id: "alice/pay",
+            version: "1.0.0",
+            settings: {},
+            plan: "default",
+            apps: ["api"],
+            source: { repository: "alice/extensions", folder: "pay", commit: "b".repeat(40) },
+            files: ["src/pay.ts"],
+            tables: [],
+            env: [],
+            routes: [],
+            providers: [],
+            nodes: [],
+            overrides: {},
+          },
+        },
+      }),
+    };
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--pay", body);
+    const workspace = commits[0]!.changes.find((each) => each.path === "pnpm-workspace.yaml");
+    expect(workspace?.content).toContain("  stripe: ^17.0.0\n");
+
+    const refusal = [expect.stringContaining("another major version")];
+    const uses: Record<string, string>[] = [
+      { "apps/api/src/bill.ts": 'import Stripe from "stripe";\n' },
+      { "packages/billing/package.json": '{\n  "dependencies": {\n    "stripe": "catalog:"\n' },
+    ];
+    for (const used of uses) {
+      const { extensions: other } = service({ ...project, ...used });
+      expect((await other.preview("p", "alice--pay", body)).problems).toEqual(refusal);
+    }
+    // A search cut short cannot tell: the version of the project is not touched.
+    const { extensions: cut } = service(project, { truncated: true });
+    expect((await cut.preview("p", "alice--pay", body)).problems).toEqual(refusal);
   });
 
   it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
