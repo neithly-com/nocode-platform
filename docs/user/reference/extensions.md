@@ -90,6 +90,7 @@ export default route.get(
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
+- An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
 - A node without `category` is listed under the name of the extension.
 - `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.

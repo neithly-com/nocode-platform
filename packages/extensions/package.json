@@ -11,6 +11,7 @@
     "./runtime-files": "./src/runtime-files.ts",
     "./fixtures": "./src/fixtures.ts",
     "./plan": "./src/plan.ts",
+    "./official-key": "./src/official-key.ts",
     "./adopt-roles": "./src/adopt-roles.ts",
     "./apply": "./src/apply.ts",
     "./dependencies": "./src/dependencies.ts",

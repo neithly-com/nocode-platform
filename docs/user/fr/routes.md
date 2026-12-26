@@ -45,6 +45,7 @@ Un bloc **Transaction** garde toutes ses écritures, ou aucune. Ajoutez-le avec 
 | Glisser un bloc dedans ou dehors | Refusé : le bloc garderait la mauvaise connexion  |
 
 Un bloc qui est la valeur d'un `return` est d'abord mis dans une variable, que la route renvoie ensuite, quand un geste le demande à part. Mettre le lancement d'un workflow dans une transaction est refusé, car il n'est pas annulé avec elle : placez-le après la transaction.
+L'appel d'une méthode de service qui fait elle-même un appel HTTP est signalé aussi ; un appel que l'éditeur ne sait pas suivre, comme une méthode qui en appelle une autre, ne l'est pas.
 
 ## Documentation
 

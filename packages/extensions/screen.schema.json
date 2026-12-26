@@ -655,6 +655,11 @@
                         "minLength": 1,
                         "maxLength": 100
                       },
+                      "keyAt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
                       "text": {
                         "anyOf": [
                           {
@@ -689,7 +694,7 @@
                         ]
                       }
                     },
-                    "required": ["when", "text"],
+                    "required": ["text"],
                     "additionalProperties": false
                   }
                 },
@@ -1330,6 +1335,56 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100
+                    },
+                    "subtitle": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "text": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "maxLength": 100,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                                  }
+                                },
+                                "required": ["key"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "pattern": "^[a-z]{2}$"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["path"],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": ["document", "path", "key", "title"],
@@ -1498,6 +1553,11 @@
                                   "minLength": 1,
                                   "maxLength": 100
                                 },
+                                "keyAt": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
                                 "text": {
                                   "anyOf": [
                                     {
@@ -1532,7 +1592,7 @@
                                   ]
                                 }
                               },
-                              "required": ["when", "text"],
+                              "required": ["text"],
                               "additionalProperties": false
                             }
                           },

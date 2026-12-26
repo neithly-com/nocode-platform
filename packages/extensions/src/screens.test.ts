@@ -601,6 +601,51 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("asks a badge of a column to follow a flag or the key of the default, not both nor none (#1904)", () => {
+    const column = (badge: unknown) => ({
+      type: "table",
+      rows: { tool: "tables" },
+      columns: [
+        {
+          type: "column",
+          each: { document: "p.json", path: "roles", key: "id", title: "name", badges: [badge] },
+          cells: [{ type: "field", document: "p.json", path: "x", label: "X", control: "toggle" }],
+        },
+      ],
+    });
+    const problems = (badge: unknown) =>
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [column(badge)] }) })
+        .problems;
+    expect(problems({ keyAt: "defaultRole", text: "Default" })).toEqual([]);
+    expect(problems({ when: "system", text: "System" })).toEqual([]);
+    expect(problems({ text: "Neither" }).length).toBeGreaterThan(0);
+    expect(problems({ when: "system", keyAt: "defaultRole", text: "Both" }).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("lets the rows of a document say a subtitle from some of their paths (#1908)", () => {
+    const table = (subtitle: unknown) => ({
+      type: "table",
+      rows: { document: "p.json", path: "items", key: "id", title: "id", subtitle },
+      columns: [
+        {
+          type: "column",
+          key: "c",
+          cells: [{ type: "field", document: "p.json", path: "x", label: "X", control: "toggle" }],
+        },
+      ],
+    });
+    const problems = (subtitle: unknown) =>
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [table(subtitle)] }) })
+        .problems;
+    expect(problems([{ path: "description" }, { path: "table", text: "table {value}" }])).toEqual(
+      [],
+    );
+    expect(problems([]).length).toBeGreaterThan(0);
+    expect(problems([{ path: "" }]).length).toBeGreaterThan(0);
+  });
+
   it("refuses a confirm that runs something else than the tool's own actions", () => {
     const bad = {
       type: "dialog",

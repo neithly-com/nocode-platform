@@ -475,7 +475,9 @@ export function PackagePage({
                       ? `${t("page.install.failed")} ${repositoryRefusal(change.error)}`
                       : change.isSuccess
                         ? change.data.drafts.length === 0
-                          ? t("page.install.nothing")
+                          ? change.data.restored
+                            ? t("page.install.restored")
+                            : t("page.install.nothing")
                           : change.data.installed
                             ? t("page.install.done")
                             : t("page.install.doneNotInstalled")

@@ -56,7 +56,9 @@ export type ColumnComponent = {
         key: string;
         title: string;
         badge?: string | undefined;
-        badges?: { when: string; text: Words }[] | undefined;
+        badges?:
+          | { when?: string | undefined; keyAt?: string | undefined; text: Words }[]
+          | undefined;
         bypass?: { when: string; text: Words; with?: string | undefined } | undefined;
       }
     | undefined;
@@ -269,6 +271,8 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
     }
     if (component.type === "table") {
       take(component.rowTitle);
+      if ("document" in component.rows)
+        for (const each of component.rows.subtitle ?? []) take(each.text);
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
       keysOf(
@@ -330,7 +334,7 @@ const option = z.object({
   hint: text.optional(),
   /** A corner mark on the icon of a `choice`: the scope of a right, say. */
   mark: z.enum(["dot", "triangle", "square"]).optional(),
-  /** `none`: dotted, nothing said; `denied`: struck through in red. */
+  /** `none`: dotted, nothing said; `denied`: the icon in a muted red. */
   state: z.enum(["none", "denied"]).optional(),
 });
 
@@ -419,7 +423,18 @@ const column = z.object({
       badge: z.string().min(1).max(100).optional(),
       /** Badges beside the title, each shown where the element holds `true` at its `when` field. */
       badges: z
-        .array(z.object({ when: z.string().min(1).max(100), text }))
+        .array(
+          z
+            .object({
+              when: z.string().min(1).max(100).optional(),
+              /** Shown where the key of the element is the value at this path of the root (the default role). */
+              keyAt: z.string().min(1).max(100).optional(),
+              text,
+            })
+            .refine((one) => (one.when === undefined) !== (one.keyAt === undefined), {
+              message: "a badge has one of when and keyAt",
+            }),
+        )
         .max(5)
         .optional(),
       /**
@@ -512,6 +527,15 @@ const component: z.ZodType<Component> = z.lazy(() =>
           path: z.string().min(1).max(200),
           key: z.string().min(1).max(100),
           title: z.string().min(1).max(100),
+          /**
+           * Under the title of each row, one muted line: the non-empty texts at these paths of the row,
+           * joined by « · ». A `text` with `{value}` says the word before a value (`table {value}`).
+           */
+          subtitle: z
+            .array(z.object({ path: z.string().min(1).max(100), text: text.optional() }))
+            .min(1)
+            .max(4)
+            .optional(),
         }),
       ]),
       rowTitle: text.optional(),
@@ -798,6 +822,7 @@ export type Component =
             path: string;
             key: string;
             title: string;
+            subtitle?: { path: string; text?: Words | undefined }[] | undefined;
           };
       rowTitle?: Words | undefined;
       search: boolean;

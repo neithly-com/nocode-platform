@@ -9,6 +9,7 @@ import type { ExtensionScreens } from "@repo/schemas";
 
 import { ENV, type ApiEnv } from "#src/env";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { registryFile } from "#src/projects/branches/extension-registry.feed";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -66,8 +67,8 @@ export class ExtensionScreensService {
 
   /** The registry the instance holds, null when it has none or when it does not check out. */
   private async registry(): Promise<Extract<RegistryVerdict, { ok: true }> | null> {
-    const { EXTENSION_REGISTRY_FILE: file, EXTENSION_REGISTRY_KEY: publicKey } = this.env;
-    if (!file || !publicKey) return null;
+    const file = registryFile(this.env);
+    const publicKey = this.env.EXTENSION_REGISTRY_KEY;
     try {
       const held = JSON.parse(await readFile(file, "utf8")) as {
         payload?: unknown;
