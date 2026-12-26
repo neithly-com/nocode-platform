@@ -47,9 +47,12 @@ of the kind `service` (ADR 0076) does not help: whoever asks has to name the ext
   a 503 whose code is `service_missing`, and says where to choose. `email.available` lets an extension do without. An error
   of who answers goes up to the extension: a call never succeeds when they failed.
   It goes without what was sent, which a log would keep: the texts of the input are redacted from its message.
-- **The files of an extension are its own.** The tool writes its key in the code it installs
-  (`filesOf("acme--stripe")` in place of `files`), as it does the start of the name of a table (ADR 0096), and
-  each path given to who keeps them starts with it. A path has no `..`. A link lasts seven days at most.
+- **The project agrees to each service of each extension**, as it is added and when an update asks for one more.
+  `allows` keeps it in the lock file, and it may be taken back at any time. Without it, a call throws a 503 whose
+  code is `service_not_allowed`, and `available` is false. The code of the project needs none.
+- **Each call says which extension makes it.** The tool writes it in the code it installs, as it does the start
+  of the name of a table (ADR 0096): `const email = projectEmail.of("acme--stripe")`, where a person reads it. The
+  files of an extension are in a folder of that key. A path has no `..`. A link lasts seven days at most.
 - **`notify` is given a person by their id**, and who answers finds their phone or device: the extension that asks
   needs neither. **The model is the choice of the project**, never named by an extension.
 - **A service only ever gains optional fields.** Anything else is another service, as for an event (ADR 0097).
@@ -76,7 +79,7 @@ flowchart LR
 - **A choice for each extension**: more to set, for a need nobody has yet.
 - **Refusing the install when nobody answers**: the rest of the extension works.
 - **Pretending in Dev that the e-mail left**: a missing choice would only show in Production.
-- **Knowing whose files they are from the call under way** (`AsyncLocalStorage`): a function one extension
+- **Knowing who calls, and whose files they are, from the call under way** (`AsyncLocalStorage`): a function one extension
   shares with another would write in the folder of whoever calls it.
 
 ## Limits
@@ -85,4 +88,5 @@ flowchart LR
   `import * as sdk` and a service handed on by `export { files } from`.
 - The error of who answers is redacted of the texts of the input as they are and as JSON quotes them, not of what
   the answerer made of them.
+- The project agrees for all its applications and environments at once.
 - In a project of several APIs, each has its own `<service>.answer.ts`.

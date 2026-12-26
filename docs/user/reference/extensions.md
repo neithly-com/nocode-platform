@@ -122,7 +122,8 @@ export default route.post(
 
 - When nobody answers, the extension installs with a warning, and each call throws a 503 whose code is `service_missing`. `email.available` tells it beforehand, for an extension that can do without.
 - When who answers fails, their error reaches your code. A call that returns has succeeded.
-- An extension sees its own files only: two of them may save `logo.png`. In the project, `files` becomes `filesOf("acme--stripe")`: the tool writes it, you never do.
+- The project agrees to each service your extension asks for, as it is added and when an update asks for one more. Until then a call throws a 503 whose code is `service_not_allowed`, and `available` is false.
+- An extension sees its own files only: two of them may save `logo.png`. In the project, `files` becomes `projectFiles.of("acme--stripe")`: the tool writes it, you never do.
 - `files.read` throws a 404, `file_missing`, for a file that is not there. A path has no `..`.
 - The sender of an e-mail, and the model `ai` asks, are the choice of the project.
 

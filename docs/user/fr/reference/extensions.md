@@ -122,7 +122,8 @@ export default route.post(
 
 - Quand personne ne répond, l'extension s'installe avec un avertissement, et chaque appel lève une erreur 503 de code `service_missing`. `email.available` le dit à l'avance, pour une extension qui peut s'en passer.
 - Quand celui qui répond échoue, son erreur arrive dans votre code. Un appel qui se termine a réussi.
-- Une extension ne voit que ses propres fichiers : deux d'entre elles peuvent garder `logo.png`. Dans le projet, `files` devient `filesOf("acme--stripe")` : l'outil l'écrit, jamais vous.
+- Le projet autorise chaque service que votre extension demande, à l'ajout et quand une mise à jour en demande un de plus. Avant cet accord, un appel lève une erreur 503 de code `service_not_allowed`, et `available` vaut faux.
+- Une extension ne voit que ses propres fichiers : deux d'entre elles peuvent garder `logo.png`. Dans le projet, `files` devient `projectFiles.of("acme--stripe")` : l'outil l'écrit, jamais vous.
 - `files.read` lève une erreur 404, `file_missing`, pour un fichier absent. Un chemin ne contient pas de `..`.
 - L'expéditeur d'un e-mail et le modèle qu'interroge `ai` sont le choix du projet.
 
