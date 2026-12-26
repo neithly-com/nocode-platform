@@ -246,9 +246,10 @@ export class ProjectExtensionsService {
     const takenRoutes = locked
       ? takenByProject(
           locked,
+          // A warning, not a refusal: an executor that cannot search leaves the preview without it.
           await this.projectRoutes(projectId, body.branch, locked.apps, (path) =>
             this.read(projectId, body.branch, path),
-          ),
+          ).catch(() => []),
         )
       : [];
     return {
