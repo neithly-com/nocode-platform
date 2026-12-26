@@ -370,6 +370,17 @@ export const extensionPreviewSchema = z.object({
   /** The address all its routes are mounted under, null when it has none. */
   baseAddress: z.string().nullable(),
   /**
+   * The routes of the extension that a route of the project answers already (in the applications
+   * it is added to): the extension's would never be called. A warning, not a refusal.
+   */
+  takenRoutes: z.array(
+    z.object({
+      method: z.string(),
+      path: z.string(),
+      project: z.object({ method: z.string(), path: z.string(), file: z.string() }),
+    }),
+  ),
+  /**
    * The files both the person and the new version changed on the same lines: written with
    * conflict markers, to solve in the editor before the branch is merged.
    */
