@@ -46,7 +46,7 @@ Un bloc **Transaction** garde toutes ses écritures, ou aucune. Ajoutez-le avec 
 
 ## Documentation
 
-L'onglet **Documentation** d'une route porte son résumé, sa description, ses entrées et ses réponses, à côté d'un aperçu de ce que Swagger affiche. Tout cela est écrit dans le code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
+L'onglet **Documentation** d'une route porte son résumé, sa description, ses entrées et ses réponses, avec un aperçu de ce que Swagger affiche. Tout cela est écrit dans le code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
 
 ![L'onglet Documentation d'une route](../images/fr/routes-documentation.webp)
 

@@ -46,7 +46,7 @@ A **Transaction** block keeps all its writes, or none. Add it with **+**, or rig
 
 ## Documentation
 
-The **Documentation** tab of a route holds its summary, description, inputs and responses, beside a preview of what Swagger shows. They are written in the code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
+The **Documentation** tab of a route holds its summary, description, inputs and responses, with a preview of what Swagger shows. They are written in the code (`@ApiOperation`, `@ApiQuery`, `@ApiParam`, `@ApiResponse`).
 
 ![The Documentation tab of a route](images/en/routes-documentation.webp)
 
