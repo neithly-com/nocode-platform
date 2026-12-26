@@ -502,7 +502,7 @@
     "typedCallsCut": "Certains appels de runExtensionNode peuvent garder cette forme : la recherche dans le projet a été interrompue.",
     "stepStillCalls": "{{path}}, étape {{step}}, appelle encore {{call}} : cet appel échouera sans l'extension.",
     "stillCalls": "{{path}} appelle encore {{call}} : cet appel échouera sans l'extension.",
-    "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, qui transporte les événements de {{id}}. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
+    "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, dont {{id}} a besoin pour ses événements ou ses workflows. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
     "eventField": "{{name}} {{version}} change {{field}} dans l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",

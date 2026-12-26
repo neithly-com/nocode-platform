@@ -7,6 +7,9 @@
 /** The point of an application that takes the events of an extension. */
 export const EVENTS_POINT = "workflow.events@1";
 
+/** The point of an application whose engine an extension runs a workflow of the project through. */
+export const CALL_POINT = "workflow.call@1";
+
 /** The folder of a package where the tool keeps what a release dropped and the project still uses. */
 export const KEPT_IN_PACKAGE = "kept/";
 

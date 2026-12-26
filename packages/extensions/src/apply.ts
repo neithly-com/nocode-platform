@@ -57,7 +57,7 @@ export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { eventConstant } from "./node-names";
-export { appRegistry, engineFile, withExtensionsModule } from "./sockets/nestjs";
+export { appRegistry, ENGINE_SOURCE, engineFile, withExtensionsModule } from "./sockets/nestjs";
 
 /** The name of the lock before the rename: read, and replaced at the next change. */
 export const OLD_LOCK_FILE = "nocode.extensions.json";
@@ -618,6 +618,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const events = plan.operations.flatMap((each) =>
     each.op === "event" ? [{ file: each.file, label: each.label }] : [],
   );
+  const calls = plan.operations.flatMap((each) => (each.op === "call" ? [each.workflow] : []));
   const sent = new Set(events.map(({ file }) => eventName(file)));
   const movedToKept = new Set<string>();
   for (const [name, { file, label, text }] of eventsBefore) {
@@ -834,6 +835,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(checks.length > 0 ? { checks } : {}),
     ...(events.length > 0 ? { events } : {}),
+    ...(calls.length > 0 ? { calls } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
