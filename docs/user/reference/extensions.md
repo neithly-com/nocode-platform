@@ -93,6 +93,9 @@ export default route.get(
 - `errors` lists the statuses it throws, for the OpenAPI document.
 - An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
+- The enums, the indexes and the named `unique` of a table file take the same prefix: `pgEnum("status", …)` is `basic_auth_status`. With `defineTable`, write it yourself: `check` asks for it.
+- The project exports each table under a name of its own, `export default` included: `users` of Basic Auth is `basicAuthUsers` in `@repo/db`. Your code keeps importing `users` from its file. Write a `pgEnum` in a `*.table.ts` file and export it, or the migration does not make it.
+- When the project has a table of that name already, the window says so before it writes anything: give the table of the extension another name there.
 - A node without `category` is listed under the name of the extension.
 - `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.
 - A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
